@@ -119,8 +119,8 @@ Widget quickTogglesFace(
     Gradient? gradient,
     bool active = false,
   }) => Container(
-    margin: const EdgeInsets.all(3),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    margin: const EdgeInsets.all(2.5),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
       color: gradient == null
           ? (active ? accent.withValues(alpha: 0.18) : (color ?? tile))
@@ -142,17 +142,20 @@ Widget quickTogglesFace(
           borderRadius: BorderRadius.circular(18),
           onTap: () => update({key: !on}),
           child: box(
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 22, color: on ? accent : muted),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  style: faceStyle(on ? fg : muted, 10, FontWeight.w800),
-                ),
-              ],
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 22, color: on ? accent : muted),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: faceStyle(on ? fg : muted, 10, FontWeight.w800),
+                  ),
+                ],
+              ),
             ),
             active: on,
           ),
@@ -212,28 +215,35 @@ Widget quickTogglesFace(
             Expanded(
               flex: 2,
               child: box(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('Storage Free', style: faceStyle(fg, 11)),
-                    Text(
-                      '${free.toStringAsFixed(2)}G',
-                      style: faceStyle(fg, 18, FontWeight.w900, const [
-                        FontFeature.tabularFigures(),
-                      ]),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 90,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('Storage Free', style: faceStyle(fg, 11)),
+                        Text(
+                          '${free.toStringAsFixed(2)}G',
+                          style: faceStyle(fg, 18, FontWeight.w900, const [
+                            FontFeature.tabularFigures(),
+                          ]),
+                        ),
+                        const SizedBox(height: 3),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: LinearProgressIndicator(
+                            value: total > 0 ? (free / total).clamp(0, 1) : 0,
+                            minHeight: 7,
+                            backgroundColor: fg.withValues(alpha: 0.18),
+                            color: accent,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: total > 0 ? (free / total).clamp(0, 1) : 0,
-                        minHeight: 8,
-                        backgroundColor: fg.withValues(alpha: 0.18),
-                        color: accent,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -250,35 +260,36 @@ Widget quickTogglesFace(
             Expanded(
               flex: 2,
               child: box(
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('DevInfo', style: faceStyle(fg, 14)),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.25),
-                            shape: BoxShape.circle,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('DevInfo', style: faceStyle(fg, 14)),
+                      const SizedBox(height: 2),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.25),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(Icons.memory, size: 14, color: accent),
                           ),
-                          child: Icon(Icons.memory, size: 15, color: accent),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
+                          const SizedBox(width: 6),
+                          Text(
                             cStr(c, 'chip', '—'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: faceStyle(fg, 15, FontWeight.w900),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
@@ -293,18 +304,21 @@ Widget quickTogglesFace(
             Expanded(
               flex: 2,
               child: box(
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.smartphone, color: muted, size: 22),
-                    const SizedBox(height: 4),
-                    Text(
-                      cStr(c, 'device', '—'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: faceStyle(fg, 13, FontWeight.w800),
-                    ),
-                  ],
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.smartphone, color: muted, size: 20),
+                      const SizedBox(height: 2),
+                      Text(
+                        cStr(c, 'device', '—'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: faceStyle(fg, 13, FontWeight.w800),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -319,26 +333,29 @@ Widget quickTogglesFace(
             Expanded(
               flex: 2,
               child: box(
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Ring(
-                      fraction: battery / 100,
-                      color: accent,
-                      track: fg.withValues(alpha: 0.15),
-                      label: '',
-                      fg: fg,
-                      size: 40,
-                      icon: Icons.battery_std,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '$battery%',
-                      style: faceStyle(fg, 18, FontWeight.w800, const [
-                        FontFeature.tabularFigures(),
-                      ]),
-                    ),
-                  ],
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Ring(
+                        fraction: battery / 100,
+                        color: accent,
+                        track: fg.withValues(alpha: 0.15),
+                        label: '',
+                        fg: fg,
+                        size: 38,
+                        icon: Icons.battery_std,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '$battery%',
+                        style: faceStyle(fg, 18, FontWeight.w800, const [
+                          FontFeature.tabularFigures(),
+                        ]),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

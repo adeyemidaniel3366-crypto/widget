@@ -361,7 +361,7 @@ Widget dailyQuoteFace(
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            SampleFootnote('Quote of the day', color: muted),
+            Expanded(child: SampleFootnote('Quote of the day', color: muted)),
             IconButton(
               icon: Icon(Icons.refresh, color: accent, size: 20),
               tooltip: 'Next quote',
@@ -437,8 +437,23 @@ Widget sunMoonFace(
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('Rise $sunrise', style: faceStyle(muted, 12, FontWeight.w800)),
-          Text('Set $sunset', style: faceStyle(fg, 12, FontWeight.w800)),
+          Flexible(
+            child: Text(
+              size == '2x2' ? sunrise : 'Rise $sunrise',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: faceStyle(muted, 12, FontWeight.w800),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              size == '2x2' ? sunset : 'Set $sunset',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: faceStyle(fg, 12, FontWeight.w800),
+            ),
+          ),
         ],
       ),
       if (size == '4x4') ...[

@@ -316,7 +316,10 @@ Widget nowPlayingFace(
                     FontFeature.tabularFigures(),
                   ]),
                 ),
-                SampleFootnote('Sample playlist', color: muted),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: SampleFootnote('Sample playlist', color: muted),
+                ),
               ],
             ),
             Row(

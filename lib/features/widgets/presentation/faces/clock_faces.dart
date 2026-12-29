@@ -251,7 +251,7 @@ Widget monthCalendarFace(
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Expanded(flex: 3, child: grid),
+      Expanded(child: grid),
       Divider(height: 12, color: fg.withValues(alpha: 0.12)),
       Text('Agenda', style: faceStyle(muted, 11, FontWeight.w800)),
       const SizedBox(height: 4),
@@ -314,32 +314,35 @@ Widget _calendarCell(
   final isToday = day == today;
   final hasEvent = eventDays.contains(day);
   return Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 20,
-          height: 20,
-          alignment: Alignment.center,
-          decoration: isToday
-              ? BoxDecoration(color: accent, shape: BoxShape.circle)
-              : null,
-          child: Text(
-            '$day',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: isToday ? onColor(accent) : fg,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            alignment: Alignment.center,
+            decoration: isToday
+                ? BoxDecoration(color: accent, shape: BoxShape.circle)
+                : null,
+            child: Text(
+              '$day',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: isToday ? onColor(accent) : fg,
+              ),
             ),
           ),
-        ),
-        if (hasEvent && !isToday)
-          Container(
-            width: 4,
-            height: 4,
-            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-          ),
-      ],
+          if (hasEvent && !isToday)
+            Container(
+              width: 4,
+              height: 4,
+              decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+            ),
+        ],
+      ),
     ),
   );
 }

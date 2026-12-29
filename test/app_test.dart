@@ -354,6 +354,7 @@ void main() {
                     child: SizedBox(
                       width: size == '2x2' ? 180 : 360,
                       child: WidgetPreview(
+                        key: ValueKey('$size-${design.id}'),
                         design: design,
                         config: WidgetConfig(widgetId: design.id, size: size),
                       ),
