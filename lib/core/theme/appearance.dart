@@ -19,6 +19,17 @@ enum AppearanceMode {
 /// nothing is remapped any more.
 const Color kDefaultAccent = Color(0xFFF0A202);
 
+/// Relative luminance above which dark ink out-contrasts white text
+/// (WCAG): the crossover for near-black ink sits at about 0.19, so
+/// mid-tones such as the default amber get dark ink, not white.
+const double kDarkInkLuminance = 0.194;
+
+/// The most readable text/icon colour on top of [background].
+Color readableOn(Color background) =>
+    background.computeLuminance() > kDarkInkLuminance
+    ? const Color(0xFF1A1203)
+    : Colors.white;
+
 /// User appearance settings, persisted locally.
 class AppearanceSettings {
   const AppearanceSettings({

@@ -42,7 +42,7 @@ class WidgetPreview extends StatelessWidget {
     // text colour flips automatically to stay readable on it.
     if (config.backgroundArgb != null) {
       final bg = Color(config.backgroundArgb!);
-      final onLight = bg.computeLuminance() > 0.45;
+      final onLight = bg.computeLuminance() > kDarkInkLuminance;
       return (
         bg,
         onLight ? const Color(0xFF1C1B19) : const Color(0xFFF4F1EA),
@@ -124,7 +124,7 @@ class WidgetPreview extends StatelessWidget {
       ),
     );
 
-    return DecoratedBox(
+    final framed = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
         boxShadow: [
@@ -150,6 +150,16 @@ class WidgetPreview extends StatelessWidget {
               ),
             )
           : inner,
+    );
+    // A 2x2 widget is square on a home screen, so show it square
+    // instead of stretching it to the full card width.
+    if (config.size != '2x2') return framed;
+    return Align(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 188 * scale),
+        child: framed,
+      ),
     );
   }
 }

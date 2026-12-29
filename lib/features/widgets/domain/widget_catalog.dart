@@ -61,7 +61,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Date, next event and temperature',
     icon: Icons.today,
     sizes: ['4x2', '2x2'],
-    permissions: 'None; event and temperature are entered in the editor',
+    permissions: 'Calendar, only if you sync your next event',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -81,7 +81,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Temperature hero, hourly strip',
     icon: Icons.wb_sunny,
     sizes: ['2x2', '4x2', '4x4'],
-    permissions: 'None; weather details are entered in the editor',
+    permissions: 'Location, only if you use GPS weather',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -135,7 +135,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Expressive shape crops',
     icon: Icons.photo_library,
     sizes: ['2x2', '4x2', '4x4'],
-    permissions: 'None; photo is added by image URL',
+    permissions: 'None; you choose the photo',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -197,7 +197,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Tracklist preview with playback controls',
     icon: Icons.music_note,
     sizes: ['4x2', '2x2', '4x4'],
-    permissions: 'None; tracks are entered in the editor',
+    permissions: 'Notification access, only if you connect device music',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -207,7 +207,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Contact cards with copy-to-clipboard',
     icon: Icons.people,
     sizes: ['2x2', '4x2', '4x4'],
-    permissions: 'None; contacts are entered in the editor',
+    permissions: 'None; you choose each contact',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -237,7 +237,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Step ring and active minutes',
     icon: Icons.directions_walk,
     sizes: ['2x2', '4x2', '4x4'],
-    permissions: 'None; activity values are entered in the editor',
+    permissions: 'Physical activity, only if you sync steps',
     nativeReady: false,
   ),
   WidgetDesign(

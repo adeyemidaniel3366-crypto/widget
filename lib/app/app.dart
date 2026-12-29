@@ -89,6 +89,15 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    // Create the router now, not lazily inside the app's Builder: by
+    // then MaterialApp's own navigator has reported '/' to the browser
+    // and every deep link or refresh would open the gallery.
+    _router;
+  }
+
+  @override
   void dispose() {
     _router.dispose();
     super.dispose();
@@ -120,7 +129,26 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
       darkTheme: expressiveTheme(themed, dark: true),
       appBuilder: (context, child) =>
           _Backdrop(settings: themed, child: child!),
-      home: Router.withConfig(config: _router),
+      // M3EMaterialApp projects its own tonal scheme over [theme],
+      // which turned the chosen accent into a different colour (amber
+      // became brown). Re-apply the app's scheme below it so Material
+      // and M3E components both use the accent the user picked.
+      home: Builder(
+        builder: (context) {
+          final dark = Theme.of(context).brightness == Brightness.dark;
+          final base = dark
+              ? M3EThemeData.dark(seedColor: accent)
+              : M3EThemeData.light(seedColor: accent);
+          return M3EResolvedTheme(
+            data: base.copyWith(
+              colorScheme: M3EColorScheme.fromColorScheme(
+                expressiveTheme(themed, dark: dark).colorScheme,
+              ),
+            ),
+            child: Router.withConfig(config: _router),
+          );
+        },
+      ),
     );
   }
 }
@@ -220,33 +248,39 @@ class _Shell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: ContentWidth(child: shell),
-      bottomNavigationBar: ContentWidth(
-        child: M3ENavigationBar(
-          selectedIndex: shell.currentIndex,
-          onDestinationSelected: (i) =>
-              shell.goBranch(i, initialLocation: i == shell.currentIndex),
-          destinations: const [
-            M3ENavigationBarDestination(
-              icon: Icon(Icons.widgets_outlined),
-              selectedIcon: Icon(Icons.widgets),
-              label: 'Widgets',
-            ),
-            M3ENavigationBarDestination(
-              icon: Icon(Icons.wallpaper_outlined),
-              selectedIcon: Icon(Icons.wallpaper),
-              label: 'Wallpapers',
-            ),
-            M3ENavigationBarDestination(
-              icon: Icon(Icons.push_pin_outlined),
-              selectedIcon: Icon(Icons.push_pin),
-              label: 'My widgets',
-            ),
-            M3ENavigationBarDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings),
-              label: 'Settings',
-            ),
-          ],
+      // The bar's surface spans the window; only its items are centred.
+      bottomNavigationBar: ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        child: ContentWidth(
+          child: M3ENavigationBar(
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+            indicatorColor: Theme.of(context).colorScheme.primaryContainer,
+            selectedIndex: shell.currentIndex,
+            onDestinationSelected: (i) =>
+                shell.goBranch(i, initialLocation: i == shell.currentIndex),
+            destinations: const [
+              M3ENavigationBarDestination(
+                icon: Icon(Icons.widgets_outlined),
+                selectedIcon: Icon(Icons.widgets),
+                label: 'Widgets',
+              ),
+              M3ENavigationBarDestination(
+                icon: Icon(Icons.wallpaper_outlined),
+                selectedIcon: Icon(Icons.wallpaper),
+                label: 'Wallpapers',
+              ),
+              M3ENavigationBarDestination(
+                icon: Icon(Icons.push_pin_outlined),
+                selectedIcon: Icon(Icons.push_pin),
+                label: 'My widgets',
+              ),
+              M3ENavigationBarDestination(
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings),
+                label: 'Settings',
+              ),
+            ],
+          ),
         ),
       ),
     );

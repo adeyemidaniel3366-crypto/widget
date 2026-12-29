@@ -45,9 +45,7 @@ class _DepthButtonState extends State<DepthButton> {
       DepthTone.accent => (
         Color.lerp(accent, Colors.white, 0.28)!,
         Color.lerp(accent, Colors.black, 0.18)!,
-        accent.computeLuminance() > 0.45
-            ? const Color(0xFF1A1203)
-            : Colors.white,
+        readableOn(accent),
         accent.withValues(alpha: 0.38),
       ),
       DepthTone.raised => (
@@ -136,6 +134,7 @@ class _DepthButtonState extends State<DepthButton> {
       child: InkWell(
         onTap: widget.onPressed,
         onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+        onTapUp: enabled ? (_) => setState(() => _down = false) : null,
         onTapCancel: enabled ? () => setState(() => _down = false) : null,
         customBorder: RoundedRectangleBorder(borderRadius: radius),
         child: ConstrainedBox(
@@ -212,9 +211,9 @@ class AccentDots extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: color,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.35),
-                    ),
+                    // Ink outline so white (light mode) and black
+                    // (dark mode) swatches stay visible.
+                    border: Border.all(color: on.withValues(alpha: 0.22)),
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -226,13 +225,7 @@ class AccentDots extends StatelessWidget {
                     ),
                   ),
                   child: selectedArgb == color.toARGB32()
-                      ? Icon(
-                          Icons.check,
-                          size: 18,
-                          color: color.computeLuminance() > 0.5
-                              ? const Color(0xFF1A1203)
-                              : Colors.white,
-                        )
+                      ? Icon(Icons.check, size: 18, color: readableOn(color))
                       : null,
                 ),
               ),
