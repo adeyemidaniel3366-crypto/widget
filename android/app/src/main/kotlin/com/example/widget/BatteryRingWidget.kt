@@ -86,7 +86,8 @@ class BatteryRingWidgetReceiver : HomeWidgetGlanceWidgetReceiver<BatteryRingWidg
 
 private data class BatteryConfig(
     val mode: String = "system",
-    val accent: Long = 0xFF6750A4,
+    val accent: Long = 0xFFF0A202,
+    val background: Long? = null,
     val opacity: Float = 1f,
     val cornerRadius: Float = 28f,
     val showRemaining: Boolean = true,
@@ -100,7 +101,12 @@ private data class BatteryConfig(
                 val content = json.optJSONObject("content")
                 BatteryConfig(
                     mode = json.optString("mode", "system"),
-                    accent = json.optLong("accent", 0xFF6750A4),
+                    accent = json.optLong("accent", 0xFFF0A202),
+                    background = if (json.has("background")) {
+                        json.optLong("background")
+                    } else {
+                        null
+                    },
                     opacity = json.optDouble("opacity", 1.0).toFloat().coerceIn(0.4f, 1f),
                     cornerRadius = json.optDouble("cornerRadius", 28.0).toFloat().coerceIn(0f, 40f),
                     showRemaining = content?.optBoolean("showRemaining", true) ?: true,
@@ -132,10 +138,17 @@ private data class BatteryReading(
         get() {
             val m = minutesRemaining ?: return null
             if (m <= 0) return null
-            val span = if (m < 60) "${m}m" else "${m / 60}h ${m % 60}m"
+            val h = m / 60
+            val r = m % 60
+            val span = if (h == 0) "${r}m" else if (r == 0) "${h}h" else "${h}h ${r}m"
             return if (charging) "$span to full" else "$span left"
         }
 }
+
+// Preview flips text by WCAG luminance > 0.45; this weighted sum is
+// the RemoteViews-safe approximation (no backdrop/colour-space APIs).
+private fun isLight(color: Color): Boolean =
+    0.2126f * color.red + 0.7152f * color.green + 0.0722f * color.blue > 0.45f
 
 private fun readBattery(context: Context): BatteryReading {
     val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -205,21 +218,28 @@ class BatteryRingWidget : GlanceAppWidget() {
     @Composable
     private fun BatteryContent(reading: BatteryReading, config: BatteryConfig) {
         val accent = Color(config.accent)
-        val dark = config.mode == "oled"
-        val background = when (config.mode) {
+        val customBackground = config.background?.let { Color(it) }
+        val background = customBackground ?: when (config.mode) {
             "white" -> Color.White
             "oled" -> Color.Black
             "translucent" -> accent.copy(alpha = 0.35f * config.opacity + 0.2f)
             else -> accent.copy(alpha = 0.16f)
-        }.copy(alpha = config.opacity)
-        val foreground = if (dark) Color.White else Color(0xFF1B1B1F)
+        }
+        val backgroundWithOpacity = background.copy(alpha = background.alpha * config.opacity)
+        val dark = config.mode == "oled"
+        val foreground = when {
+            customBackground != null ->
+                if (isLight(customBackground)) Color(0xFF1C1B19) else Color(0xFFF4F1EA)
+            dark -> Color.White
+            else -> Color(0xFF1B1B1F)
+        }
         val wide = LocalSize.current.width > 180.dp
         val tall = LocalSize.current.height > 180.dp
 
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(ColorProvider(day = background, night = background))
+                .background(ColorProvider(day = backgroundWithOpacity, night = backgroundWithOpacity))
                 .cornerRadius(config.cornerRadius.dp)
                 .clickable(actionStartActivity<MainActivity>())
                 .padding(16.dp),

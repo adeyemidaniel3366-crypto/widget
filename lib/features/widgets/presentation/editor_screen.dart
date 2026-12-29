@@ -86,8 +86,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (pin) ref.read(myWidgetsProvider.notifier).add(_config.widgetId);
     final design = widgetById(_config.widgetId);
     if (!mounted) return;
-    if (design.nativeReady && _config.widgetId == 'battery_ring') {
-      final bridge = BatteryWidgetBridge();
+    final target = design.nativeReady
+        ? nativeWidgetTarget(_config.widgetId)
+        : null;
+    if (target != null) {
+      final bridge = NativeWidgetBridge(target);
       await bridge.publishConfig(_config);
       if (!mounted) return;
       if (pin && !kIsWeb) {

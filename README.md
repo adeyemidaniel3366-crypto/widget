@@ -20,7 +20,7 @@ widget designs and a Pixabay wallpaper section, built with
   background, widget accent and app accent; nothing is remapped.
 - **Four appearance modes** — White (exact `#FFFFFF`), OLED black
   (exact `#000000`), Translucent (frosted, adjustable), System.
-- **Battery Ring** native Kotlin/Jetpack Glance widget, and a Pixabay
+- **Battery Ring and Pinned Note** native Kotlin/Jetpack Glance widgets, and a Pixabay
   wallpaper gallery with contributor credit and 24h caching.
 
 ## Honest status
@@ -28,8 +28,8 @@ widget designs and a Pixabay wallpaper section, built with
 | Area | State |
 |---|---|
 | Gallery / editor / My Widgets / settings / onboarding | ✅ functional in app + web preview |
-| **Battery Ring home-screen widget** (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ code complete; on-device verification pending |
-| Other 21 widgets | ✅ functional in-app faces; native Glance versions are later phases — they do **not** pin yet |
+| **Battery Ring + Pinned Note home-screen widgets** (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ code complete; on-device verification pending |
+| Other 20 widgets | ✅ functional in-app faces; native Glance versions are later phases — they do **not** pin yet (order in [ROADMAP.md](ROADMAP.md)) |
 | Wallpapers (search/categories/popular/latest, credit, favourites) | ✅ UI + Pixabay client; needs a key/proxy (below) |
 | Download / set wallpaper | ⛔ feature-flagged **off** until written Pixabay permission |
 | Weather widgets | User-entered values, labelled as such; provider undecided |
@@ -114,10 +114,11 @@ lib/
   core/           theme/appearance, storage interface, weather interface
   features/
     widgets/      catalog (22), config + content, gallery/editor/my-widgets, faces
-    battery/      battery state wording + home_widget bridge
+    battery/      battery state wording
+    native_widgets/  home_widget bridge descriptors for Glance widgets
     wallpapers/   source interface, Pixabay client (dio), screens
     settings/ onboarding/
-android/.../BatteryRingWidget.kt   native Glance widget
+android/.../BatteryRingWidget.kt + PinnedNoteWidget.kt   native Glance widgets
 ```
 
 Home-screen widgets are native Kotlin/Jetpack Glance surfaces; Flutter
@@ -157,7 +158,7 @@ to defaults instead of crashing or wiping other widgets.
 - [ ] Choose final app name + application ID; update Android config
 - [ ] Configure release signing with a real keystore (never commit it)
 - [ ] Build debug APK, install on a real device/launcher
-- [ ] Verify Battery Ring pin / resize / reboot / editor updates
+- [ ] Verify Battery Ring + Pinned Note pin / resize / reboot / editor updates
 - [ ] Decide weather provider (or keep user-entered, labelled)
 - [ ] Obtain written Pixabay permission before enabling download/set
 - [ ] Deploy the Pixabay proxy; confirm no key in repo or APK

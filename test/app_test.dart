@@ -43,13 +43,24 @@ void main() {
       expect(kWidgetCatalog.map((w) => w.id).toSet().length, 22);
     });
 
-    test('only battery ring is native-ready in this phase', () {
+    test('native-ready widgets are exactly the bridged ones', () {
       final ready = kWidgetCatalog.where((w) => w.nativeReady).toList();
-      expect(ready.map((w) => w.id), ['battery_ring']);
-      expect(
-        ready.single.androidReceiver,
-        contains('BatteryRingWidgetReceiver'),
-      );
+      expect(ready.map((w) => w.id), ['battery_ring', 'pinned_note']);
+      for (final design in ready) {
+        // Catalog, bridge target and Android receiver must agree —
+        // the editor pins through nativeWidgetTarget(), so a drift
+        // here means a widget claims to pin but cannot.
+        final target = nativeWidgetTarget(design.id);
+        expect(target, isNotNull, reason: design.id);
+        expect(target!.qualifiedReceiver, design.androidReceiver);
+        expect(
+          target.qualifiedReceiver,
+          endsWith('.${target.receiverName}'),
+        );
+      }
+      // Preview-only widgets must not claim a native target.
+      expect(nativeWidgetTarget('tasks'), isNull);
+      expect(nativeWidgetTarget('countdown'), isNull);
     });
 
     test('every widget offers a supported size', () {
@@ -234,6 +245,35 @@ void main() {
       const unknown = BatterySnapshot(levelPercent: null, isCharging: false);
       expect(unknown.levelLabel, '—');
       expect(unknown.statusLabel, 'Battery unknown');
+    });
+  });
+
+  group('native widget bridge descriptors', () {
+    test('battery and pinned note targets match the Kotlin side', () {
+      final battery = nativeWidgetTarget('battery_ring')!;
+      expect(battery.receiverName, 'BatteryRingWidgetReceiver');
+      expect(battery.configKey, 'battery_config');
+      final note = nativeWidgetTarget('pinned_note')!;
+      expect(note.receiverName, 'PinnedNoteWidgetReceiver');
+      expect(
+        note.qualifiedReceiver,
+        'com.example.widget.PinnedNoteWidgetReceiver',
+      );
+      expect(note.configKey, 'pinned_note_config');
+    });
+
+    test('unknown widget has no native target', () {
+      expect(nativeWidgetTarget('nope'), isNull);
+    });
+
+    test('pinned note config snapshot carries title and body', () {
+      const c = WidgetConfig(
+        widgetId: 'pinned_note',
+        content: {'title': 'Shopping', 'body': 'Milk\nEggs'},
+      );
+      final back = WidgetConfig.decode(c.encode(), fallbackId: 'x');
+      expect(back.content['title'], 'Shopping');
+      expect(back.content['body'], 'Milk\nEggs');
     });
   });
 

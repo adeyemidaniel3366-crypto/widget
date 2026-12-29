@@ -65,13 +65,24 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
       ),
       GoRoute(
         path: '/editor/:id',
-        builder: (_, state) =>
-            EditorScreen(widgetId: state.pathParameters['id']!),
+        builder: (_, state) => EditorScreen(
+          // Unknown ids fall back inside the editor (see widgetById);
+          // the path parameter is always present for a matched route.
+          widgetId: state.pathParameters['id'] ?? 'stacked_clock',
+        ),
       ),
       GoRoute(
         path: '/wallpaper',
-        builder: (_, state) =>
-            WallpaperDetailScreen(item: state.extra! as WallpaperItem),
+        builder: (_, state) {
+          // Detail is reached via in-memory `extra`; a web refresh or
+          // deep link arrives without it. Show a recoverable state
+          // instead of crashing on a force-unwrap.
+          final item = state.extra;
+          if (item is WallpaperItem) {
+            return WallpaperDetailScreen(item: item);
+          }
+          return const _WallpaperFallbackScreen();
+        },
       ),
       GoRoute(path: '/favourites', builder: (_, _) => const FavouritesScreen()),
     ],
@@ -110,6 +121,45 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
       appBuilder: (context, child) =>
           _Backdrop(settings: themed, child: child!),
       home: Router.withConfig(config: _router),
+    );
+  }
+}
+
+/// Shown when the wallpaper detail route is opened without an item
+/// (browser refresh / deep link — `extra` does not survive either).
+class _WallpaperFallbackScreen extends StatelessWidget {
+  const _WallpaperFallbackScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const AppTopBar(title: 'Wallpaper'),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.wallpaper_outlined,
+                size: 44,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'This wallpaper link has expired. Browse the gallery '
+                'to pick a photo.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => context.go('/wallpapers'),
+                child: const Text('Browse wallpapers'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

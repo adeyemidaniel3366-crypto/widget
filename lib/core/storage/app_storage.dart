@@ -110,8 +110,25 @@ class SharedPrefsStorage implements AppStorage {
     }
   }
 
+  /// Serializes config writes. Saving is load-modify-write on a
+  /// single JSON blob, and callers persist fire-and-forget (face taps
+  /// in the gallery, editor saves), so two overlapping saves could
+  /// otherwise read the same snapshot and the later write would
+  /// silently drop the earlier widget's config.
+  Future<void> _configWriteQueue = Future<void>.value();
+
   @override
-  Future<void> saveWidgetConfig(WidgetConfig config) async {
+  Future<void> saveWidgetConfig(WidgetConfig config) {
+    final run = _configWriteQueue.then((_) => _writeWidgetConfig(config));
+    // Keep the queue alive even if this write fails; the caller
+    // still observes the failure through [run].
+    _configWriteQueue = run.catchError(
+      (Object _) => Future<void>.value(),
+    );
+    return run;
+  }
+
+  Future<void> _writeWidgetConfig(WidgetConfig config) async {
     final all = await loadWidgetConfigs();
     all[config.widgetId] = config;
     await _prefs.setString(
