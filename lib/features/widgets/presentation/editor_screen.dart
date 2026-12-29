@@ -8,7 +8,7 @@ import '../../../app/top_bar.dart';
 import '../../../core/theme/appearance.dart';
 import '../../../core/theme/color_picker.dart';
 import '../../../core/theme/depth_button.dart';
-import '../../battery/battery_bridge.dart';
+import '../../native_widgets/native_widget_bridge.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_config.dart';
 import '../domain/widget_content.dart';
