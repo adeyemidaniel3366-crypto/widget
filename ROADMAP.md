@@ -3,6 +3,9 @@
 Status as of 2026-12-29 (v1.2.0 line). This file is the plan of record;
 `plan.md` holds the (completed) Material 3 Expressive pass notes and
 `DESIGN_RESEARCH.md` the design background.
+[IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md) is the quality backlog —
+per-widget, UI, UX and feature improvements with priorities —
+complementing the phase plan here.
 
 ## Where the app stands
 
