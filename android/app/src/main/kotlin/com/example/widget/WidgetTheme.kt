@@ -34,9 +34,9 @@ internal data class WidgetBaseConfig(
 }
 
 internal data class GlancePalette(
-    val frame: ColorProvider,
-    val fg: ColorProvider,
-    val muted: ColorProvider,
+    val frame: androidx.glance.unit.ColorProvider,
+    val fg: androidx.glance.unit.ColorProvider,
+    val muted: androidx.glance.unit.ColorProvider,
     val accent: Color,
 )
 
