@@ -5,9 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../core/theme/appearance.dart';
 import '../../core/theme/depth_button.dart';
+<<<<<<< HEAD
 import '../widgets/domain/widget_catalog.dart';
 import '../widgets/domain/widget_config.dart';
 import '../widgets/presentation/widget_preview.dart';
+=======
+import '../../core/theme/material0_icon.dart';
+>>>>>>> fbdd8b83708ac347b0bc0f415831e769d4c93916
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -22,8 +26,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const _pages = [
     (
       Icons.widgets,
+<<<<<<< HEAD
       '22 expressive widgets',
       'Clock, battery, tasks, photos, habits and more — customise colours, content, opacity and corners. Battery Ring and Pinned Note pin to your home screen today; every face works in the app.',
+=======
+      'Welcome to Material 0',
+      '22 expressive widgets — clock, battery, tasks, photos, habits and more. Customise colours, content, opacity and corners. Battery Ring and Pinned Note pin to your home screen today; every face works in the app.',
+>>>>>>> fbdd8b83708ac347b0bc0f415831e769d4c93916
     ),
     (
       Icons.wallpaper,
@@ -70,6 +79,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           if (i == 0)
+<<<<<<< HEAD
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 360),
                               child: WidgetPreview(
@@ -79,6 +89,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 ),
                               ),
                             )
+=======
+                            const Material0Icon(size: 120)
+>>>>>>> fbdd8b83708ac347b0bc0f415831e769d4c93916
                           else
                             Container(
                               width: 120,

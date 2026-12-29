@@ -7,6 +7,7 @@ import '../../app/providers.dart';
 import '../../app/top_bar.dart';
 import '../../core/theme/appearance.dart';
 import '../../core/theme/color_picker.dart';
+import '../../core/theme/material0_icon.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -107,6 +108,35 @@ class SettingsScreen extends ConsumerWidget {
             'Your widget settings, favourites and cache stay on this device. '
             'Permissions are requested only when a widget needs one. '
             'Weather shows values you type in its editor until a provider is chosen.',
+          ),
+          const Divider(height: 40),
+          Text('About', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Material0Icon(size: 56),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Material 0',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      'Version 1.3.0',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Expressive Android home-screen widgets and wallpapers.',
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),

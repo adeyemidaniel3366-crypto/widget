@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-29
+
+### Changed
+- Renamed the app to **Material 0** (launcher label, web preview,
+  in-app titles, onboarding and a new Settings → About section).
+  The Dart package name and application ID are unchanged for now.
+- New Material 3 style app icon: dark ink background, cream "0" ring
+  with an amber arc and dot accents — adaptive icon with a monochrome
+  themed-icon layer on Android, matching SVG favicon on the web, and
+  the same artwork drawn in-app.
+- Device info is now read from the device (storage, battery, model,
+  Android version, chip) instead of being typed in. On the web,
+  battery comes from the Battery API where available and the other
+  device fields show as unavailable.
+
 ## [1.2.0] - 2026-12-29
 
 Native-widget phases begin (ROADMAP.md Phase 3).

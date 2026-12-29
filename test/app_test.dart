@@ -54,8 +54,17 @@ void main() {
         // here means a widget claims to pin but cannot.
         final target = nativeWidgetTarget(design.id);
         expect(target, isNotNull, reason: design.id);
+<<<<<<< HEAD
         expect(target!.qualifiedReceiver, design.androidReceiver);
         expect(target.qualifiedReceiver, endsWith('.${target.receiverName}'));
+=======
+        final resolved = target!;
+        expect(resolved.qualifiedReceiver, design.androidReceiver);
+        expect(
+          resolved.qualifiedReceiver,
+          endsWith('.${resolved.receiverName}'),
+        );
+>>>>>>> fbdd8b83708ac347b0bc0f415831e769d4c93916
       }
       // Preview-only widgets must not claim a native target.
       expect(nativeWidgetTarget('tasks'), isNull);
@@ -164,8 +173,11 @@ void main() {
     test('defaults merge under saved values', () {
       final merged = contentFor('quick_toggles', {'wifi': true});
       expect(cBool(merged, 'wifi'), isTrue);
-      expect(cStr(merged, 'chip'), 'MT6858V/ZA');
-      expect(cNum(merged, 'battery'), 60);
+      // Device fields are read from the device, never defaulted
+      // or stored as content.
+      expect(merged.containsKey('chip'), isFalse);
+      expect(merged.containsKey('battery'), isFalse);
+      expect(merged.containsKey('storageFree'), isFalse);
     });
 
     test('countdown remaining', () {

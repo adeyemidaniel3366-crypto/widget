@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 0 themed-icon (monochrome) layer: single colour, tinted
+     by the launcher. Same 0-ring geometry as the foreground, but the
+     amber arc becomes a separate segment with real gaps either side
+     (main ring 32deg -> -106deg clockwise, segment -68deg -> -18deg,
+     dot at 8deg) so the design still reads in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Main ring, leaving the top-right open -->
+    <path
+        android:pathData="M71.81,68.31 A21,27 0 1,1 48.21,28.05"
+        android:fillColor="#00000000"
+        android:strokeWidth="10"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round" />
+    <!-- Detached top-right segment -->
+    <path
+        android:pathData="M61.87,28.97 A21,27 0 0,1 73.97,45.66"
+        android:fillColor="#00000000"
+        android:strokeWidth="10"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round" />
+    <!-- Dot at 8deg: centre (74.80,57.76), r 4.2 -->
+    <path
+        android:pathData="M70.60,57.76 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0 Z"
+        android:fillColor="#000000" />
+</vector>

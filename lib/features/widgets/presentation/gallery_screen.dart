@@ -47,7 +47,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         .toList();
     return Scaffold(
       appBar: const AppTopBar(
-        title: 'Widgets',
+        title: 'Material 0',
         subtitle: '22 expressive widgets — tap a face, it works',
       ),
       body: LayoutBuilder(
