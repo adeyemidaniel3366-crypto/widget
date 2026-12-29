@@ -17,6 +17,7 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -217,6 +218,7 @@ class BatteryRingWidget : GlanceAppWidget() {
 
     @Composable
     private fun BatteryContent(reading: BatteryReading, config: BatteryConfig) {
+        val context = LocalContext.current
         val accent = Color(config.accent)
         val customBackground = config.background?.let { Color(it) }
         val background = customBackground ?: when (config.mode) {
@@ -241,7 +243,13 @@ class BatteryRingWidget : GlanceAppWidget() {
                 .fillMaxSize()
                 .background(ColorProvider(day = backgroundWithOpacity, night = backgroundWithOpacity))
                 .cornerRadius(config.cornerRadius.dp)
-                .clickable(actionStartActivity<MainActivity>())
+                .clickable(
+                    actionStartActivity(
+                        Intent(context, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        },
+                    ),
+                )
                 .padding(16.dp),
             contentAlignment = Alignment.Center,
         ) {
