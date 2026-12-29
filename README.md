@@ -1,6 +1,6 @@
 # Widget — expressive Android widgets & wallpapers
 
-A Flutter Android app with a gallery of 22 customisable home-screen
+A Flutter app with a gallery of 22 customisable, functional
 widget designs and a Pixabay wallpaper section, built with
 [material_3_expressive](https://pub.dev/packages/material_3_expressive)
 (`^1.2.5`). Design background: [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md).
@@ -8,19 +8,33 @@ widget designs and a Pixabay wallpaper section, built with
 > **Import rule:** this app imports `package:material_ui/material_ui.dart`,
 > never `package:flutter/material.dart` — material_3_expressive requires it.
 
-## Status
+## Features
+
+- **22 functional widget faces** — live and interactive in the gallery,
+  editor and My Widgets (tick tasks, flip Quick Toggles dashboard
+  tiles, check in habits, run the Pomodoro, rotate the slideshow…).
+- **Content inputs** for everything a widget displays (to-do items,
+  note text, countdown target, contacts, expenses, photo URLs,
+  device details), with inline validation and immediate preview.
+- **Any colour** — full picker (swatches, HSV sliders, hex) for widget
+  background, widget accent and app accent; nothing is remapped.
+- **Four appearance modes** — White (exact `#FFFFFF`), OLED black
+  (exact `#000000`), Translucent (frosted, adjustable), System.
+- **Battery Ring** native Kotlin/Jetpack Glance widget, and a Pixabay
+  wallpaper gallery with contributor credit and 24h caching.
+
+## Honest status
 
 | Area | State |
 |---|---|
-| Gallery (22 widgets, by category, search) | ✅ |
-| Widget editor (mode/accent/opacity/radius/size, live preview) | ✅ |
-| Appearance: White / OLED / Translucent / System + dynamic colour | ✅ in-app |
-| **Battery Ring home-screen widget** (Kotlin + Jetpack Glance, 2x2/4x2/4x4, resize, tap-to-open, pin request + manual fallback) | ✅ code complete, needs on-device verification |
-| Other 21 widgets | Gallery + editor previews only — native Glance versions are later phases, they do **not** pin yet |
-| Wallpapers (search/categories/popular/latest, credit, favourites) | ✅ UI + Pixabay client; needs a key (below) |
+| Gallery / editor / My Widgets / settings / onboarding | ✅ functional in app + web preview |
+| **Battery Ring home-screen widget** (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ code complete; on-device verification pending |
+| Other 21 widgets | ✅ functional in-app faces; native Glance versions are later phases — they do **not** pin yet |
+| Wallpapers (search/categories/popular/latest, credit, favourites) | ✅ UI + Pixabay client; needs a key/proxy (below) |
 | Download / set wallpaper | ⛔ feature-flagged **off** until written Pixabay permission |
-| Weather widgets | Provider undecided — interface + honest unavailable state |
-| Local storage | SharedPreferences behind an interface; drift is the planned DB |
+| Weather widgets | User-entered values, labelled as such; provider undecided |
+| Local storage | SharedPreferences behind an interface, schema-versioned and corruption-tolerant; drift is the planned DB |
+| Release signing / application ID | Template defaults — owner decisions before shipping |
 
 ## Web preview (GitHub Pages)
 
@@ -28,21 +42,11 @@ widget designs and a Pixabay wallpaper section, built with
 https://adeyemidaniel3366-crypto.github.io/widget/**
 
 Every push to `main` (or a manual run of the
-*Deploy web preview to GitHub Pages* workflow) builds the app with
+*Deploy web preview to GitHub Pages* workflow) runs analyze + tests,
+builds the app with
 `flutter build web --release --base-href /widget/` and deploys
 `build/web` via GitHub Actions. No build output is committed to the
 repository.
-
-> **One-time activation (repo owner):** the Muse GitHub App does not
-> have permission to create workflow files, so the workflow ships as a
-> template at
-> [`docs/deploy-pages.workflow.yml`](docs/deploy-pages.workflow.yml).
-> Copy its contents into a new file at
-> `.github/workflows/deploy-pages.yml` on `main`
-> ([create it on GitHub](https://github.com/adeyemidaniel3366-crypto/widget/new/main?filename=.github/workflows/deploy-pages.yml)),
-> then set **Settings → Pages → Build and deployment → Source:
-> GitHub Actions**. The workflow then runs on that push and on every
-> later push to `main`.
 
 Web-preview limits: this is the real Flutter UI in a browser, but
 home-screen pinning, Glance widget updates and live battery state are
@@ -69,7 +73,7 @@ Never commit a key, and never paste one in chat.
 flutter run --dart-define=PIXABAY_KEY=your_key_here
 ```
 
-Without a key the Wallpapers tab shows a configure state — no fake results.
+Without a key the Wallpapers tab shows a not-configured state — no fake results.
 Responses are cached for 24 hours, search is debounced, and HTTP 429 shows
 a friendly retry message.
 
@@ -109,7 +113,7 @@ lib/
   app/            providers (Riverpod), router + shell (go_router)
   core/           theme/appearance, storage interface, weather interface
   features/
-    widgets/      catalog (22), config, gallery/editor/my-widgets, previews
+    widgets/      catalog (22), config + content, gallery/editor/my-widgets, faces
     battery/      battery state wording + home_widget bridge
     wallpapers/   source interface, Pixabay client (dio), screens
     settings/ onboarding/
@@ -133,3 +137,32 @@ Search Bar · Photo Slideshow
 
 Permissions are requested only when a widget needs one (e.g. Health
 Connect for Steps, notification access for Now Playing).
+
+## Testing
+
+```bash
+dart format .
+flutter analyze   # stricter-than-baseline lints, must be clean
+flutter test      # unit + widget + layout + corruption tests
+```
+
+Layout regression tests pin the shell geometry at phone and desktop
+sizes (a past blank-page bug came from a centring wrapper swallowing
+the bottom-navigation slot — see `test/layout_test.dart`). Persisted
+data decodes tolerantly: corrupt or old saves degrade field-by-field
+to defaults instead of crashing or wiping other widgets.
+
+## Release checklist
+
+- [ ] Choose final app name + application ID; update Android config
+- [ ] Configure release signing with a real keystore (never commit it)
+- [ ] Build debug APK, install on a real device/launcher
+- [ ] Verify Battery Ring pin / resize / reboot / editor updates
+- [ ] Decide weather provider (or keep user-entered, labelled)
+- [ ] Obtain written Pixabay permission before enabling download/set
+- [ ] Deploy the Pixabay proxy; confirm no key in repo or APK
+- [ ] Add store screenshots (gallery, editor, Quick Toggles)
+- [ ] Bump version in `pubspec.yaml` and update `CHANGELOG.md`
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
+and [CHANGELOG.md](CHANGELOG.md).

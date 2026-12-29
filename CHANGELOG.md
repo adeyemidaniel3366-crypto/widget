@@ -1,0 +1,72 @@
+# Changelog
+
+All notable changes to this project are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/);
+versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.1.0] - 2026-12-29
+
+Enterprise-quality pass.
+
+### Added
+- Inline validation for content inputs (hex colours, image URLs,
+  phone numbers, numeric fields); invalid input no longer overwrites
+  saved values.
+- Editor: sticky save bar, unsaved-changes confirmation on back,
+  save-in-progress guard, "Save only" no longer adds to My Widgets.
+- My Widgets: delete with Undo (restores original position),
+  empty state with a browse action.
+- Gallery: two-column layout on wide screens, lazy sliver lists,
+  search matches name/tagline/category with a clear button,
+  empty state with clear-search action.
+- Accessibility: DepthButton is a real focusable button with a 48dp
+  minimum target; semantics for colour swatches, task checkboxes,
+  quick toggles, appearance mode cards and wallpaper tiles;
+  reduced-motion respect; text-scale-safe previews and top bar.
+- Storage schema versioning with migration hook; per-entry corruption
+  tolerance so one bad save cannot wipe the rest.
+- Friendly error fallback instead of the red error screen.
+- Expanded test suite (robustness, validation, flows, text scaling).
+- README rewrite, CONTRIBUTING.md, SECURITY.md, this changelog.
+
+### Fixed
+- Face state/ticker leaking between widgets when gallery filtering
+  reused elements (keys + timer restart on design change).
+- Slideshow auto-advance no longer persists/rebuilds the gallery
+  every few seconds; tickers run at the granularity each face needs.
+- Wallpaper loading: stale responses cannot overwrite newer results,
+  failed "load more" no longer skips a page, load-more hides at
+  end of results.
+- Expense dialog text controllers are disposed; invalid amounts
+  show feedback instead of silently doing nothing.
+- Images decode at bounded cache sizes instead of full resolution.
+- Removed the dead "Remember dynamic colour" switch.
+
+## [1.0.0] - 2026-12-29
+
+- Blank-page layout fix: content-width wrapper no longer collapses
+  the body or floats the bottom navigation mid-screen; layout
+  regression tests added at phone and desktop sizes.
+
+## [0.3.0] - 2026-12-29
+
+- Any-colour picker for widget background, accent and app accent
+  (purple allowed again).
+- Unified top bar on every screen.
+- Per-widget content inputs and functional interactive faces for all
+  22 widgets; Quick Toggles redesigned as a device dashboard.
+
+## [0.2.0] - 2026-12-29
+
+- Merged Grok design pass: real widget faces for all 22 widgets,
+  purple-free warm theme with amber accent, depth controls.
+- GitHub Pages web preview with automatic deployment on push to main.
+
+## [0.1.0] - 2026-12-29
+
+- App foundation: Material 3 Expressive theme, four appearance modes,
+  22-widget gallery and editor, My Widgets, settings, onboarding.
+- Battery Ring native Kotlin/Jetpack Glance widget (only pinnable
+  widget so far).
+- Pixabay wallpaper section behind a licence feature flag (off),
+  no API key in the repository.

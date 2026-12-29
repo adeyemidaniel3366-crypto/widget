@@ -20,7 +20,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     (
       Icons.widgets,
       '22 expressive widgets',
-      'Clock, battery, tasks, photos, habits and more — customise the theme, accent, opacity and corners, then pin them to your home screen.',
+      'Clock, battery, tasks, photos, habits and more — customise colours, content, opacity and corners. Battery Ring pins to your home screen today; every face works in the app.',
     ),
     (
       Icons.wallpaper,
@@ -59,76 +59,82 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 onPageChanged: (i) => setState(() => _page = i),
                 itemBuilder: (context, i) {
                   final (icon, title, body) = _pages[i];
-                  return Padding(
+                  return SingleChildScrollView(
                     padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 120,
-                          height: 120,
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primaryContainer,
-                            borderRadius: BorderRadius.circular(40),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 120,
+                            height: 120,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
+                              borderRadius: BorderRadius.circular(40),
+                            ),
+                            child: Icon(
+                              icon,
+                              size: 56,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                            ),
                           ),
-                          child: Icon(
-                            icon,
-                            size: 56,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onPrimaryContainer,
+                          const SizedBox(height: 28),
+                          Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.headlineMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
                           ),
-                        ),
-                        const SizedBox(height: 28),
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(body, textAlign: TextAlign.center),
-                        if (i == 2) ...[
-                          const SizedBox(height: 24),
-                          Wrap(
-                            spacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              for (final m in AppearanceMode.values)
-                                ChoiceChip(
-                                  label: Text(m.label),
-                                  selected: settings.mode == m,
-                                  onSelected: (_) => ref
-                                      .read(appearanceProvider.notifier)
-                                      .update(settings.copyWith(mode: m)),
-                                ),
-                            ],
-                          ),
+                          const SizedBox(height: 12),
+                          Text(body, textAlign: TextAlign.center),
+                          if (i == 2) ...[
+                            const SizedBox(height: 24),
+                            Wrap(
+                              spacing: 8,
+                              alignment: WrapAlignment.center,
+                              children: [
+                                for (final m in AppearanceMode.values)
+                                  ChoiceChip(
+                                    label: Text(m.label),
+                                    selected: settings.mode == m,
+                                    onSelected: (_) => ref
+                                        .read(appearanceProvider.notifier)
+                                        .update(settings.copyWith(mode: m)),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   );
                 },
               ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < _pages.length; i++)
-                  Container(
-                    margin: const EdgeInsets.all(4),
-                    width: i == _page ? 24 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: i == _page
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(4),
+            Semantics(
+              label: 'Page ${_page + 1} of ${_pages.length}',
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < _pages.length; i++)
+                    Container(
+                      margin: const EdgeInsets.all(4),
+                      width: i == _page ? 24 : 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: i == _page
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(24),
@@ -140,10 +146,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     label: _page == _pages.length - 1 ? 'Get started' : 'Next',
                     onPressed: _page == _pages.length - 1
                         ? _finish
-                        : () => _controller.nextPage(
-                            duration: const Duration(milliseconds: 350),
-                            curve: Curves.easeOut,
-                          ),
+                        : () {
+                            if (MediaQuery.disableAnimationsOf(context)) {
+                              _controller.jumpToPage(_page + 1);
+                            } else {
+                              _controller.nextPage(
+                                duration: const Duration(milliseconds: 350),
+                                curve: Curves.easeOut,
+                              );
+                            }
+                          },
                   ),
                 ],
               ),

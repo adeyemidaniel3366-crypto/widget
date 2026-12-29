@@ -27,7 +27,7 @@ class WidgetPreview extends StatelessWidget {
   final double? height;
   final ContentChanged? onContentChanged;
 
-  double get _height =>
+  double _baseHeight() =>
       height ??
       switch (config.size) {
         '2x2' => 176,
@@ -76,8 +76,11 @@ class WidgetPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = Color(config.accentArgb);
     final (bg, fg, onLight) = _palette(context);
+    // Grow with accessibility text scaling (capped) so faces do not
+    // overflow at 1.3-2x font sizes.
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     return Container(
-      height: _height,
+      height: _baseHeight() * scale,
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(

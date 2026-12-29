@@ -35,7 +35,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   if (leading != null)
                     leading!
@@ -52,6 +51,13 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                       children: [
                         Text(
                           title,
+                          // Cap scaling so the fixed-height bar never
+                          // clips at large accessibility text sizes.
+                          textScaler: TextScaler.linear(
+                            MediaQuery.textScalerOf(context)
+                                .scale(1)
+                                .clamp(1.0, 1.3),
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -65,6 +71,11 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                         if (subtitle != null)
                           Text(
                             subtitle!,
+                            textScaler: TextScaler.linear(
+                              MediaQuery.textScalerOf(context)
+                                  .scale(1)
+                                  .clamp(1.0, 1.3),
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

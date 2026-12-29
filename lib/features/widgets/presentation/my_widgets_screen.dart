@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
 import '../../../app/top_bar.dart';
+import '../../../core/theme/depth_button.dart';
 import '../domain/widget_catalog.dart';
 import 'widget_preview.dart';
 
@@ -20,20 +21,43 @@ class MyWidgetsScreen extends ConsumerWidget {
         subtitle: 'Your saved, functional widgets',
       ),
       body: ids.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'Nothing here yet. Open a widget in the gallery, '
-                  'customise it, and save it — it will appear here with its settings.',
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.widgets_outlined,
+                      size: 44,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Nothing here yet. Open a widget in the gallery, '
+                      'customise it, and save it — it will appear here '
+                      'with its settings.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    DepthButton(
+                      label: 'Browse widgets',
+                      icon: Icons.grid_view,
+                      onPressed: () => context.go('/'),
+                    ),
+                  ],
                 ),
               ),
             )
-          : ListView(
+          : ListView.builder(
               padding: const EdgeInsets.all(16),
-              children: [
-                for (final id in ids) ...[
-                  Card(
+              itemCount: ids.length,
+              itemBuilder: (context, index) {
+                final id = ids[index];
+                return Padding(
+                  key: ValueKey(id),
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Card(
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Column(
@@ -47,6 +71,7 @@ class MyWidgetsScreen extends ConsumerWidget {
                                       .read(widgetConfigsProvider.notifier)
                                       .configFor(id);
                               return WidgetPreview(
+                                key: ValueKey('face-$id'),
                                 design: widgetById(id),
                                 config: config,
                                 onContentChanged: saveContent(
@@ -73,10 +98,26 @@ class MyWidgetsScreen extends ConsumerWidget {
                               ),
                               IconButton(
                                 icon: const Icon(Icons.delete_outline),
-                                tooltip: 'Remove',
-                                onPressed: () => ref
-                                    .read(myWidgetsProvider.notifier)
-                                    .remove(id),
+                                tooltip: 'Remove ${widgetById(id).name}',
+                                onPressed: () {
+                                  final name = widgetById(id).name;
+                                  ref
+                                      .read(myWidgetsProvider.notifier)
+                                      .remove(id);
+                                  ScaffoldMessenger.of(context)
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      SnackBar(
+                                        content: Text('$name removed'),
+                                        action: SnackBarAction(
+                                          label: 'Undo',
+                                          onPressed: () => ref
+                                              .read(myWidgetsProvider.notifier)
+                                              .restore(index, id),
+                                        ),
+                                      ),
+                                    );
+                                },
                               ),
                             ],
                           ),
@@ -84,9 +125,8 @@ class MyWidgetsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                ],
-              ],
+                );
+              },
             ),
     );
   }

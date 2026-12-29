@@ -62,8 +62,9 @@ void main() {
     expect(find.text('Stacked Clock'), findsOneWidget);
   });
 
-  testWidgets('desktop: content centred at max width, nav at bottom',
-      (tester) async {
+  testWidgets('desktop: content centred at max width, nav at bottom', (
+    tester,
+  ) async {
     await pumpShell(tester, const Size(1280, 900));
 
     final nav = tester.getRect(find.byKey(const Key('bottom-nav')));

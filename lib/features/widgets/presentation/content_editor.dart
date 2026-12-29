@@ -121,7 +121,8 @@ class _ContentEditorState extends State<ContentEditor> {
         _text(
           'Minutes remaining',
           '${cNum(c, 'minutes', 42).round()}',
-          (v) => set('minutes', int.tryParse(v) ?? 0),
+          (v) =>
+              set('minutes', int.tryParse(v) ?? cNum(c, 'minutes', 42).round()),
           number: true,
         ),
         _switch(
@@ -154,7 +155,12 @@ class _ContentEditorState extends State<ContentEditor> {
         _text('Author', cStr(c, 'author'), (v) => set('author', v)),
       ],
       'photo_frame' => [
-        _text('Image URL', cStr(c, 'url'), (v) => set('url', v)),
+        _text(
+          'Image URL',
+          cStr(c, 'url'),
+          (v) => set('url', v),
+          validator: _urlValidator,
+        ),
         _text('Caption', cStr(c, 'caption'), (v) => set('caption', v)),
       ],
       'countdown' => [_countdownEditor()],
@@ -170,7 +176,10 @@ class _ContentEditorState extends State<ContentEditor> {
               child: _text(
                 'Storage free (GB)',
                 '${cNum(c, 'storageFree', 34.01)}',
-                (v) => set('storageFree', double.tryParse(v) ?? 0),
+                (v) => set(
+                  'storageFree',
+                  double.tryParse(v) ?? cNum(c, 'storageFree', 34.01),
+                ),
                 number: true,
               ),
             ),
@@ -179,7 +188,10 @@ class _ContentEditorState extends State<ContentEditor> {
               child: _text(
                 'Storage total (GB)',
                 '${cNum(c, 'storageTotal', 64)}',
-                (v) => set('storageTotal', double.tryParse(v) ?? 0),
+                (v) => set(
+                  'storageTotal',
+                  double.tryParse(v) ?? cNum(c, 'storageTotal', 64),
+                ),
                 number: true,
               ),
             ),
@@ -245,13 +257,13 @@ class _ContentEditorState extends State<ContentEditor> {
         _text(
           'Steps today',
           '${cNum(c, 'steps').round()}',
-          (v) => set('steps', int.tryParse(v) ?? 0),
+          (v) => set('steps', int.tryParse(v) ?? cNum(c, 'steps').round()),
           number: true,
         ),
         _text(
           'Daily goal',
           '${cNum(c, 'goal', 8000).round()}',
-          (v) => set('goal', int.tryParse(v) ?? 8000),
+          (v) => set('goal', int.tryParse(v) ?? cNum(c, 'goal', 8000).round()),
           number: true,
         ),
         const _Note('The + / − buttons on the preview adjust by 100.'),
@@ -302,13 +314,23 @@ class _ContentEditorState extends State<ContentEditor> {
     ValueChanged<String> onChanged, {
     bool number = false,
     int maxLines = 1,
+    String? Function(String)? validator,
   }) => _ContentField(
     label: label,
     initial: initial,
     onChanged: onChanged,
     number: number,
     maxLines: maxLines,
+    validator: validator,
   );
+
+  static String? _urlValidator(String v) =>
+      v.trim().isEmpty || isValidImageUrl(v)
+      ? null
+      : 'Enter an http(s) image URL';
+
+  static String? _phoneValidator(String v) =>
+      isValidPhone(v) ? null : 'Enter a valid phone number';
 
   Widget _switch(String label, bool value, ValueChanged<bool> onChanged) =>
       SwitchListTile(
@@ -488,7 +510,7 @@ class _ContentEditorState extends State<ContentEditor> {
                     key: ValueKey('contact-phone-$i'),
                     label: 'Phone',
                     initial: '${contacts[i]['phone'] ?? ''}',
-                    number: true,
+                    validator: _phoneValidator,
                     onChanged: (v) => set('contacts', [
                       for (var j = 0; j < contacts.length; j++)
                         j == i ? {...contacts[j], 'phone': v} : contacts[j],
@@ -677,6 +699,7 @@ class _ContentEditorState extends State<ContentEditor> {
                     key: ValueKey('slide-url-$i'),
                     label: 'Image URL ${i + 1}',
                     initial: urls[i],
+                    validator: _urlValidator,
                     onChanged: (v) => set('urls', [
                       for (var j = 0; j < urls.length; j++)
                         j == i ? v : urls[j],
@@ -741,12 +764,17 @@ class _ContentField extends StatefulWidget {
     required this.onChanged,
     this.number = false,
     this.maxLines = 1,
+    this.validator,
   });
   final String label;
   final String initial;
   final ValueChanged<String> onChanged;
   final bool number;
   final int maxLines;
+
+  /// Inline validation. Invalid input shows an error and is NOT
+  /// propagated, so a typo never overwrites the saved value.
+  final String? Function(String)? validator;
 
   @override
   State<_ContentField> createState() => _ContentFieldState();
@@ -757,6 +785,17 @@ class _ContentFieldState extends State<_ContentField> {
     text: widget.initial,
   );
   final _focus = FocusNode();
+  String? _error;
+
+  String? _validate(String v) {
+    if (widget.validator != null) return widget.validator!(v);
+    if (widget.number &&
+        v.trim().isNotEmpty &&
+        double.tryParse(v.trim()) == null) {
+      return 'Enter a number';
+    }
+    return null;
+  }
 
   @override
   void didUpdateWidget(_ContentField old) {
@@ -785,7 +824,12 @@ class _ContentFieldState extends State<_ContentField> {
       labelText: widget.label,
       border: const OutlineInputBorder(),
       isDense: true,
+      errorText: _error,
     ),
-    onChanged: widget.onChanged,
+    onChanged: (v) {
+      final error = _validate(v);
+      setState(() => _error = error);
+      if (error == null) widget.onChanged(v);
+    },
   );
 }

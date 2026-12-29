@@ -60,11 +60,12 @@ class AppearanceSettings {
   }) => AppearanceSettings(
     mode: mode ?? this.mode,
     seedColor: seedColor ?? this.seedColor,
-    translucentOpacity: (translucentOpacity ?? this.translucentOpacity).clamp(
-      0.4,
-      0.95,
-    ),
-    translucentBlur: (translucentBlur ?? this.translucentBlur).clamp(0, 40),
+    translucentOpacity: (translucentOpacity?.isFinite ?? false)
+        ? translucentOpacity!.clamp(0.4, 0.95)
+        : this.translucentOpacity,
+    translucentBlur: (translucentBlur?.isFinite ?? false)
+        ? translucentBlur!.clamp(0, 40)
+        : this.translucentBlur,
     dynamicColor: dynamicColor ?? this.dynamicColor,
   );
 
@@ -76,20 +77,24 @@ class AppearanceSettings {
     'dynamic': dynamicColor,
   };
 
-  factory AppearanceSettings.fromJson(Map<String, Object?> json) =>
-      AppearanceSettings(
-        mode: AppearanceMode.fromName(json['mode'] as String?),
-        seedColor: Color(
-          (json['seed'] as num?)?.toInt() ?? kDefaultAccent.toARGB32(),
-        ),
-        translucentOpacity: ((json['opacity'] as num?)?.toDouble() ?? 0.72)
-            .clamp(0.4, 0.95),
-        translucentBlur: ((json['blur'] as num?)?.toDouble() ?? 18).clamp(
-          0,
-          40,
-        ),
-        dynamicColor: json['dynamic'] as bool? ?? true,
-      );
+  /// Tolerant decode: wrong-typed/corrupt fields fall back to
+  /// defaults instead of throwing.
+  factory AppearanceSettings.fromJson(Map<String, Object?> json) {
+    double numOr(Object? v, double fallback) =>
+        v is num && v.isFinite ? v.toDouble() : fallback;
+    final seed = json['seed'];
+    return AppearanceSettings(
+      mode: AppearanceMode.fromName(
+        json['mode'] is String ? json['mode'] as String : null,
+      ),
+      seedColor: seed is num && seed.isFinite
+          ? Color(seed.toInt() & 0xFFFFFFFF)
+          : kDefaultAccent,
+      translucentOpacity: numOr(json['opacity'], 0.72).clamp(0.4, 0.95),
+      translucentBlur: numOr(json['blur'], 18).clamp(0, 40),
+      dynamicColor: json['dynamic'] is bool ? json['dynamic'] as bool : true,
+    );
+  }
 }
 
 /// Preset swatches offered beside the full colour picker.

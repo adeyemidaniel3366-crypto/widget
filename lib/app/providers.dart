@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/storage/app_storage.dart';
@@ -23,6 +25,21 @@ final initialFavouritesProvider = Provider<List<Map<String, Object?>>>(
   (ref) => const [],
 );
 
+/// Persistence is best-effort from the UI's point of view: state is
+/// already updated in memory, and a failed write must not become an
+/// unhandled async error. Failures are logged in debug builds.
+void _persist(Future<void> write) {
+  unawaited(
+    write.catchError((Object e) {
+      assert(() {
+        // ignore: avoid_print
+        print('Persist failed: $e');
+        return true;
+      }());
+    }),
+  );
+}
+
 final weatherServiceProvider = Provider<WeatherService>(
   (ref) => const UnavailableWeatherService(),
 );
@@ -37,7 +54,7 @@ class AppearanceNotifier extends Notifier<AppearanceSettings> {
 
   void update(AppearanceSettings settings) {
     state = settings;
-    ref.read(storageProvider).saveAppearance(settings);
+    _persist(ref.read(storageProvider).saveAppearance(settings));
   }
 }
 
@@ -51,7 +68,7 @@ class OnboardedNotifier extends Notifier<bool> {
   bool build() => ref.watch(initialOnboardedProvider);
   void complete() {
     state = true;
-    ref.read(storageProvider).saveOnboarded(true);
+    _persist(ref.read(storageProvider).saveOnboarded(true));
   }
 }
 
@@ -68,7 +85,7 @@ class WidgetConfigsNotifier extends Notifier<Map<String, WidgetConfig>> {
 
   void save(WidgetConfig config) {
     state = {...state, config.widgetId: config};
-    ref.read(storageProvider).saveWidgetConfig(config);
+    _persist(ref.read(storageProvider).saveWidgetConfig(config));
   }
 }
 
@@ -84,12 +101,20 @@ class MyWidgetsNotifier extends Notifier<List<String>> {
   void add(String id) {
     if (state.contains(id)) return;
     state = [...state, id];
-    ref.read(storageProvider).saveMyWidgetIds(state);
+    _persist(ref.read(storageProvider).saveMyWidgetIds(state));
+  }
+
+  /// Re-insert at [index] (undo of a removal), clamped to bounds.
+  void restore(int index, String id) {
+    if (state.contains(id)) return;
+    final next = [...state]..insert(index.clamp(0, state.length), id);
+    state = next;
+    _persist(ref.read(storageProvider).saveMyWidgetIds(state));
   }
 
   void remove(String id) {
     state = state.where((e) => e != id).toList();
-    ref.read(storageProvider).saveMyWidgetIds(state);
+    _persist(ref.read(storageProvider).saveMyWidgetIds(state));
   }
 }
 
@@ -112,7 +137,7 @@ class FavouritesNotifier extends Notifier<List<Map<String, Object?>>> {
     } else {
       state = [...state, item.toJson()];
     }
-    ref.read(storageProvider).saveFavourites(state);
+    _persist(ref.read(storageProvider).saveFavourites(state));
   }
 }
 

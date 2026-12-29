@@ -10,7 +10,9 @@ String cStr(ContentMap c, String key, [String fallback = '']) =>
     c[key] is String ? c[key] as String : fallback;
 
 double cNum(ContentMap c, String key, [double fallback = 0]) =>
-    c[key] is num ? (c[key] as num).toDouble() : fallback;
+    c[key] is num && (c[key] as num).isFinite
+    ? (c[key] as num).toDouble()
+    : fallback;
 
 bool cBool(ContentMap c, String key, [bool fallback = false]) =>
     c[key] is bool ? c[key] as bool : fallback;
@@ -204,8 +206,12 @@ DateTime cityTime(String city, DateTime nowUtc) {
   var weekTotal = 0.0;
   final last7 = List<double>.filled(7, 0);
   for (final e in expenses) {
-    final amount = (e['amount'] as num?)?.toDouble() ?? 0;
-    final date = DateTime.tryParse(e['date'] as String? ?? '');
+    final rawAmount = e['amount'];
+    final amount = rawAmount is num && rawAmount.isFinite
+        ? rawAmount.toDouble()
+        : 0.0;
+    final rawDate = e['date'];
+    final date = rawDate is String ? DateTime.tryParse(rawDate) : null;
     if (date == null) continue;
     final day = DateTime(date.year, date.month, date.day);
     if (day == today) todayTotal += amount;
@@ -273,7 +279,12 @@ String todayKey(DateTime now) => _dayKey(now);
 /// Parse `#RRGGBB`, `RRGGBB`, `#AARRGGBB` or `AARRGGBB` into ARGB.
 /// Returns null when the text is not a valid hex colour.
 int? parseHexColor(String text) {
-  var hex = text.trim().replaceFirst('#', '');
+  var hex = text.trim();
+  if (hex.startsWith('#')) hex = hex.substring(1);
+  if (!RegExp(r'^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$').hasMatch(hex) &&
+      !RegExp(r'^[0-9a-fA-F]{8}$').hasMatch(hex)) {
+    return null;
+  }
   if (hex.length == 6) hex = 'FF$hex';
   if (hex.length != 8) return null;
   return int.tryParse(hex, radix: 16);
@@ -294,3 +305,19 @@ String formatMoney(double amount, String currency) {
 }
 
 String two(int v) => v.toString().padLeft(2, '0');
+
+/// True for an http(s) URL with a host — the only shape photo faces
+/// will load. Empty is allowed by callers that treat it as "unset".
+bool isValidImageUrl(String text) {
+  final uri = Uri.tryParse(text.trim());
+  return uri != null &&
+      (uri.scheme == 'http' || uri.scheme == 'https') &&
+      uri.host.isNotEmpty;
+}
+
+/// Loose phone check: digits with optional +, spaces, dashes, parens.
+bool isValidPhone(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return true; // optional field
+  return RegExp(r'^[+]?[0-9][0-9 \-()]{5,}$').hasMatch(t);
+}
