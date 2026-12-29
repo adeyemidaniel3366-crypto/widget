@@ -52,7 +52,7 @@ except Exception:
     sys.exit()
 for n in nodes:
     label = n.get('content-desc') or n.get('text') or ''
-    if label == want or label.startswith(want + '\n'):
+    if label == want or label.startswith((want + '\n', want + '. ')):
         a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
         print((a + c) // 2, (b + d) // 2)
         break
