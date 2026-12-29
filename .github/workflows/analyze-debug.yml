@@ -5,6 +5,8 @@ name: Analyze debug (temporary)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [arena/3e6c7f42-widget]
 
 jobs:
   analyze:
