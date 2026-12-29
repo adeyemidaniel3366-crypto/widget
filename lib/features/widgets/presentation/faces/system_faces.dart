@@ -448,7 +448,7 @@ Widget appShortcutsFace(
           ..showSnackBar(
             SnackBar(
               content: Text(
-                '“${shown[i]}” shortcut — app launching works from the Android home screen.',
+                '“${shown[i]}” is a visual shortcut preview. App launching is not connected yet.',
               ),
             ),
           );
