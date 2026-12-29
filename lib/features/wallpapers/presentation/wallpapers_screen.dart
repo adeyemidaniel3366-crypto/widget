@@ -26,10 +26,15 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
   bool _loading = true;
   Timer? _debounce;
 
+  /// Generation token: a slow stale response must never overwrite
+  /// results for a newer query/category.
+  int _generation = 0;
+  bool _hasMore = false;
+
   @override
   void initState() {
     super.initState();
-    _load(reset: true);
+    unawaited(_load(reset: true));
   }
 
   @override
@@ -39,19 +44,30 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
   }
 
   Future<void> _load({bool reset = false}) async {
+    final generation = ++_generation;
+    final requestedPage = reset ? 1 : _page + 1;
     if (reset) {
-      _page = 1;
       _items = const [];
+      _hasMore = false;
     }
     setState(() => _loading = true);
     final result = await ref
         .read(wallpaperSourceProvider)
-        .search(query: _query, category: _category, order: _order, page: _page);
-    if (!mounted) return;
+        .search(
+          query: _query,
+          category: _category,
+          order: _order,
+          page: requestedPage,
+        );
+    if (!mounted || generation != _generation) return;
     setState(() {
       _loading = false;
       _result = result;
       if (result is WallpaperSuccess) {
+        // Only advance the page on success, so retrying a failed
+        // "load more" does not skip a page.
+        _page = requestedPage;
+        _hasMore = result.page.hasMore;
         _items = reset ? result.page.items : [..._items, ...result.page.items];
       }
     });
@@ -61,7 +77,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), () {
       _query = v;
-      _load(reset: true);
+      unawaited(_load(reset: true));
     });
   }
 
@@ -102,7 +118,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                         selected: _order == WallpaperOrder.popular,
                         onSelected: (_) {
                           _order = WallpaperOrder.popular;
-                          _load(reset: true);
+                          unawaited(_load(reset: true));
                         },
                       ),
                       const SizedBox(width: 8),
@@ -111,7 +127,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                         selected: _order == WallpaperOrder.latest,
                         onSelected: (_) {
                           _order = WallpaperOrder.latest;
-                          _load(reset: true);
+                          unawaited(_load(reset: true));
                         },
                       ),
                       const SizedBox(width: 16),
@@ -120,7 +136,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                         selected: _category == null,
                         onSelected: (_) {
                           _category = null;
-                          _load(reset: true);
+                          unawaited(_load(reset: true));
                         },
                       ),
                       for (final c in kWallpaperCategories) ...[
@@ -130,7 +146,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                           selected: _category == c,
                           onSelected: (_) {
                             _category = c;
-                            _load(reset: true);
+                            unawaited(_load(reset: true));
                           },
                         ),
                       ],
@@ -160,9 +176,9 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
     if (_items.isEmpty) {
       final message = switch (result) {
         WallpaperNotConfigured() =>
-          'Wallpapers are not configured yet.\n\nFor local development, run with '
-              '--dart-define=PIXABAY_KEY=your_key. Release builds use a proxy that '
-              'holds the key — it is never committed or shipped in the app.',
+          'Wallpapers are not available in this build yet. '
+              'The photo service has not been connected — '
+              'everything else in the app works as normal.',
         WallpaperRateLimited(:final retryAfterSeconds) =>
           'Pixabay rate limit reached. Please retry${retryAfterSeconds != null ? ' in about $retryAfterSeconds seconds' : ' shortly'}.',
         WallpaperFailure(:final message) => message,
@@ -177,11 +193,14 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
               const Icon(Icons.wallpaper, size: 48),
               const SizedBox(height: 16),
               Text(message, textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => _load(reset: true),
-                child: const Text('Retry'),
-              ),
+              if (result is! WallpaperNotConfigured &&
+                  result is! WallpaperSuccess) ...[
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => _load(reset: true),
+                  child: const Text('Retry'),
+                ),
+              ],
             ],
           ),
         ),
@@ -189,58 +208,63 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
     }
     return GridView.builder(
       padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 260,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
         childAspectRatio: 0.55,
       ),
-      itemCount: _items.length + 1,
+      itemCount: _items.length + (_hasMore || _loading ? 1 : 0),
       itemBuilder: (context, i) {
         if (i == _items.length) {
           return Center(
             child: _loading
                 ? const CircularProgressIndicator()
                 : OutlinedButton(
-                    onPressed: () {
-                      _page++;
-                      _load();
-                    },
+                    onPressed: () => unawaited(_load()),
                     child: const Text('Load more'),
                   ),
           );
         }
         final item = _items[i];
-        return InkWell(
-          onTap: () => context.push('/wallpaper', extra: item),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CachedNetworkImage(
-                  imageUrl: item.previewUrl,
-                  fit: BoxFit.cover,
-                  placeholder: (_, _) =>
-                      const ColoredBox(color: Color(0xFFE7E1D6)),
-                  errorWidget: (_, _, _) => const Icon(Icons.broken_image),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    color: Colors.black.withValues(alpha: 0.45),
-                    child: Text(
-                      'by ${item.contributor}',
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+        return Semantics(
+          button: true,
+          label: 'Wallpaper by ${item.contributor}: ${item.tags}',
+          child: InkWell(
+            onTap: () => context.push('/wallpaper', extra: item),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CachedNetworkImage(
+                    imageUrl: item.previewUrl,
+                    fit: BoxFit.cover,
+                    memCacheWidth: 520,
+                    placeholder: (_, _) =>
+                        const ColoredBox(color: Color(0xFFE7E1D6)),
+                    errorWidget: (_, _, _) => const Icon(Icons.broken_image),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      color: Colors.black.withValues(alpha: 0.45),
+                      child: Text(
+                        'by ${item.contributor}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -275,6 +299,7 @@ class WallpaperDetailScreen extends ConsumerWidget {
             child: CachedNetworkImage(
               imageUrl: item.imageUrl,
               fit: BoxFit.cover,
+              memCacheWidth: 1080,
               placeholder: (_, _) => const ColoredBox(color: Color(0xFFE7E1D6)),
               errorWidget: (_, _, _) =>
                   const Icon(Icons.broken_image, size: 48),
@@ -335,13 +360,26 @@ class FavouritesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: const AppTopBar(title: 'Favourites & downloads'),
       body: favourites.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'No favourites yet. Heart a wallpaper and its credit '
-                  'will be kept here. Downloaded images are stored as files on '
-                  'your device, never as expiring links.',
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.favorite_border, size: 44),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'No favourites yet. Heart a wallpaper and its credit '
+                      'will be kept here. Downloaded images are stored as '
+                      'files on your device, never as expiring links.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => context.go('/wallpapers'),
+                      child: const Text('Browse wallpapers'),
+                    ),
+                  ],
                 ),
               ),
             )

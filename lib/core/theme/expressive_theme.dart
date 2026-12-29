@@ -91,6 +91,13 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
       ),
     ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: scheme.inverseSurface,
+      contentTextStyle: TextStyle(color: scheme.onInverseSurface),
+      actionTextColor: scheme.inversePrimary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
     listTileTheme: ListTileThemeData(
       iconColor: scheme.onSurface,
       textColor: scheme.onSurface,

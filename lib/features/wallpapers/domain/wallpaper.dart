@@ -94,5 +94,4 @@ abstract interface class WallpaperSource {
 /// with --dart-define=WALLPAPER_DOWNLOAD_ENABLED=true.
 const bool kWallpaperDownloadEnabled = bool.fromEnvironment(
   'WALLPAPER_DOWNLOAD_ENABLED',
-  defaultValue: false,
 );

@@ -19,11 +19,7 @@ void main() {
         const AppearanceSettings(mode: AppearanceMode.oled).scaffoldBackground,
         const Color(0xFF000000),
       );
-      expect(
-        const AppearanceSettings(mode: AppearanceMode.system)
-            .scaffoldBackground,
-        isNull,
-      );
+      expect(const AppearanceSettings().scaffoldBackground, isNull);
     });
 
     test('settings round-trip and clamp', () {
@@ -72,7 +68,6 @@ void main() {
     test('encode/decode round-trip', () {
       const c = WidgetConfig(
         widgetId: 'battery_ring',
-        mode: AppearanceMode.oled,
         accentArgb: 0xFF00696D,
         opacity: 0.85,
         cornerRadius: 32,

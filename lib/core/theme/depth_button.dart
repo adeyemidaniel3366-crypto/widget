@@ -66,7 +66,9 @@ class _DepthButtonState extends State<DepthButton> {
 
     final radius = BorderRadius.circular(widget.compact ? 16 : 20);
     final child = AnimatedContainer(
-      duration: const Duration(milliseconds: 140),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 140),
       curve: Curves.easeOut,
       transform: Matrix4.translationValues(0, _down ? 1.5 : 0, 0),
       padding: EdgeInsets.symmetric(
@@ -110,29 +112,48 @@ class _DepthButtonState extends State<DepthButton> {
             Icon(widget.icon, size: widget.compact ? 16 : 18, color: fg),
             const SizedBox(width: 8),
           ],
-          Text(
-            widget.label,
-            style: TextStyle(
-              color: fg.withValues(alpha: enabled ? 1 : 0.45),
-              fontWeight: FontWeight.w700,
-              fontSize: widget.compact ? 13 : 15,
-              letterSpacing: 0.1,
+          Flexible(
+            child: Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: fg.withValues(alpha: enabled ? 1 : 0.45),
+                fontWeight: FontWeight.w700,
+                fontSize: widget.compact ? 13 : 15,
+                letterSpacing: 0.1,
+              ),
             ),
           ),
         ],
       ),
     );
 
-    return Opacity(
-      opacity: enabled ? 1 : 0.6,
-      child: GestureDetector(
+    // Material + InkWell (not a bare GestureDetector) so the button
+    // is announced as a button, focusable, and Enter/Space works.
+    final button = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: widget.onPressed,
         onTapDown: enabled ? (_) => setState(() => _down = true) : null,
         onTapCancel: enabled ? () => setState(() => _down = false) : null,
-        onTapUp: enabled ? (_) => setState(() => _down = false) : null,
-        onTap: widget.onPressed,
-        child: widget.expand
-            ? SizedBox(width: double.infinity, child: child)
-            : child,
+        customBorder: RoundedRectangleBorder(borderRadius: radius),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            widthFactor: widget.expand ? null : 1,
+            heightFactor: 1,
+            child: child,
+          ),
+        ),
+      ),
+    );
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      child: ExcludeSemantics(
+        child: enabled ? button : Opacity(opacity: 0.6, child: button),
       ),
     );
   }
@@ -156,56 +177,64 @@ class AccentDots extends StatelessWidget {
       runSpacing: 12,
       children: [
         for (final color in kAccentSeeds)
-          InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () => onSelect(color),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              width: 48,
-              height: 48,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selectedArgb == color.toARGB32()
-                      ? on
-                      : Colors.transparent,
-                  width: 2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.35),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: DecoratedBox(
+          Semantics(
+            button: true,
+            selected: selectedArgb == color.toARGB32(),
+            label:
+                'Colour #${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => onSelect(color),
+              child: AnimatedContainer(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 160),
+                width: 48,
+                height: 48,
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: color,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.35),
+                    color: selectedArgb == color.toARGB32()
+                        ? on
+                        : Colors.transparent,
+                    width: 2,
                   ),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(color, Colors.white, 0.22)!,
-                      color,
-                      Color.lerp(color, Colors.black, 0.18)!,
-                    ],
-                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.35),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                child: selectedArgb == color.toARGB32()
-                    ? Icon(
-                        Icons.check,
-                        size: 18,
-                        color: color.computeLuminance() > 0.5
-                            ? const Color(0xFF1A1203)
-                            : Colors.white,
-                      )
-                    : null,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.35),
+                    ),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color.lerp(color, Colors.white, 0.22)!,
+                        color,
+                        Color.lerp(color, Colors.black, 0.18)!,
+                      ],
+                    ),
+                  ),
+                  child: selectedArgb == color.toARGB32()
+                      ? Icon(
+                          Icons.check,
+                          size: 18,
+                          color: color.computeLuminance() > 0.5
+                              ? const Color(0xFF1A1203)
+                              : Colors.white,
+                        )
+                      : null,
+                ),
               ),
             ),
           ),

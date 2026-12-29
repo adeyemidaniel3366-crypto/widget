@@ -34,12 +34,18 @@ class _AnyColorPickerState extends State<AnyColorPicker> {
     text: hexColor(widget.color.toARGB32()),
   );
 
+  String? _hexError;
+  bool _hexFocused = false;
+
   @override
   void didUpdateWidget(AnyColorPicker old) {
     super.didUpdateWidget(old);
+    // Don't fight the user while they are typing a hex value.
+    if (_hexFocused) return;
     final parsed = parseHexColor(_hex.text);
     if (parsed != widget.color.toARGB32()) {
       _hex.text = hexColor(widget.color.toARGB32());
+      _hexError = null;
     }
   }
 
@@ -90,13 +96,24 @@ class _AnyColorPickerState extends State<AnyColorPicker> {
               width: 110,
               child: TextField(
                 controller: _hex,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   isDense: true,
+                  labelText: 'Hex',
                   hintText: '#RRGGBB',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  errorText: _hexError,
                 ),
+                onTap: () => _hexFocused = true,
+                onSubmitted: (_) => _hexFocused = false,
+                onTapOutside: (_) => _hexFocused = false,
                 onChanged: (v) {
+                  _hexFocused = true;
                   final parsed = parseHexColor(v);
+                  setState(
+                    () => _hexError = parsed == null && v.trim().isNotEmpty
+                        ? 'Use #RRGGBB'
+                        : null,
+                  );
                   if (parsed != null) widget.onChanged(Color(parsed));
                 },
               ),
@@ -182,19 +199,25 @@ class _AnyColorPickerState extends State<AnyColorPicker> {
                   ),
                 ),
               ),
-              SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 14,
-                  activeTrackColor: Colors.transparent,
-                  inactiveTrackColor: Colors.transparent,
-                  thumbColor: widget.color,
-                  overlayColor: widget.color.withValues(alpha: 0.2),
-                ),
-                child: Slider(
-                  value: value.clamp(0, max),
-                  min: 0,
-                  max: max,
-                  onChanged: onChanged,
+              Semantics(
+                label: label,
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 14,
+                    activeTrackColor: Colors.transparent,
+                    inactiveTrackColor: Colors.transparent,
+                    thumbColor: widget.color,
+                    overlayColor: widget.color.withValues(alpha: 0.2),
+                  ),
+                  child: Slider(
+                    value: value.clamp(0, max),
+                    min: 0,
+                    max: max,
+                    semanticFormatterCallback: (v) => max == 360
+                        ? '${v.round()} degrees'
+                        : '${(v * 100).round()} percent',
+                    onChanged: onChanged,
+                  ),
                 ),
               ),
             ],

@@ -58,8 +58,12 @@ class WidgetConfig {
     backgroundArgb: clearBackground
         ? null
         : (backgroundArgb ?? this.backgroundArgb),
-    opacity: (opacity ?? this.opacity).clamp(0.4, 1.0),
-    cornerRadius: (cornerRadius ?? this.cornerRadius).clamp(0, 40),
+    opacity: (opacity?.isFinite ?? false)
+        ? opacity!.clamp(0.4, 1.0)
+        : this.opacity,
+    cornerRadius: (cornerRadius?.isFinite ?? false)
+        ? cornerRadius!.clamp(0, 40)
+        : this.cornerRadius,
     size: size ?? this.size,
     content: content ?? this.content,
   );
@@ -77,19 +81,53 @@ class WidgetConfig {
 
   String encode() => jsonEncode(toJson());
 
-  factory WidgetConfig.fromJson(Map<String, Object?> json) => WidgetConfig(
-    widgetId: json['widgetId'] as String? ?? 'unknown',
-    mode: AppearanceMode.fromName(json['mode'] as String?),
-    accentArgb: (json['accent'] as num?)?.toInt() ?? 0xFFF0A202,
-    backgroundArgb: (json['background'] as num?)?.toInt(),
-    opacity: ((json['opacity'] as num?)?.toDouble() ?? 1.0).clamp(0.4, 1.0),
-    cornerRadius: ((json['cornerRadius'] as num?)?.toDouble() ?? 28).clamp(
-      0,
-      40,
-    ),
-    size: json['size'] as String? ?? '4x2',
-    content: (json['content'] as Map?)?.cast<String, Object?>() ?? const {},
-  );
+  /// Tolerant decode: corrupt or old saves degrade to defaults field
+  /// by field instead of throwing (one bad entry must never wipe or
+  /// crash the whole app). Unknown sizes fall back to 4x2; non-finite
+  /// numbers and non-JSON content values are dropped.
+  factory WidgetConfig.fromJson(Map<String, Object?> json) {
+    double numOr(Object? v, double fallback) =>
+        v is num && v.isFinite ? v.toDouble() : fallback;
+    int? argbOrNull(Object? v) =>
+        v is num && v.isFinite ? v.toInt() & 0xFFFFFFFF : null;
+    final size = json['size'];
+    return WidgetConfig(
+      widgetId:
+          json['widgetId'] is String && (json['widgetId'] as String).isNotEmpty
+          ? json['widgetId'] as String
+          : 'unknown',
+      mode: AppearanceMode.fromName(
+        json['mode'] is String ? json['mode'] as String : null,
+      ),
+      accentArgb: argbOrNull(json['accent']) ?? 0xFFF0A202,
+      backgroundArgb: argbOrNull(json['background']),
+      opacity: numOr(json['opacity'], 1.0).clamp(0.4, 1.0),
+      cornerRadius: numOr(json['cornerRadius'], 28).clamp(0, 40),
+      size: const {'2x2', '4x2', '4x4'}.contains(size) ? size as String : '4x2',
+      content: sanitiseContent(json['content']),
+    );
+  }
+
+  /// Keep only JSON-shaped content: string keys, and values that are
+  /// null/bool/finite num/String/List/Map recursively. Anything else
+  /// (from a corrupt or hand-edited save) is dropped.
+  static Map<String, Object?> sanitiseContent(Object? raw) {
+    if (raw is! Map) return const {};
+    Object? clean(Object? v) => switch (v) {
+      null || bool() || String() => v,
+      num n when n.isFinite => n,
+      List l => [for (final e in l) clean(e)],
+      Map m => {
+        for (final e in m.entries)
+          if (e.key is String) e.key as String: clean(e.value),
+      },
+      _ => null,
+    };
+    return {
+      for (final e in raw.entries)
+        if (e.key is String) e.key as String: clean(e.value),
+    };
+  }
 
   static WidgetConfig decode(String source, {required String fallbackId}) {
     try {

@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../theme/appearance.dart';
 import '../../features/widgets/domain/widget_config.dart';
+import '../theme/appearance.dart';
 
 /// Local persistence behind an interface. Phase 2 uses
 /// SharedPreferences; drift is the planned database (DESIGN_RESEARCH.md
@@ -29,8 +29,11 @@ class SharedPrefsStorage implements AppStorage {
   SharedPrefsStorage(this._prefs);
   final SharedPreferences _prefs;
 
-  static Future<SharedPrefsStorage> create() async =>
-      SharedPrefsStorage(await SharedPreferences.getInstance());
+  static Future<SharedPrefsStorage> create() async {
+    final storage = SharedPrefsStorage(await SharedPreferences.getInstance());
+    await storage._migrateIfNeeded();
+    return storage;
+  }
 
   static const _kAppearance = 'appearance';
   static const _kOnboarded = 'onboarded';
@@ -38,6 +41,20 @@ class SharedPrefsStorage implements AppStorage {
   static const _kMyWidgets = 'my_widgets';
   static const _kFavourites = 'favourites';
   static const _cachePrefix = 'cache_';
+
+  /// Storage schema version. v1 = unversioned keys (pre-1.1 saves);
+  /// v2 adds this marker and per-entry corruption tolerance. Bump
+  /// and migrate in [_migrateIfNeeded] when the shape changes.
+  static const schemaVersion = 2;
+  static const _kSchema = 'schema_version';
+
+  Future<void> _migrateIfNeeded() async {
+    final v = _prefs.getInt(_kSchema) ?? 1;
+    if (v >= schemaVersion) return;
+    // v1 -> v2: shapes are unchanged; readers now tolerate corrupt
+    // entries individually. Nothing to rewrite, just stamp it.
+    await _prefs.setInt(_kSchema, schemaVersion);
+  }
 
   @override
   Future<AppearanceSettings> loadAppearance() async {
@@ -57,7 +74,13 @@ class SharedPrefsStorage implements AppStorage {
       _prefs.setString(_kAppearance, jsonEncode(s.toJson()));
 
   @override
-  Future<bool> loadOnboarded() async => _prefs.getBool(_kOnboarded) ?? false;
+  Future<bool> loadOnboarded() async {
+    try {
+      return _prefs.getBool(_kOnboarded) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<void> saveOnboarded(bool v) => _prefs.setBool(_kOnboarded, v);
@@ -67,13 +90,21 @@ class SharedPrefsStorage implements AppStorage {
     final raw = _prefs.getString(_kConfigs);
     if (raw == null) return {};
     try {
-      final map = (jsonDecode(raw) as Map).cast<String, Object?>();
-      return map.map(
-        (id, v) => MapEntry(
-          id,
-          WidgetConfig.fromJson((v as Map).cast<String, Object?>()),
-        ),
-      );
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      // Per-entry tolerance: one corrupt config must not wipe the rest.
+      final result = <String, WidgetConfig>{};
+      for (final entry in decoded.entries) {
+        if (entry.key is! String || entry.value is! Map) continue;
+        try {
+          result[entry.key as String] = WidgetConfig.fromJson(
+            (entry.value as Map).cast<String, Object?>(),
+          );
+        } catch (_) {
+          continue;
+        }
+      }
+      return result;
     } catch (_) {
       return {};
     }
@@ -90,8 +121,15 @@ class SharedPrefsStorage implements AppStorage {
   }
 
   @override
-  Future<List<String>> loadMyWidgetIds() async =>
-      _prefs.getStringList(_kMyWidgets) ?? const [];
+  Future<List<String>> loadMyWidgetIds() async {
+    // Dedupe while preserving order; tolerate a wrong-typed value.
+    try {
+      final ids = _prefs.getStringList(_kMyWidgets) ?? const <String>[];
+      return ids.toSet().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
 
   @override
   Future<void> saveMyWidgetIds(List<String> ids) =>
@@ -102,9 +140,12 @@ class SharedPrefsStorage implements AppStorage {
     final raw = _prefs.getString(_kFavourites);
     if (raw == null) return [];
     try {
-      return (jsonDecode(raw) as List)
-          .map((e) => (e as Map).cast<String, Object?>())
-          .toList();
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return [];
+      return [
+        for (final e in decoded)
+          if (e is Map) e.cast<String, Object?>(),
+      ];
     } catch (_) {
       return [];
     }

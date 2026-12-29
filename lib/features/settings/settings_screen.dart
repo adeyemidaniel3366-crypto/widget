@@ -1,13 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/top_bar.dart';
 import '../../core/theme/appearance.dart';
 import '../../core/theme/color_picker.dart';
-import '../../core/theme/depth_button.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -47,17 +46,6 @@ class SettingsScreen extends ConsumerWidget {
             'colour in its editor.',
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Remember dynamic colour'),
-            subtitle: const Text(
-              'On Android, System mode can follow the wallpaper later. '
-              'The accent above is what this app paints now.',
-            ),
-            value: settings.dynamicColor,
-            onChanged: (v) =>
-                notifier.update(settings.copyWith(dynamicColor: v)),
           ),
           if (settings.mode == AppearanceMode.translucent) ...[
             Text(
@@ -138,47 +126,51 @@ class _ModeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-      surfaceTintColor: Colors.transparent,
-      elevation: selected ? 0 : 2,
-      shadowColor: const Color(0x55000000),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: selected ? scheme.primary : scheme.outlineVariant,
-          width: selected ? 1.6 : 1,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${mode.label}. ${mode.description}',
+      child: Material(
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        elevation: selected ? 0 : 2,
+        shadowColor: const Color(0x55000000),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 1.6 : 1,
+          ),
         ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      mode.label,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: scheme.onSurface,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        mode.label,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onSurface,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      mode.description,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        mode.description,
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (selected)
-                DepthButton(label: 'On', compact: true, onPressed: onTap),
-            ],
+                if (selected) Icon(Icons.check_circle, color: scheme.primary),
+              ],
+            ),
           ),
         ),
       ),

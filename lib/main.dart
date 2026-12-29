@@ -32,12 +32,41 @@ void callbackDispatcher() {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Friendly fallback instead of the red error screen if a widget
+  // (e.g. a face with damaged saved content) throws while building.
+  ErrorWidget.builder = (details) => Material(
+    color: const Color(0xFF1C1B19),
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white70, size: 36),
+            const SizedBox(height: 12),
+            Text(
+              'Something could not be displayed. '
+              'Restarting the app usually fixes it; your saved '
+              'widgets are kept on this device.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+  };
   final storage = await SharedPrefsStorage.create();
-  final appearance = await storage.loadAppearance();
-  final onboarded = await storage.loadOnboarded();
-  final configs = await storage.loadWidgetConfigs();
-  final myWidgets = await storage.loadMyWidgetIds();
-  final favourites = await storage.loadFavourites();
+  final (appearance, onboarded, configs, myWidgets, favourites) = await (
+    storage.loadAppearance(),
+    storage.loadOnboarded(),
+    storage.loadWidgetConfigs(),
+    storage.loadMyWidgetIds(),
+    storage.loadFavourites(),
+  ).wait;
 
   // WorkManager is Android/iOS-only; the web preview skips it.
   if (!kIsWeb) {

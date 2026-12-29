@@ -72,20 +72,50 @@ class _FaceHost extends StatefulWidget {
 class _FaceHostState extends State<_FaceHost> {
   late ContentMap _content;
   Timer? _timer;
-  int _ticks = 0;
+
+  /// How often this face actually needs to redraw. Minute-granularity
+  /// faces tick every 30s, the slideshow every 4s, and only faces
+  /// showing seconds / a running timer tick every second.
+  Duration? get _tickInterval {
+    if (!_ticking.contains(widget.design.id)) return null;
+    return switch (widget.design.id) {
+      'stacked_clock' =>
+        cBool(_content, 'showSeconds', true)
+            ? const Duration(seconds: 1)
+            : const Duration(seconds: 20),
+      'pomodoro' || 'now_playing' => const Duration(seconds: 1),
+      'photo_slideshow' => const Duration(seconds: 4),
+      'countdown' => const Duration(seconds: 20),
+      _ => const Duration(seconds: 30),
+    };
+  }
+
+  void _restartTimer() {
+    _timer?.cancel();
+    _timer = null;
+    final interval = _tickInterval;
+    if (interval != null) {
+      _timer = Timer.periodic(interval, (_) => _tick());
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _content = contentFor(widget.design.id, widget.config.content);
-    if (_ticking.contains(widget.design.id)) {
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
-    }
+    _restartTimer();
   }
 
   @override
   void didUpdateWidget(_FaceHost old) {
     super.didUpdateWidget(old);
+    // A different design reusing this element must not inherit the
+    // previous widget's content or ticker.
+    if (old.design.id != widget.design.id) {
+      _content = contentFor(widget.design.id, widget.config.content);
+      _restartTimer();
+      return;
+    }
     final incoming = contentFor(widget.design.id, widget.config.content);
     if (jsonEncode(incoming) != jsonEncode(_content) &&
         jsonEncode(widget.config.content) != jsonEncode(old.config.content)) {
@@ -106,7 +136,6 @@ class _FaceHostState extends State<_FaceHost> {
 
   void _tick() {
     if (!mounted) return;
-    _ticks++;
     final id = widget.design.id;
     // Pomodoro reaching zero stops itself.
     if (id == 'pomodoro' && cBool(_content, 'running')) {
@@ -130,13 +159,22 @@ class _FaceHostState extends State<_FaceHost> {
         }
       }
     }
-    // Slideshow auto-advances every 4 seconds.
-    if (id == 'photo_slideshow' && _ticks % 4 == 0) {
+    // Slideshow auto-advances on its 4s ticker. This is display-only:
+    // persisting it would rewrite storage and rebuild the whole
+    // gallery every few seconds. Reduced-motion users get no
+    // auto-advance (tap still works).
+    if (id == 'photo_slideshow') {
+      if (MediaQuery.disableAnimationsOf(context)) return;
       final urls = cStrings(_content, 'urls');
       if (urls.length > 1) {
-        _update({'index': (cNum(_content, 'index').toInt() + 1) % urls.length});
-        return;
+        setState(
+          () => _content = {
+            ..._content,
+            'index': (cNum(_content, 'index').toInt() + 1) % urls.length,
+          },
+        );
       }
+      return;
     }
     setState(() {});
   }
@@ -373,7 +411,7 @@ Widget _monthCalendar(
   Color muted,
   DateTime now,
 ) {
-  final first = DateTime(now.year, now.month, 1);
+  final first = DateTime(now.year, now.month);
   final lead = first.weekday - 1;
   final days = DateTime(now.year, now.month + 1, 0).day;
   final rows = ((lead + days) / 7).ceil();
@@ -635,48 +673,61 @@ Widget _tasks(
           itemBuilder: (context, i) {
             final item = items[i];
             final done = item['done'] == true;
-            return InkWell(
-              onTap: () {
-                final next = [
-                  for (var j = 0; j < items.length; j++)
-                    j == i ? {...items[j], 'done': !done} : items[j],
-                ];
-                update({'items': next});
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: done ? accent : Colors.transparent,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: done ? accent : muted,
-                          width: 1.6,
+            return Semantics(
+              checked: done,
+              label: '${item['text'] ?? 'Task'}',
+              child: InkWell(
+                onTap: () {
+                  final next = [
+                    for (var j = 0; j < items.length; j++)
+                      j == i ? {...items[j], 'done': !done} : items[j],
+                  ];
+                  update({'items': next});
+                },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: done ? accent : Colors.transparent,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: done ? accent : muted,
+                              width: 1.6,
+                            ),
+                          ),
+                          child: done
+                              ? Icon(
+                                  Icons.check,
+                                  size: 15,
+                                  color: _onColor(accent),
+                                )
+                              : null,
                         ),
-                      ),
-                      child: done
-                          ? Icon(Icons.check, size: 15, color: _onColor(accent))
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        '${item['text'] ?? ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: done ? muted : fg,
-                          fontWeight: FontWeight.w700,
-                          decoration: done ? TextDecoration.lineThrough : null,
-                          decorationColor: muted,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '${item['text'] ?? ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: done ? muted : fg,
+                              fontWeight: FontWeight.w700,
+                              decoration: done
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                              decorationColor: muted,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             );
@@ -810,6 +861,7 @@ Widget _photoBox(String url, String caption, List<Color> gradient) {
           CachedNetworkImage(
             imageUrl: url.trim(),
             fit: BoxFit.cover,
+            memCacheWidth: 800,
             placeholder: (_, _) => DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(colors: gradient),
@@ -945,21 +997,25 @@ Widget _quickToggles(
   Widget toggle(String key, IconData icon, String label) {
     final on = cBool(c, key);
     return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => update({key: !on}),
-        child: box(
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 24, color: on ? accent : muted),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                style: _style(on ? fg : muted, 10, FontWeight.w800),
-              ),
-            ],
+      child: Semantics(
+        toggled: on,
+        label: label,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => update({key: !on}),
+          child: box(
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 24, color: on ? accent : muted),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: _style(on ? fg : muted, 10, FontWeight.w800),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -984,7 +1040,7 @@ Widget _quickToggles(
                     '${_dayLong[now.weekday - 1]}, ${_monthLong[now.month - 1]} ${now.day}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: _style(fg, 15, FontWeight.w700),
+                    style: _style(fg, 15),
                   ),
                 ),
               ),
@@ -1123,7 +1179,7 @@ Widget _quickToggles(
                     cStr(c, 'android', 'Android'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _style(fg, 15, FontWeight.w700),
+                    style: _style(fg, 15),
                   ),
                 ),
               ),
@@ -1506,15 +1562,17 @@ Widget _contacts(
             onTap: () {
               final name = '${person['name'] ?? ''}';
               final phone = '${person['phone'] ?? ''}'.trim();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    phone.isEmpty
-                        ? 'Add a phone number for $name in the editor.'
-                        : 'Call $name: $phone',
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      phone.isEmpty
+                          ? 'Add a phone number for $name in the editor.'
+                          : 'Call $name: $phone',
+                    ),
                   ),
-                ),
-              );
+                );
             },
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1726,12 +1784,25 @@ Future<void> _addExpenseDialog(
     ),
   );
   final value = double.tryParse(amount.text.trim());
+  final labelText = label.text.trim();
+  label.dispose();
+  amount.dispose();
+  if (ok == true && (value == null || value <= 0 || !value.isFinite)) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Enter an amount above zero')),
+        );
+    }
+    return;
+  }
   if (ok == true && value != null && value > 0) {
     update({
       'expenses': [
         ...cMaps(c, 'expenses'),
         {
-          'label': label.text.trim().isEmpty ? 'Expense' : label.text.trim(),
+          'label': labelText.isEmpty ? 'Expense' : labelText,
           'amount': value,
           'date': DateTime.now().toIso8601String(),
         },
@@ -1951,7 +2022,7 @@ class _SearchFaceState extends State<_SearchFace> {
                     subtitle: Text(matches[i].tagline),
                     onTap: () {
                       Navigator.pop(dialogContext);
-                      context.push('/editor/${matches[i].id}');
+                      unawaited(context.push('/editor/${matches[i].id}'));
                     },
                   ),
                 ),
