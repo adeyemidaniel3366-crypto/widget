@@ -29,7 +29,12 @@ jobs:
       - name: Test (failures become annotations)
         run: |
           flutter test -r expanded > test-out.txt 2>&1 || true
-          grep -B1 -A8 '\[E\]' test-out.txt | head -240 | while IFS= read -r line; do
-            echo "::error::TESTFAIL ${line}"
+          echo "=== FAILING TEST NAMES ==="
+          grep '\[E\]' test-out.txt | while IFS= read -r line; do
+            echo "::error::TESTNAME ${line}"
+          done
+          echo "=== OVERFLOW DETAILS ==="
+          grep -E "overflowed by|RenderFlex|creator:|constraints:|size:|EXCEPTION CAUGHT" test-out.txt | head -40 | while IFS= read -r line; do
+            echo "::error::OVERFLOW ${line}"
           done
           tail -3 test-out.txt
