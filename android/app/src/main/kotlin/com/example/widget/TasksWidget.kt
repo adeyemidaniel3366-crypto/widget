@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -108,6 +109,7 @@ class TasksWidget : GlanceAppWidget() {
 
     @Composable
     private fun TasksContent(config: WidgetBaseConfig) {
+        val context = LocalContext.current
         val palette = resolveGlancePalette(config)
         val items = config.content.optJSONArray("items") ?: JSONArray()
         var doneCount = 0
@@ -122,7 +124,13 @@ class TasksWidget : GlanceAppWidget() {
                 .fillMaxSize()
                 .background(palette.frame)
                 .cornerRadius(config.cornerRadius.dp)
-                .clickable(actionStartActivity<MainActivity>())
+                .clickable(
+                    actionStartActivity(
+                        Intent(context, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        },
+                    ),
+                )
                 .padding(14.dp),
         ) {
             Column(modifier = GlanceModifier.fillMaxSize()) {

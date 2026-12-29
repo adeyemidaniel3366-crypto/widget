@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -121,6 +122,7 @@ class PinnedNoteWidget : GlanceAppWidget() {
 
     @Composable
     private fun PinnedNoteContent(config: PinnedNoteConfig) {
+        val context = LocalContext.current
         // Frame palette mirrors WidgetPreview._palette in Dart.
         val custom = config.background?.let { Color(it) }
         val frameDay = custom ?: when (config.mode) {
@@ -148,7 +150,13 @@ class PinnedNoteWidget : GlanceAppWidget() {
                 .fillMaxSize()
                 .background(frame)
                 .cornerRadius(config.cornerRadius.dp)
-                .clickable(actionStartActivity<MainActivity>())
+                .clickable(
+                    actionStartActivity(
+                        Intent(context, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        },
+                    ),
+                )
                 .padding(14.dp),
         ) {
             // The cream paper face from widget_faces.dart (_pinnedNote).
