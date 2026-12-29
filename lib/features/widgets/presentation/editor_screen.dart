@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,7 +37,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       final bridge = BatteryWidgetBridge();
       await bridge.publishConfig(_config);
       if (!mounted) return;
-      if (pin) {
+      if (pin && !kIsWeb) {
         final shown = await bridge.requestPin();
         if (!mounted) return;
         if (!shown) {
@@ -45,8 +46,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         }
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Saved. Your home-screen widget will update.'),
+        SnackBar(
+          content: Text(
+            kIsWeb
+                ? 'Saved in this browser. Pin it from the Android app.'
+                : 'Saved. Your home-screen widget will update.',
+          ),
         ),
       );
     } else {
@@ -92,7 +97,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           WidgetPreview(design: design, config: _config, height: 190),
           const SizedBox(height: 8),
           Text(
-            design.nativeReady
+            kIsWeb
+                ? 'Web preview — customise and save here; pinning to a '
+                      'home screen works in the Android app.'
+                : design.nativeReady
                 ? 'Live preview. Saving updates the pinned widget.'
                 : 'Preview only for now — native pinning for ${design.name} is a later phase.',
             style: Theme.of(context).textTheme.bodySmall,
@@ -206,7 +214,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             onPressed: () => _save(pin: true),
             icon: const Icon(Icons.push_pin),
             label: Text(
-              design.nativeReady
+              kIsWeb
+                  ? 'Save (web preview)'
+                  : design.nativeReady
                   ? 'Save and pin to home screen'
                   : 'Save to My widgets',
             ),
