@@ -9,6 +9,8 @@ import '../../../core/theme/appearance.dart';
 class WidgetConfig {
   const WidgetConfig({
     required this.widgetId,
+    String? instanceId,
+    this.label,
     this.mode = AppearanceMode.oled,
     this.accentArgb = 0xFFF0A202,
     this.backgroundArgb,
@@ -16,9 +18,19 @@ class WidgetConfig {
     this.cornerRadius = 28,
     this.size = '4x2',
     this.content = const {},
-  });
+  }) : instanceId = (instanceId == null || instanceId == '')
+           ? widgetId
+           : instanceId;
 
+  /// Catalog design id (e.g. `pinned_note`, `tasks`).
   final String widgetId;
+
+  /// Unique instance id (defaults to [widgetId] for the primary instance).
+  final String instanceId;
+
+  /// Optional user-chosen name for this instance in My Widgets.
+  final String? label;
+
   final AppearanceMode mode;
 
   /// Any colour the user picks — never remapped.
@@ -43,6 +55,9 @@ class WidgetConfig {
   final Map<String, Object?> content;
 
   WidgetConfig copyWith({
+    String? instanceId,
+    String? label,
+    bool clearLabel = false,
     AppearanceMode? mode,
     int? accentArgb,
     int? backgroundArgb,
@@ -53,6 +68,8 @@ class WidgetConfig {
     Map<String, Object?>? content,
   }) => WidgetConfig(
     widgetId: widgetId,
+    instanceId: instanceId ?? this.instanceId,
+    label: clearLabel ? null : (label ?? this.label),
     mode: mode ?? this.mode,
     accentArgb: accentArgb ?? this.accentArgb,
     backgroundArgb: clearBackground
@@ -70,6 +87,8 @@ class WidgetConfig {
 
   Map<String, Object?> toJson() => {
     'widgetId': widgetId,
+    if (instanceId != widgetId) 'instanceId': instanceId,
+    if (label != null && label!.trim().isNotEmpty) 'label': label!.trim(),
     'mode': mode.name,
     'accent': accentArgb,
     if (backgroundArgb != null) 'background': backgroundArgb,
@@ -91,11 +110,22 @@ class WidgetConfig {
     int? argbOrNull(Object? v) =>
         v is num && v.isFinite ? v.toInt() & 0xFFFFFFFF : null;
     final size = json['size'];
+    final widgetId =
+        json['widgetId'] is String && (json['widgetId'] as String).isNotEmpty
+        ? json['widgetId'] as String
+        : 'unknown';
+    final rawInstance = json['instanceId'];
+    final instanceId = rawInstance is String && rawInstance.isNotEmpty
+        ? rawInstance
+        : widgetId;
+    final rawLabel = json['label'];
+    final label = rawLabel is String && rawLabel.trim().isNotEmpty
+        ? rawLabel.trim()
+        : null;
     return WidgetConfig(
-      widgetId:
-          json['widgetId'] is String && (json['widgetId'] as String).isNotEmpty
-          ? json['widgetId'] as String
-          : 'unknown',
+      widgetId: widgetId,
+      instanceId: instanceId,
+      label: label,
       mode: AppearanceMode.fromName(
         json['mode'] is String ? json['mode'] as String : null,
       ),

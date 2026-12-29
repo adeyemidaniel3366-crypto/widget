@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/platform_actions.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
 
@@ -409,10 +410,12 @@ Widget stepsActivityFace(
   Color accent,
   Color muted,
   String size,
-  FaceUpdate update,
-) {
+  FaceUpdate update, {
+  int? deviceSteps,
+}) {
   final now = DateTime.now();
-  final steps = stepsForToday(c, now);
+  final fromSensor = deviceSteps != null;
+  final steps = deviceSteps ?? stepsForToday(c, now);
   final goal = cNum(c, 'goal', 8000).round().clamp(1, 1000000);
   final activeMin = cNum(
     c,
@@ -420,6 +423,9 @@ Widget stepsActivityFace(
     (steps / 110).round().toDouble(),
   ).round().clamp(0, 1440);
   final left = goal - steps;
+  final sourceText = fromSensor
+      ? 'From device step sensor'
+      : 'Entered by you · resets daily';
 
   void addSteps(int delta) {
     update({'steps': math.max(0, steps + delta), 'stepsDate': todayKey(now)});
@@ -442,7 +448,10 @@ Widget stepsActivityFace(
         ),
         const SizedBox(height: 6),
         Text('${activeMin}m active', style: faceStyle(muted, 11)),
-        SampleFootnote('Entered by you', color: muted),
+        SampleFootnote(
+          fromSensor ? 'Device sensor' : 'Entered by you',
+          color: muted,
+        ),
       ],
     );
   }
@@ -474,24 +483,25 @@ Widget stepsActivityFace(
               style: faceStyle(muted, 12),
             ),
             const SizedBox(height: 6),
-            Row(
-              children: [
-                IconButton.outlined(
-                  icon: const Icon(Icons.remove),
-                  tooltip: 'Remove 100 steps',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => addSteps(-100),
-                ),
-                const SizedBox(width: 6),
-                IconButton.filled(
-                  icon: const Icon(Icons.add),
-                  tooltip: 'Add 100 steps',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => addSteps(100),
-                ),
-              ],
-            ),
-            SampleFootnote('Entered by you · resets daily', color: muted),
+            if (!fromSensor)
+              Row(
+                children: [
+                  IconButton.outlined(
+                    icon: const Icon(Icons.remove),
+                    tooltip: 'Remove 100 steps',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => addSteps(-100),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton.filled(
+                    icon: const Icon(Icons.add),
+                    tooltip: 'Add 100 steps',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => addSteps(100),
+                  ),
+                ],
+              ),
+            SampleFootnote(sourceText, color: muted),
           ],
         ),
       ),
@@ -553,6 +563,40 @@ Widget favouriteContactsFace(
                   const SizedBox(height: 4),
                   Text(phone, style: Theme.of(sheetCtx).textTheme.bodyLarge),
                   const SizedBox(height: 16),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.call_outlined),
+                    title: const Text('Call'),
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      final ok = await PlatformActions.dialPhone(phone);
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(content: Text('Dial $phone on Android.')),
+                          );
+                      }
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.sms_outlined),
+                    title: const Text('Message'),
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      final ok = await PlatformActions.sendSms(phone);
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text('Message $phone on Android.'),
+                            ),
+                          );
+                      }
+                    },
+                  ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.copy),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/device/device_info.dart';
 import '../../../core/device/device_info_provider.dart';
+import '../../../core/platform/device_data.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_config.dart';
 import '../domain/widget_content.dart';
@@ -240,7 +241,15 @@ class _FaceHostState extends ConsumerState<_FaceHost>
     final now = DateTime.now();
     return switch (widget.design.id) {
       'stacked_clock' => stackedClockFace(c, fg, accent, muted, size, now),
-      'today_glance' => todayGlanceFace(c, fg, accent, muted, size, now),
+      'today_glance' => todayGlanceFace(
+        c,
+        fg,
+        accent,
+        muted,
+        size,
+        now,
+        calendarEvent: ref.watch(deviceCalendarEventProvider).value,
+      ),
       'month_calendar' => monthCalendarFace(c, fg, accent, muted, size, now),
       'weather_now' => weatherNowFace(c, fg, accent, muted, size),
       'battery_ring' => batteryRingFace(c, fg, accent, muted, size, device),
@@ -259,6 +268,10 @@ class _FaceHostState extends ConsumerState<_FaceHost>
         _update,
         now,
         device,
+        systemToggles:
+            ref.watch(deviceSystemTogglesProvider).value ??
+            const DeviceSystemToggles(),
+        onSettingsChanged: () => ref.invalidate(deviceSystemTogglesProvider),
       ),
       'habit_streak' => habitStreakFace(
         c,
@@ -271,7 +284,17 @@ class _FaceHostState extends ConsumerState<_FaceHost>
       ),
       'world_clock' => worldClockFace(c, fg, accent, muted, size, now),
       'pomodoro' => pomodoroFace(c, fg, accent, muted, size, _update),
-      'now_playing' => nowPlayingFace(c, fg, accent, muted, size, _update),
+      'now_playing' => nowPlayingFace(
+        c,
+        fg,
+        accent,
+        muted,
+        size,
+        _update,
+        deviceMedia:
+            ref.watch(deviceMediaProvider).value ?? const DeviceMediaState(),
+        onMediaAction: () => ref.invalidate(deviceMediaProvider),
+      ),
       'favourite_contacts' => favouriteContactsFace(
         context,
         c,
@@ -297,6 +320,7 @@ class _FaceHostState extends ConsumerState<_FaceHost>
         muted,
         size,
         _update,
+        deviceSteps: ref.watch(deviceStepsProvider).value,
       ),
       'sun_moon' => sunMoonFace(c, fg, accent, muted, size, now),
       'search_bar' => SearchFace(

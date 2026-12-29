@@ -175,16 +175,20 @@ class _Backdrop extends StatelessWidget {
     if (settings.mode != AppearanceMode.translucent) return child;
     return Stack(
       children: [
-        const Positioned.fill(
+        Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Color(0xFF2A241C),
-                  Color(0xFF1A2422),
-                  Color(0xFF101114),
+                  Color.lerp(
+                    const Color(0xFF2A241C),
+                    settings.seedColor,
+                    0.18,
+                  )!,
+                  const Color(0xFF1A2422),
+                  const Color(0xFF101114),
                 ],
               ),
             ),

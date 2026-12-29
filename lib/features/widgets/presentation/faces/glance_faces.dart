@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/device_data.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
 
@@ -11,11 +12,19 @@ Widget todayGlanceFace(
   Color accent,
   Color muted,
   String size,
-  DateTime now,
-) {
-  final event = cStr(c, 'event', 'Nothing planned');
-  final eventTime = cStr(c, 'eventTime');
+  DateTime now, {
+  DeviceCalendarEvent? calendarEvent,
+}) {
+  final event = calendarEvent?.title ?? cStr(c, 'event', 'Nothing planned');
+  final eventTime = calendarEvent != null
+      ? (calendarEvent.allDay
+            ? 'All day'
+            : '${two(calendarEvent.start.hour)}:${two(calendarEvent.start.minute)}')
+      : cStr(c, 'eventTime');
   final temp = cStr(c, 'temp', '—');
+  final sourceLabel = calendarEvent != null
+      ? 'Device calendar'
+      : 'You set this';
 
   if (size == '2x2') {
     return Column(
@@ -57,7 +66,7 @@ Widget todayGlanceFace(
               Text(eventTime, style: faceStyle(muted, 12)),
           ],
         ),
-        SampleFootnote('You set this', color: muted),
+        SampleFootnote(sourceLabel, color: muted),
       ],
     );
   }
@@ -118,7 +127,7 @@ Widget todayGlanceFace(
               FontFeature.tabularFigures(),
             ]),
           ),
-          SampleFootnote('You set this', color: muted),
+          SampleFootnote(sourceLabel, color: muted),
         ],
       ),
     ],
@@ -140,6 +149,8 @@ Widget weatherNowFace(
   final low = cStr(c, 'low', '—');
   final hourly = cStrings(c, 'hourly');
   final icon = weatherConditionIcon(condition);
+  final isLive = cStr(c, 'source') == 'open-meteo';
+  final sourceLabel = isLive ? 'Open-Meteo' : 'Entered by you';
 
   if (size == '2x2') {
     return Column(
@@ -175,7 +186,7 @@ Widget weatherNowFace(
               overflow: TextOverflow.ellipsis,
               style: faceStyle(fg, 13, FontWeight.w800),
             ),
-            SampleFootnote('Entered by you', color: muted),
+            SampleFootnote(sourceLabel, color: muted),
           ],
         ),
       ],
@@ -217,7 +228,7 @@ Widget weatherNowFace(
                     style: faceStyle(fg, 14, FontWeight.w800),
                   ),
                   Text(
-                    '$city · entered by you',
+                    isLive ? '$city · Open-Meteo' : '$city · entered by you',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: faceStyle(muted, 12),

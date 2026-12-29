@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/providers.dart';
 import '../../../core/device/device_info.dart';
 import '../../../core/device/device_info_provider.dart';
+import '../../../core/platform/device_data.dart';
+import '../../../core/platform/platform_actions.dart';
+import '../../../core/weather/open_meteo_weather_service.dart';
 
 import '../domain/widget_content.dart';
 import 'widget_faces.dart';
@@ -63,6 +67,30 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
         ),
       ],
       'today_glance' => [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            icon: const Icon(Icons.event_available_outlined, size: 18),
+            label: const Text('Sync device calendar'),
+            onPressed: () async {
+              final ok = await DeviceDataBridge.requestCalendarPermission();
+              if (!context.mounted) return;
+              if (ok) {
+                ref.invalidate(deviceCalendarEventProvider);
+              } else {
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Calendar sync is available on Android with permission.',
+                      ),
+                    ),
+                  );
+              }
+            },
+          ),
+        ),
         _text('Next event', cStr(c, 'event'), (v) => set('event', v)),
         _text('Event time', cStr(c, 'eventTime'), (v) => set('eventTime', v)),
         _text(
@@ -74,9 +102,114 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
       ],
       'month_calendar' => [_calendarEditor()],
       'weather_now' => [
-        const _Note(
-          'No weather provider is connected yet, so type what the '
-          'widget should show. It is labelled “entered by you”.',
+        Row(
+          children: [
+            Expanded(
+              child: _Note(
+                cStr(c, 'source') == 'open-meteo'
+                    ? 'Showing live weather from Open-Meteo. You can also edit values below.'
+                    : 'Fetch live weather for your city, or type values manually.',
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.my_location, size: 18),
+              label: const Text('GPS'),
+              onPressed: () async {
+                final ok = await DeviceDataBridge.requestLocationPermission();
+                final loc = ok
+                    ? await DeviceDataBridge.getDeviceLocation()
+                    : null;
+                if (!context.mounted) return;
+                if (loc == null) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Device location unavailable — type city or use Fetch live.',
+                        ),
+                      ),
+                    );
+                  return;
+                }
+                final service = ref.read(weatherServiceProvider);
+                final reading = service is OpenMeteoWeatherService
+                    ? await service.fetchByCoordinates(loc.lat, loc.lon)
+                    : await service.current();
+                if (!context.mounted || reading == null) return;
+                final unit = cStr(c, 'unit', 'C').toUpperCase() == 'F'
+                    ? 'F'
+                    : 'C';
+                int convert(double cVal) =>
+                    unit == 'F' ? (cVal * 9 / 5 + 32).round() : cVal.round();
+                final detailed = reading is DetailedWeatherReading
+                    ? reading
+                    : null;
+                widget.onChanged({
+                  'city': reading.place ?? 'Current location',
+                  'temp': '${convert(reading.temperatureC)}',
+                  'condition': reading.condition,
+                  if (detailed != null) ...{
+                    'high': '${convert(detailed.highC)}',
+                    'low': '${convert(detailed.lowC)}',
+                  },
+                  'source': 'open-meteo',
+                });
+              },
+            ),
+            const SizedBox(width: 6),
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.cloud_download_outlined, size: 18),
+              label: const Text('Fetch live'),
+              onPressed: () async {
+                final service = ref.read(weatherServiceProvider);
+                final city = cStr(c, 'city', 'Lagos');
+                final reading = await service.current(manualCity: city);
+                if (!context.mounted) return;
+                if (reading == null) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: Text('Could not fetch weather for "$city".'),
+                      ),
+                    );
+                  return;
+                }
+                final unit = cStr(c, 'unit', 'C').toUpperCase() == 'F'
+                    ? 'F'
+                    : 'C';
+                int convert(double cVal) =>
+                    unit == 'F' ? (cVal * 9 / 5 + 32).round() : cVal.round();
+                final detailed = reading is DetailedWeatherReading
+                    ? reading
+                    : null;
+                widget.onChanged({
+                  'city': reading.place ?? city,
+                  'temp': '${convert(reading.temperatureC)}',
+                  'condition': reading.condition,
+                  if (detailed != null) ...{
+                    'high': '${convert(detailed.highC)}',
+                    'low': '${convert(detailed.lowC)}',
+                    'hourly': [
+                      for (final slot in detailed.hourly)
+                        () {
+                          final parts = slot.split('|');
+                          final tC = double.tryParse(
+                            parts.length > 1 ? parts[1] : '',
+                          );
+                          return tC == null
+                              ? slot
+                              : '${parts.first}|${convert(tC)}';
+                        }(),
+                    ],
+                  },
+                  'source': 'open-meteo',
+                });
+              },
+            ),
+          ],
         ),
         _choices(
           'Unit',
@@ -188,11 +321,39 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
           cStr(c, 'shape', 'rounded'),
           (v) => set('shape', v),
         ),
-        _text(
-          'Image URL',
-          cStr(c, 'url'),
-          (v) => set('url', v),
-          validator: _urlValidator,
+        Row(
+          children: [
+            Expanded(
+              child: _text(
+                'Image URL or local path',
+                cStr(c, 'url'),
+                (v) => set('url', v),
+                validator: _urlValidator,
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.photo_library_outlined, size: 18),
+              label: const Text('Pick'),
+              onPressed: () async {
+                final picked = await PlatformActions.pickImage();
+                if (!context.mounted) return;
+                if (picked != null && picked.isNotEmpty) {
+                  set('url', picked);
+                } else {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Photo picker is available in the Android app.',
+                        ),
+                      ),
+                    );
+                }
+              },
+            ),
+          ],
         ),
         _text('Caption', cStr(c, 'caption'), (v) => set('caption', v)),
       ],
@@ -259,10 +420,33 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
         const _Note('Start, pause and reset from the preview itself.'),
       ],
       'now_playing' => [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            icon: const Icon(Icons.library_music_outlined, size: 18),
+            label: const Text('Connect device music (Notification Access)'),
+            onPressed: () async {
+              final opened =
+                  await DeviceDataBridge.openNotificationAccessSettings();
+              if (!opened && context.mounted) {
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Device media sync is available on Android.',
+                      ),
+                    ),
+                  );
+              } else {
+                ref.invalidate(deviceMediaProvider);
+              }
+            },
+          ),
+        ),
         const _Note(
-          'One track per line as “Title | Artist | 3:24” (duration optional). '
-          'Play, pause and skip update the preview timer. This does not play '
-          'audio or connect to a media app.',
+          'When Notification Access is granted on Android, this widget displays '
+          'and controls your active music app. Otherwise it uses the sample playlist below.',
         ),
         _text(
           'Tracks',
@@ -276,16 +460,40 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
       ],
       'favourite_contacts' => [
         const _Note(
-          'Contact details stay in this app. Tapping a card lets you copy '
-          'its phone number; calling and messaging are not connected.',
+          'Pick contacts from your phone or type them below. Tap a contact on '
+          'the widget to call, message, or copy their number.',
         ),
         _contactsEditor(),
       ],
       'app_shortcuts' => [_shortcutsEditor()],
       'expense_snapshot' => [_expensesEditor()],
       'steps_activity' => [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            icon: const Icon(Icons.directions_walk, size: 18),
+            label: const Text('Sync device step sensor'),
+            onPressed: () async {
+              final ok = await DeviceDataBridge.requestActivityPermission();
+              if (!context.mounted) return;
+              if (ok) {
+                ref.invalidate(deviceStepsProvider);
+              } else {
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Hardware step counter is available on Android.',
+                      ),
+                    ),
+                  );
+              }
+            },
+          ),
+        ),
         _text(
-          'Steps today',
+          'Steps today (fallback)',
           '${cNum(c, 'steps').round()}',
           (v) => widget.onChanged({
             'steps': int.tryParse(v) ?? cNum(c, 'steps').round(),
@@ -313,6 +521,65 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
         ),
       ],
       'sun_moon' => [
+        const _Note(
+          'Use device GPS or a city preset to compute today\'s sunrise & sunset:',
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ActionChip(
+              avatar: const Icon(Icons.my_location, size: 16),
+              label: const Text('Device location'),
+              onPressed: () async {
+                final ok = await DeviceDataBridge.requestLocationPermission();
+                final loc = ok
+                    ? await DeviceDataBridge.getDeviceLocation()
+                    : null;
+                if (!context.mounted) return;
+                if (loc == null) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Location unavailable — pick a city preset below.',
+                        ),
+                      ),
+                    );
+                  return;
+                }
+                final tz = DateTime.now().timeZoneOffset.inMinutes / 60.0;
+                final times = calculateSolarTimes(
+                  DateTime.now(),
+                  loc.lat,
+                  loc.lon,
+                  tz,
+                );
+                widget.onChanged({
+                  'sunrise': times.sunrise,
+                  'sunset': times.sunset,
+                });
+              },
+            ),
+            for (final entry in kSolarCities.entries)
+              ActionChip(
+                label: Text(entry.key),
+                onPressed: () {
+                  final times = calculateSolarTimes(
+                    DateTime.now(),
+                    entry.value.lat,
+                    entry.value.lon,
+                    entry.value.tz,
+                  );
+                  widget.onChanged({
+                    'sunrise': times.sunrise,
+                    'sunset': times.sunset,
+                  });
+                },
+              ),
+          ],
+        ),
         Row(
           children: [
             Expanded(
@@ -785,13 +1052,43 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
             ),
           ),
         if (contacts.length < 4)
-          OutlinedButton.icon(
-            icon: const Icon(Icons.add),
-            label: const Text('Add contact'),
-            onPressed: () => set('contacts', [
-              ...contacts,
-              {'name': '', 'phone': ''},
-            ]),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.contacts_outlined, size: 18),
+                label: const Text('Pick from phone'),
+                onPressed: () async {
+                  final picked = await DeviceDataBridge.pickContact();
+                  if (!mounted) return;
+                  if (picked != null) {
+                    set('contacts', [
+                      ...contacts,
+                      {'name': picked.name, 'phone': picked.phone},
+                    ]);
+                  } else {
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Contact picker is available on Android.',
+                          ),
+                        ),
+                      );
+                  }
+                },
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Add manually'),
+                onPressed: () => set('contacts', [
+                  ...contacts,
+                  {'name': '', 'phone': ''},
+                ]),
+              ),
+            ],
           ),
       ],
     );
@@ -868,19 +1165,93 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
                   tooltip: 'Remove shortcut',
-                  onPressed: () => set('apps', [
-                    for (var j = 0; j < apps.length; j++)
-                      if (j != i) apps[j],
-                  ]),
+                  onPressed: () {
+                    final packages = cStrings(c, 'packages');
+                    widget.onChanged({
+                      'apps': [
+                        for (var j = 0; j < apps.length; j++)
+                          if (j != i) apps[j],
+                      ],
+                      if (packages.isNotEmpty)
+                        'packages': [
+                          for (var j = 0; j < packages.length; j++)
+                            if (j != i) packages[j],
+                        ],
+                    });
+                  },
                 ),
               ],
             ),
           ),
         if (apps.length < 4)
-          OutlinedButton.icon(
-            icon: const Icon(Icons.add),
-            label: const Text('Add shortcut'),
-            onPressed: () => set('apps', [...apps, 'App']),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.apps, size: 18),
+                label: const Text('Pick installed app'),
+                onPressed: () async {
+                  final installed = await DeviceDataBridge.getInstalledApps();
+                  if (!mounted) return;
+                  if (installed.isEmpty) {
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Installed app picker is available in the Android app.',
+                          ),
+                        ),
+                      );
+                    return;
+                  }
+                  final chosen = await showDialog<InstalledApp>(
+                    context: context,
+                    builder: (dCtx) => AlertDialog(
+                      title: const Text('Pick an installed app'),
+                      content: SizedBox(
+                        width: double.maxFinite,
+                        height: 360,
+                        child: ListView.builder(
+                          itemCount: installed.length,
+                          itemBuilder: (_, idx) {
+                            final app = installed[idx];
+                            return ListTile(
+                              title: Text(app.label),
+                              subtitle: Text(app.packageName),
+                              onTap: () => Navigator.pop(dCtx, app),
+                            );
+                          },
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dCtx),
+                          child: const Text('Cancel'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (chosen == null) return;
+                  final packages = cStrings(c, 'packages');
+                  final nextPackages = [
+                    for (var j = 0; j < apps.length; j++)
+                      j < packages.length ? packages[j] : '',
+                    chosen.packageName,
+                  ];
+                  widget.onChanged({
+                    'apps': [...apps, chosen.label],
+                    'packages': nextPackages,
+                  });
+                },
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Add custom'),
+                onPressed: () => set('apps', [...apps, 'App']),
+              ),
+            ],
           ),
       ],
     );

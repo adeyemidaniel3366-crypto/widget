@@ -49,6 +49,30 @@ const Map<String, NativeWidgetTarget> kNativeWidgetTargets = {
     qualifiedReceiver: 'com.example.widget.PinnedNoteWidgetReceiver',
     configKey: 'pinned_note_config',
   ),
+  'daily_quote': NativeWidgetTarget(
+    widgetId: 'daily_quote',
+    receiverName: 'DailyQuoteWidgetReceiver',
+    qualifiedReceiver: 'com.example.widget.DailyQuoteWidgetReceiver',
+    configKey: 'daily_quote_config',
+  ),
+  'countdown': NativeWidgetTarget(
+    widgetId: 'countdown',
+    receiverName: 'CountdownWidgetReceiver',
+    qualifiedReceiver: 'com.example.widget.CountdownWidgetReceiver',
+    configKey: 'countdown_config',
+  ),
+  'tasks': NativeWidgetTarget(
+    widgetId: 'tasks',
+    receiverName: 'TasksWidgetReceiver',
+    qualifiedReceiver: 'com.example.widget.TasksWidgetReceiver',
+    configKey: 'tasks_config',
+  ),
+  'habit_streak': NativeWidgetTarget(
+    widgetId: 'habit_streak',
+    receiverName: 'HabitStreakWidgetReceiver',
+    qualifiedReceiver: 'com.example.widget.HabitStreakWidgetReceiver',
+    configKey: 'habit_streak_config',
+  ),
 };
 
 /// The native target for [widgetId], or null while that widget is

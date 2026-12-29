@@ -123,7 +123,8 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                             ),
                             const SizedBox(width: 8),
                             DepthButton(
-                              label: 'Pins live (2)',
+                              label:
+                                  'Pins live (${kWidgetCatalog.where((w) => w.nativeReady).length})',
                               compact: true,
                               tone: _nativeOnly
                                   ? DepthTone.accent

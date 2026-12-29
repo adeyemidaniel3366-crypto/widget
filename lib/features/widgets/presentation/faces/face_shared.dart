@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/local_image.dart';
 import '../../domain/widget_content.dart';
 
 /// Called with the full updated content map whenever the user
@@ -131,19 +132,27 @@ class PhotoBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fallbackGrad = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: gradient,
+        ),
+      ),
+    );
+    final trimmedUrl = url.trim();
+    final isNetwork =
+        trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://');
     final content = Stack(
       fit: StackFit.expand,
       children: [
-        if (url.trim().isNotEmpty)
+        if (trimmedUrl.isNotEmpty && isNetwork)
           CachedNetworkImage(
-            imageUrl: url.trim(),
+            imageUrl: trimmedUrl,
             fit: BoxFit.cover,
             memCacheWidth: 800,
-            placeholder: (_, _) => DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: gradient),
-              ),
-            ),
+            placeholder: (_, _) => fallbackGrad,
             errorWidget: (_, _, _) => DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(colors: gradient),
@@ -153,16 +162,10 @@ class PhotoBox extends StatelessWidget {
               ),
             ),
           )
+        else if (trimmedUrl.isNotEmpty)
+          buildLocalImage(trimmedUrl, fallback: fallbackGrad)
         else
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: gradient,
-              ),
-            ),
-          ),
+          fallbackGrad,
         if (caption.isNotEmpty)
           Positioned(
             left: 0,

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/device/device_info.dart';
+import '../../../../core/platform/device_data.dart';
 import '../../domain/widget_catalog.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
@@ -16,12 +17,13 @@ Widget batteryRingFace(
   String size,
   DeviceInfo device,
 ) {
-  // Real battery from the device; null on platforms that cannot
-  // report it (shown as unavailable, never invented).
+  // Real battery from the device only. When the platform cannot
+  // report it (e.g. web without the Battery API) show an honest
+  // unavailable state instead of invented preview values.
   final level = device.batteryLevel;
   final charging = device.isCharging ?? false;
   final minutes = device.chargeTimeRemainingMinutes ?? 0;
-  final ringColor = (!charging && level != null && level <= 15)
+  final ringColor = (level != null && !charging && level <= 15)
       ? const Color(0xFFE53935)
       : accent;
   final statusText = level == null
@@ -93,8 +95,8 @@ Widget batteryRingFace(
             const SizedBox(height: 6),
             SampleFootnote(
               device.hasBattery
-                ? 'Live from your device.'
-                : 'Battery level shows in the Android app.',
+                  ? 'Live from your device.'
+                  : 'Web preview · battery shows in the Android app',
               color: muted,
             ),
           ],
@@ -113,13 +115,15 @@ Widget quickTogglesFace(
   String size,
   FaceUpdate update,
   DateTime now,
-  DeviceInfo device,
-) {
+  DeviceInfo device, {
+  DeviceSystemToggles systemToggles = const DeviceSystemToggles(),
+  VoidCallback? onSettingsChanged,
+}) {
   final tile = onLight
       ? Colors.white.withValues(alpha: 0.55)
       : Colors.black.withValues(alpha: 0.45);
-  // Storage, battery, chip, model and Android version come from
-  // the device; unavailable fields render as placeholders.
+  // Storage/battery/device/Android/chip come from the device only;
+  // unavailable platforms show dashes, never typed/sample values.
   final battery = device.batteryLevel;
 
   Widget box(
@@ -141,15 +145,31 @@ Widget quickTogglesFace(
     child: child,
   );
 
-  Widget toggle(String key, IconData icon, String label) {
-    final on = cBool(c, key);
+  Widget toggle(String key, IconData icon, String label, {bool? liveState}) {
+    final on = liveState ?? cBool(c, key);
     return Expanded(
       child: Semantics(
         toggled: on,
         label: label,
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () => update({key: !on}),
+          onTap: () {
+            final hasLiveToggles =
+                systemToggles.wifi != null || systemToggles.location != null;
+            if (DeviceDataBridge.isAndroid &&
+                hasLiveToggles &&
+                (key == 'wifi' ||
+                    key == 'bluetooth' ||
+                    key == 'location' ||
+                    key == 'data')) {
+              unawaited(
+                DeviceDataBridge.openSystemSettings(key)
+                    .then((_) => onSettingsChanged?.call()),
+              );
+            } else {
+              update({key: !on});
+            }
+          },
           child: box(
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -180,8 +200,18 @@ Widget quickTogglesFace(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              toggle('wifi', Icons.wifi, 'Wi-Fi'),
-              toggle('data', Icons.signal_cellular_alt, 'Data'),
+              toggle(
+                'wifi',
+                Icons.wifi,
+                'Wi-Fi',
+                liveState: systemToggles.wifi,
+              ),
+              toggle(
+                'data',
+                Icons.signal_cellular_alt,
+                'Data',
+                liveState: systemToggles.data,
+              ),
             ],
           ),
         ),
@@ -190,7 +220,12 @@ Widget quickTogglesFace(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               toggle('bluetooth', Icons.bluetooth, 'Bluetooth'),
-              toggle('location', Icons.location_on_outlined, 'Location'),
+              toggle(
+                'location',
+                Icons.location_on_outlined,
+                'Location',
+                liveState: systemToggles.location,
+              ),
             ],
           ),
         ),
@@ -205,8 +240,13 @@ Widget quickTogglesFace(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            toggle('wifi', Icons.wifi, 'Wi-Fi'),
-            toggle('data', Icons.signal_cellular_alt, 'Data'),
+            toggle('wifi', Icons.wifi, 'Wi-Fi', liveState: systemToggles.wifi),
+            toggle(
+              'data',
+              Icons.signal_cellular_alt,
+              'Data',
+              liveState: systemToggles.data,
+            ),
             Expanded(
               flex: 2,
               child: box(
@@ -265,7 +305,12 @@ Widget quickTogglesFace(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             toggle('bluetooth', Icons.bluetooth, 'Bluetooth'),
-            toggle('location', Icons.location_on_outlined, 'Location'),
+            toggle(
+              'location',
+              Icons.location_on_outlined,
+              'Location',
+              liveState: systemToggles.location,
+            ),
             Expanded(
               flex: 2,
               child: box(
@@ -358,7 +403,7 @@ Widget quickTogglesFace(
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        battery == null ? '—%' : '$battery%',
+                        device.batteryLabel,
                         style: faceStyle(fg, 18, FontWeight.w800, const [
                           FontFeature.tabularFigures(),
                         ]),
@@ -374,8 +419,8 @@ Widget quickTogglesFace(
                 Center(
                   child: Text(
                     device.source == DeviceInfoSource.web
-                    ? 'Web preview'
-                    : device.androidLabel,
+                        ? 'Web preview'
+                        : device.androidLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: faceStyle(fg, 14),
@@ -403,7 +448,7 @@ Widget quickTogglesFace(
       SampleFootnote(
         device.hasBattery || device.hasStorage
             ? 'Live from your device.'
-            : 'Device info unavailable here.',
+            : 'Web preview · device details show in the Android app',
         color: muted,
       ),
     ],
@@ -433,6 +478,7 @@ Widget appShortcutsFace(
 ) {
   final apps = cStrings(c, 'apps');
   final icons = cStrings(c, 'icons');
+  final packages = cStrings(c, 'packages');
   final shown = apps.isEmpty ? ['Phone'] : apps;
   final fallbackIcons = kShortcutIconMap.values.toList();
 
@@ -440,15 +486,23 @@ Widget appShortcutsFace(
     final iconKey = i < icons.length ? icons[i] : '';
     final iconData =
         kShortcutIconMap[iconKey] ?? fallbackIcons[i % fallbackIcons.length];
+    final pkg = i < packages.length ? packages[i].trim() : '';
     return InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: () {
+      onTap: () async {
+        if (pkg.isNotEmpty) {
+          final launched = await DeviceDataBridge.launchApp(pkg);
+          if (launched) return;
+        }
+        if (!context.mounted) return;
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
               content: Text(
-                '“${shown[i]}” is a visual shortcut preview. App launching is not connected yet.',
+                pkg.isNotEmpty
+                    ? 'Could not launch ${shown[i]} ($pkg) on this platform.'
+                    : 'Pick an installed app for “${shown[i]}” in the editor.',
               ),
             ),
           );

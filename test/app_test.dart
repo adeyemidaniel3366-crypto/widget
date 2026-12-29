@@ -1,6 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:widget/core/device/device_info.dart';
+import 'package:widget/core/device/device_info_provider.dart';
 import 'package:widget/core/theme/appearance.dart';
+import 'package:widget/core/weather/open_meteo_weather_service.dart';
 import 'package:widget/core/weather/weather_service.dart';
 import 'package:widget/features/battery/battery_state.dart';
 import 'package:widget/features/native_widgets/native_widget_bridge.dart';
@@ -47,7 +51,14 @@ void main() {
 
     test('native-ready widgets are exactly the bridged ones', () {
       final ready = kWidgetCatalog.where((w) => w.nativeReady).toList();
-      expect(ready.map((w) => w.id), ['battery_ring', 'pinned_note']);
+      expect(ready.map((w) => w.id), [
+        'battery_ring',
+        'tasks',
+        'pinned_note',
+        'daily_quote',
+        'countdown',
+        'habit_streak',
+      ]);
       for (final design in ready) {
         // Catalog, bridge target and Android receiver must agree —
         // the editor pins through nativeWidgetTarget(), so a drift
@@ -62,8 +73,8 @@ void main() {
         );
       }
       // Preview-only widgets must not claim a native target.
-      expect(nativeWidgetTarget('tasks'), isNull);
-      expect(nativeWidgetTarget('countdown'), isNull);
+      expect(nativeWidgetTarget('weather_now'), isNull);
+      expect(nativeWidgetTarget('world_clock'), isNull);
     });
 
     test('every widget offers a supported size', () {
@@ -349,21 +360,77 @@ void main() {
       expect(p, lessThan(0.6));
     });
 
+    test('multi-instance WidgetConfig preserves instanceId and label', () {
+      const c = WidgetConfig(
+        widgetId: 'pinned_note',
+        instanceId: 'pinned_note_work',
+        label: 'Work Note',
+        content: {'title': 'WORK', 'body': 'Standup at 9'},
+      );
+      final decoded = WidgetConfig.decode(c.encode(), fallbackId: 'x');
+      expect(decoded.widgetId, 'pinned_note');
+      expect(decoded.instanceId, 'pinned_note_work');
+      expect(decoded.label, 'Work Note');
+      expect(decoded.content['title'], 'WORK');
+    });
+
+    test('WMO weather codes and DetailedWeatherReading round-trip', () {
+      expect(wmoCondition(0), 'Clear sky');
+      expect(wmoCondition(61), 'Rain');
+      expect(wmoCondition(95), 'Thunderstorm');
+      final r = DetailedWeatherReading(
+        temperatureC: 27.5,
+        condition: 'Partly cloudy',
+        fetchedAt: DateTime(2026, 12, 29, 12),
+        place: 'Lagos',
+        highC: 31,
+        lowC: 24,
+        hourly: const ['Now|28', '14:00|30'],
+      );
+      final back = DetailedWeatherReading.fromJson(r.toJson());
+      expect(back, isNotNull);
+      expect(back!.place, 'Lagos');
+      expect(back.highC, 31);
+      expect(back.hourly.length, 2);
+    });
+
+    test('calculateSolarTimes produces sane Lagos sunrise and sunset', () {
+      final lagos = kSolarCities['Lagos']!;
+      final times = calculateSolarTimes(
+        DateTime(2026, 6, 21),
+        lagos.lat,
+        lagos.lon,
+        lagos.tz,
+      );
+      expect(times.sunrise.startsWith('06:'), isTrue);
+      expect(
+        times.sunset.startsWith('18:') || times.sunset.startsWith('19:'),
+        isTrue,
+      );
+    });
+
     testWidgets(
       'all 22 widget faces render in 2x2, 4x2, and 4x4 without overflow',
       (tester) async {
         for (final size in const ['2x2', '4x2', '4x4']) {
           for (final design in kWidgetCatalog) {
             await tester.pumpWidget(
-              MaterialApp(
-                home: Scaffold(
-                  body: Center(
-                    child: SizedBox(
-                      width: size == '2x2' ? 180 : 360,
-                      child: WidgetPreview(
-                        key: ValueKey('$size-${design.id}'),
-                        design: design,
-                        config: WidgetConfig(widgetId: design.id, size: size),
+              ProviderScope(
+                overrides: [
+                  deviceInfoServiceProvider.overrideWithValue(
+                    const _UnavailableDeviceInfo(),
+                  ),
+                ],
+                child: MaterialApp(
+                  home: Scaffold(
+                    body: Center(
+                      child: SizedBox(
+                        width: size == '2x2' ? 180 : 360,
+                        child: WidgetPreview(
+                          key: ValueKey('$size-${design.id}'),
+                          design: design,
+                          config: WidgetConfig(widgetId: design.id, size: size),
+                        ),
                       ),
                     ),
                   ),
@@ -381,4 +448,13 @@ void main() {
       },
     );
   });
+}
+
+/// Faces read device info through Riverpod; tests provide an
+/// unavailable source so they render the honest dash state.
+class _UnavailableDeviceInfo implements DeviceInfoService {
+  const _UnavailableDeviceInfo();
+
+  @override
+  Future<DeviceInfo> fetch() async => DeviceInfo.unavailable;
 }

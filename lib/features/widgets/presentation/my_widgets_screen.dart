@@ -74,10 +74,11 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
               itemCount: ids.length,
               itemBuilder: (context, index) {
                 final id = ids[index];
-                final design = widgetById(id);
                 final config =
                     configs[id] ??
                     ref.read(widgetConfigsProvider.notifier).configFor(id);
+                final design = widgetById(config.widgetId);
+                final displayTitle = config.label ?? design.name;
                 return Padding(
                   key: ValueKey(id),
                   padding: const EdgeInsets.only(bottom: 14),
@@ -98,7 +99,7 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        design.name,
+                                        displayTitle,
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleMedium,
@@ -118,7 +119,7 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.delete_outline),
-                                  tooltip: 'Remove ${design.name}',
+                                  tooltip: 'Remove $displayTitle',
                                   onPressed: () => _remove(context, index, id),
                                 ),
                               ],
@@ -141,28 +142,72 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: Text(
-                                        design.name,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            displayTitle,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium,
+                                          ),
+                                          if (config.label != null)
+                                            Text(
+                                              design.name,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall,
+                                            ),
+                                        ],
                                       ),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.restart_alt),
-                                      tooltip: 'Reset ${design.name}',
+                                      icon: const Icon(Icons.copy_all_outlined),
+                                      tooltip: 'Duplicate $displayTitle',
                                       onPressed: () {
-                                        ref
+                                        final copy = ref
                                             .read(
                                               widgetConfigsProvider.notifier,
                                             )
-                                            .save(WidgetConfig(widgetId: id));
+                                            .duplicate(
+                                              config,
+                                              label: '$displayTitle (copy)',
+                                            );
+                                        ref
+                                            .read(myWidgetsProvider.notifier)
+                                            .add(copy.instanceId);
                                         ScaffoldMessenger.of(context)
                                           ..hideCurrentSnackBar()
                                           ..showSnackBar(
                                             SnackBar(
                                               content: Text(
-                                                '${design.name} reset to defaults',
+                                                'Duplicated $displayTitle',
+                                              ),
+                                            ),
+                                          );
+                                      },
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.restart_alt),
+                                      tooltip: 'Reset $displayTitle',
+                                      onPressed: () {
+                                        ref
+                                            .read(
+                                              widgetConfigsProvider.notifier,
+                                            )
+                                            .save(
+                                              WidgetConfig(
+                                                widgetId: config.widgetId,
+                                                instanceId: config.instanceId,
+                                              ),
+                                            );
+                                        ScaffoldMessenger.of(context)
+                                          ..hideCurrentSnackBar()
+                                          ..showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                '$displayTitle reset to defaults',
                                               ),
                                             ),
                                           );
@@ -192,7 +237,9 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
   }
 
   void _remove(BuildContext context, int index, String id) {
-    final name = widgetById(id).name;
+    final configs = ref.read(widgetConfigsProvider);
+    final config = configs[id];
+    final name = config?.label ?? widgetById(config?.widgetId ?? id).name;
     ref.read(myWidgetsProvider.notifier).remove(id);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

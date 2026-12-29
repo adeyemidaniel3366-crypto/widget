@@ -43,9 +43,9 @@ class SharedPrefsStorage implements AppStorage {
   static const _cachePrefix = 'cache_';
 
   /// Storage schema version. v1 = unversioned keys (pre-1.1 saves);
-  /// v2 adds this marker and per-entry corruption tolerance. Bump
-  /// and migrate in [_migrateIfNeeded] when the shape changes.
-  static const schemaVersion = 2;
+  /// v2 adds this marker and per-entry corruption tolerance;
+  /// v3 adds multi-instance keying (`instanceId`).
+  static const schemaVersion = 3;
   static const _kSchema = 'schema_version';
 
   Future<void> _migrateIfNeeded() async {
@@ -97,9 +97,14 @@ class SharedPrefsStorage implements AppStorage {
       for (final entry in decoded.entries) {
         if (entry.key is! String || entry.value is! Map) continue;
         try {
-          result[entry.key as String] = WidgetConfig.fromJson(
+          final key = entry.key as String;
+          var parsed = WidgetConfig.fromJson(
             (entry.value as Map).cast<String, Object?>(),
           );
+          if (parsed.instanceId == parsed.widgetId && key != parsed.widgetId) {
+            parsed = parsed.copyWith(instanceId: key);
+          }
+          result[key] = parsed;
         } catch (_) {
           continue;
         }
@@ -128,7 +133,7 @@ class SharedPrefsStorage implements AppStorage {
 
   Future<void> _writeWidgetConfig(WidgetConfig config) async {
     final all = await loadWidgetConfigs();
-    all[config.widgetId] = config;
+    all[config.instanceId] = config;
     await _prefs.setString(
       _kConfigs,
       jsonEncode(all.map((k, v) => MapEntry(k, v.toJson()))),
