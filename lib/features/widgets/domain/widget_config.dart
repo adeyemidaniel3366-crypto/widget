@@ -9,8 +9,8 @@ import '../../../core/theme/appearance.dart';
 class WidgetConfig {
   const WidgetConfig({
     required this.widgetId,
-    this.mode = AppearanceMode.system,
-    this.accentArgb = 0xFF6750A4,
+    this.mode = AppearanceMode.oled,
+    this.accentArgb = 0xFFF0A202,
     this.opacity = 1.0,
     this.cornerRadius = 28,
     this.size = '4x2',
@@ -43,7 +43,7 @@ class WidgetConfig {
   }) => WidgetConfig(
     widgetId: widgetId,
     mode: mode ?? this.mode,
-    accentArgb: accentArgb ?? this.accentArgb,
+    accentArgb: sanitizeAccentArgb(accentArgb ?? this.accentArgb),
     opacity: (opacity ?? this.opacity).clamp(0.4, 1.0),
     cornerRadius: (cornerRadius ?? this.cornerRadius).clamp(0, 40),
     size: size ?? this.size,
@@ -65,7 +65,9 @@ class WidgetConfig {
   factory WidgetConfig.fromJson(Map<String, Object?> json) => WidgetConfig(
     widgetId: json['widgetId'] as String? ?? 'unknown',
     mode: AppearanceMode.fromName(json['mode'] as String?),
-    accentArgb: (json['accent'] as num?)?.toInt() ?? 0xFF6750A4,
+    accentArgb: sanitizeAccentArgb(
+      (json['accent'] as num?)?.toInt() ?? 0xFFF0A202,
+    ),
     opacity: ((json['opacity'] as num?)?.toDouble() ?? 1.0).clamp(0.4, 1.0),
     cornerRadius: ((json['cornerRadius'] as num?)?.toDouble() ?? 28).clamp(
       0,
