@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/storage/app_storage.dart';
 import '../core/theme/appearance.dart';
+import '../core/weather/open_meteo_weather_service.dart';
 import '../core/weather/weather_service.dart';
 import '../features/wallpapers/data/pixabay_source.dart';
 import '../features/wallpapers/domain/wallpaper.dart';
@@ -41,7 +42,7 @@ void _persist(Future<void> write) {
 }
 
 final weatherServiceProvider = Provider<WeatherService>(
-  (ref) => const UnavailableWeatherService(),
+  (ref) => OpenMeteoWeatherService(ref.watch(storageProvider)),
 );
 
 final wallpaperSourceProvider = Provider<WallpaperSource>(
@@ -77,15 +78,31 @@ final onboardedProvider = NotifierProvider<OnboardedNotifier, bool>(
 );
 
 class WidgetConfigsNotifier extends Notifier<Map<String, WidgetConfig>> {
+  int _instanceCounter = 0;
+
   @override
   Map<String, WidgetConfig> build() => ref.watch(initialConfigsProvider);
 
-  WidgetConfig configFor(String widgetId) =>
-      state[widgetId] ?? WidgetConfig(widgetId: widgetId);
+  WidgetConfig configFor(String id) =>
+      state[id] ?? WidgetConfig(widgetId: id, instanceId: id);
 
   void save(WidgetConfig config) {
-    state = {...state, config.widgetId: config};
+    state = {...state, config.instanceId: config};
     _persist(ref.read(storageProvider).saveWidgetConfig(config));
+  }
+
+  /// Creates a new independent instance of [source.widgetId] (or a fresh
+  /// design id), persists it, and returns the new config.
+  WidgetConfig duplicate(WidgetConfig source, {String? label}) {
+    _instanceCounter++;
+    final newId =
+        '${source.widgetId}_${DateTime.now().millisecondsSinceEpoch}_$_instanceCounter';
+    final copy = source.copyWith(
+      instanceId: newId,
+      label: label ?? '${source.label ?? source.widgetId} (copy)',
+    );
+    save(copy);
+    return copy;
   }
 }
 

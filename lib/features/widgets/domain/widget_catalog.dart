@@ -103,7 +103,8 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.checklist,
     sizes: ['4x2', '4x4', '2x2'],
     permissions: 'None',
-    nativeReady: false,
+    nativeReady: true,
+    androidReceiver: 'com.example.widget.TasksWidgetReceiver',
   ),
   WidgetDesign(
     id: 'pinned_note',
@@ -124,7 +125,8 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.format_quote,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None',
-    nativeReady: false,
+    nativeReady: true,
+    androidReceiver: 'com.example.widget.DailyQuoteWidgetReceiver',
   ),
   WidgetDesign(
     id: 'photo_frame',
@@ -144,7 +146,8 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.hourglass_bottom,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None',
-    nativeReady: false,
+    nativeReady: true,
+    androidReceiver: 'com.example.widget.CountdownWidgetReceiver',
   ),
   WidgetDesign(
     id: 'quick_toggles',
@@ -164,7 +167,8 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.local_fire_department,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None',
-    nativeReady: false,
+    nativeReady: true,
+    androidReceiver: 'com.example.widget.HabitStreakWidgetReceiver',
   ),
   WidgetDesign(
     id: 'world_clock',

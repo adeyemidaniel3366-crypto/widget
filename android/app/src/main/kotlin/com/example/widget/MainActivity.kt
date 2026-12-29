@@ -1,8 +1,10 @@
 package com.example.widget
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
@@ -10,8 +12,12 @@ import android.os.StatFs
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : FlutterActivity() {
+    private var pendingImageResult: MethodChannel.Result? = null
+    private val pickImageRequestCode = 9042
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -25,6 +31,83 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "material0/actions")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "dialPhone" -> {
+                        val phone = call.argument<String>("phone")?.trim().orEmpty()
+                        result.success(launchUriIntent(Intent.ACTION_DIAL, "tel:$phone"))
+                    }
+                    "sendSms" -> {
+                        val phone = call.argument<String>("phone")?.trim().orEmpty()
+                        result.success(launchUriIntent(Intent.ACTION_SENDTO, "smsto:$phone"))
+                    }
+                    "launchApp" -> {
+                        val pkg = call.argument<String>("packageName")?.trim().orEmpty()
+                        val intent = if (pkg.isNotEmpty()) {
+                            packageManager.getLaunchIntentForPackage(pkg)
+                        } else {
+                            null
+                        }
+                        if (intent != null) {
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(intent)
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    }
+                    "pickImage" -> {
+                        if (pendingImageResult != null) {
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        pendingImageResult = result
+                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            type = "image/*"
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                        }
+                        startActivityForResult(intent, pickImageRequestCode)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun launchUriIntent(action: String, uriString: String): Boolean {
+        return try {
+            val intent = Intent(action, Uri.parse(uriString)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != pickImageRequestCode) return
+        val callback = pendingImageResult
+        pendingImageResult = null
+        if (resultCode != Activity.RESULT_OK || data?.data == null) {
+            callback?.success(null)
+            return
+        }
+        try {
+            val uri = data.data!!
+            val dir = File(filesDir, "widget_photos").apply { mkdirs() }
+            val dest = File(dir, "photo_${System.currentTimeMillis()}.jpg")
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(dest).use { output -> input.copyTo(output) }
+            }
+            callback?.success(dest.absolutePath)
+        } catch (_: Exception) {
+            callback?.success(null)
+        }
     }
 
     private fun deviceInfo(): Map<String, Any?> {

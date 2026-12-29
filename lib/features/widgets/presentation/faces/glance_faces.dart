@@ -140,6 +140,8 @@ Widget weatherNowFace(
   final low = cStr(c, 'low', '—');
   final hourly = cStrings(c, 'hourly');
   final icon = weatherConditionIcon(condition);
+  final isLive = cStr(c, 'source') == 'open-meteo';
+  final sourceLabel = isLive ? 'Open-Meteo' : 'Entered by you';
 
   if (size == '2x2') {
     return Column(
@@ -175,7 +177,7 @@ Widget weatherNowFace(
               overflow: TextOverflow.ellipsis,
               style: faceStyle(fg, 13, FontWeight.w800),
             ),
-            SampleFootnote('Entered by you', color: muted),
+            SampleFootnote(sourceLabel, color: muted),
           ],
         ),
       ],
@@ -217,7 +219,7 @@ Widget weatherNowFace(
                     style: faceStyle(fg, 14, FontWeight.w800),
                   ),
                   Text(
-                    '$city · entered by you',
+                    isLive ? '$city · Open-Meteo' : '$city · entered by you',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: faceStyle(muted, 12),

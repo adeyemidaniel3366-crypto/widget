@@ -117,10 +117,7 @@ Widget quickTogglesFace(
   final tile = onLight
       ? Colors.white.withValues(alpha: 0.55)
       : Colors.black.withValues(alpha: 0.45);
-  final free = cNum(c, 'storageFree', 34.01);
-  final total = cNum(c, 'storageTotal', 64);
-  final battery =
-      device.batteryLevel ?? cNum(c, 'battery', 60).round().clamp(0, 100);
+  final battery = device.batteryLevel ?? 0;
 
   Widget box(
     Widget child, {
@@ -235,9 +232,7 @@ Widget quickTogglesFace(
                       children: [
                         Text('Storage Free', style: faceStyle(fg, 11)),
                         Text(
-                          device.hasStorage
-                              ? device.storageFreeLabel
-                              : '${free.toStringAsFixed(2)}G',
+                          device.storageFreeLabel,
                           style: faceStyle(fg, 18, FontWeight.w900, const [
                             FontFeature.tabularFigures(),
                           ]),
@@ -246,9 +241,7 @@ Widget quickTogglesFace(
                         ClipRRect(
                           borderRadius: BorderRadius.circular(99),
                           child: LinearProgressIndicator(
-                            value: device.hasStorage
-                                ? device.storageFreeFraction
-                                : (total > 0 ? (free / total).clamp(0, 1) : 0),
+                            value: device.storageFreeFraction,
                             minHeight: 7,
                             backgroundColor: fg.withValues(alpha: 0.18),
                             color: accent,
@@ -294,9 +287,7 @@ Widget quickTogglesFace(
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            (device.chip != null
-                                ? device.chipLabel
-                                : cStr(c, 'chip', '—')),
+                            device.chipLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: faceStyle(fg, 15, FontWeight.w900),
@@ -327,9 +318,7 @@ Widget quickTogglesFace(
                       Icon(Icons.smartphone, color: muted, size: 20),
                       const SizedBox(height: 2),
                       Text(
-                        (device.deviceModel != null
-                            ? device.deviceLabel
-                            : cStr(c, 'device', '—')),
+                        device.deviceLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: faceStyle(fg, 13, FontWeight.w800),
@@ -366,7 +355,7 @@ Widget quickTogglesFace(
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '$battery%',
+                        device.batteryLabel,
                         style: faceStyle(fg, 18, FontWeight.w800, const [
                           FontFeature.tabularFigures(),
                         ]),
@@ -381,9 +370,9 @@ Widget quickTogglesFace(
               child: box(
                 Center(
                   child: Text(
-                    (device.androidVersion != null
-                        ? device.androidLabel
-                        : cStr(c, 'android', 'Android')),
+                    device.source == DeviceInfoSource.web
+                        ? 'Web preview'
+                        : device.androidLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: faceStyle(fg, 14),

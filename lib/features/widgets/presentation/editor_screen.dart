@@ -83,7 +83,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     ref.read(widgetConfigsProvider.notifier).save(_config);
     _savedSnapshot = _config.encode();
     if (mounted) setState(() {});
-    if (pin) ref.read(myWidgetsProvider.notifier).add(_config.widgetId);
+    if (pin) ref.read(myWidgetsProvider.notifier).add(_config.instanceId);
     final design = widgetById(_config.widgetId);
     if (!mounted) return;
     final target = design.nativeReady
@@ -161,9 +161,19 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     };
   }
 
+  late final TextEditingController _labelController = TextEditingController(
+    text: _config.label ?? '',
+  );
+
+  @override
+  void dispose() {
+    _labelController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final design = widgetById(widget.widgetId);
+    final design = widgetById(_config.widgetId);
     final previewPane = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -188,6 +198,21 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     );
 
     final controlsList = <Widget>[
+      TextField(
+        controller: _labelController,
+        decoration: InputDecoration(
+          labelText: 'Widget label (optional)',
+          hintText: design.name,
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+        onChanged: (v) => setState(
+          () => _config = v.trim().isEmpty
+              ? _config.copyWith(clearLabel: true)
+              : _config.copyWith(label: v.trim()),
+        ),
+      ),
+      const SizedBox(height: 16),
       Text('Content', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 4),
       Text(

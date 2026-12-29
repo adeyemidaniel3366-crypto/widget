@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/providers.dart';
 import '../../../core/device/device_info.dart';
 import '../../../core/device/device_info_provider.dart';
+import '../../../core/platform/platform_actions.dart';
+import '../../../core/weather/open_meteo_weather_service.dart';
 
 import '../domain/widget_content.dart';
 import 'widget_faces.dart';
@@ -74,9 +77,67 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
       ],
       'month_calendar' => [_calendarEditor()],
       'weather_now' => [
-        const _Note(
-          'No weather provider is connected yet, so type what the '
-          'widget should show. It is labelled “entered by you”.',
+        Row(
+          children: [
+            Expanded(
+              child: _Note(
+                cStr(c, 'source') == 'open-meteo'
+                    ? 'Showing live weather from Open-Meteo. You can also edit values below.'
+                    : 'Fetch live weather for your city, or type values manually.',
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.cloud_download_outlined, size: 18),
+              label: const Text('Fetch live'),
+              onPressed: () async {
+                final service = ref.read(weatherServiceProvider);
+                final city = cStr(c, 'city', 'Lagos');
+                final reading = await service.current(manualCity: city);
+                if (!context.mounted) return;
+                if (reading == null) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: Text('Could not fetch weather for "$city".'),
+                      ),
+                    );
+                  return;
+                }
+                final unit = cStr(c, 'unit', 'C').toUpperCase() == 'F'
+                    ? 'F'
+                    : 'C';
+                int convert(double cVal) =>
+                    unit == 'F' ? (cVal * 9 / 5 + 32).round() : cVal.round();
+                final detailed = reading is DetailedWeatherReading
+                    ? reading
+                    : null;
+                widget.onChanged({
+                  'city': reading.place ?? city,
+                  'temp': '${convert(reading.temperatureC)}',
+                  'condition': reading.condition,
+                  if (detailed != null) ...{
+                    'high': '${convert(detailed.highC)}',
+                    'low': '${convert(detailed.lowC)}',
+                    'hourly': [
+                      for (final slot in detailed.hourly)
+                        () {
+                          final parts = slot.split('|');
+                          final tC = double.tryParse(
+                            parts.length > 1 ? parts[1] : '',
+                          );
+                          return tC == null
+                              ? slot
+                              : '${parts.first}|${convert(tC)}';
+                        }(),
+                    ],
+                  },
+                  'source': 'open-meteo',
+                });
+              },
+            ),
+          ],
         ),
         _choices(
           'Unit',
@@ -188,11 +249,39 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
           cStr(c, 'shape', 'rounded'),
           (v) => set('shape', v),
         ),
-        _text(
-          'Image URL',
-          cStr(c, 'url'),
-          (v) => set('url', v),
-          validator: _urlValidator,
+        Row(
+          children: [
+            Expanded(
+              child: _text(
+                'Image URL or local path',
+                cStr(c, 'url'),
+                (v) => set('url', v),
+                validator: _urlValidator,
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.photo_library_outlined, size: 18),
+              label: const Text('Pick'),
+              onPressed: () async {
+                final picked = await PlatformActions.pickImage();
+                if (!context.mounted) return;
+                if (picked != null && picked.isNotEmpty) {
+                  set('url', picked);
+                } else {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Photo picker is available in the Android app.',
+                        ),
+                      ),
+                    );
+                }
+              },
+            ),
+          ],
         ),
         _text('Caption', cStr(c, 'caption'), (v) => set('caption', v)),
       ],
@@ -313,6 +402,31 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
         ),
       ],
       'sun_moon' => [
+        const _Note(
+          'Calculate sunrise & sunset from a city, or enter times manually:',
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final entry in kSolarCities.entries)
+              ActionChip(
+                label: Text(entry.key),
+                onPressed: () {
+                  final times = calculateSolarTimes(
+                    DateTime.now(),
+                    entry.value.lat,
+                    entry.value.lon,
+                    entry.value.tz,
+                  );
+                  widget.onChanged({
+                    'sunrise': times.sunrise,
+                    'sunset': times.sunset,
+                  });
+                },
+              ),
+          ],
+        ),
         Row(
           children: [
             Expanded(

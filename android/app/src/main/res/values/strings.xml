@@ -2,4 +2,8 @@
 <resources>
     <string name="battery_widget_description">Battery level ring with charging state</string>
     <string name="pinned_note_widget_description">A sticky note pinned to your home screen</string>
+    <string name="daily_quote_widget_description">A typographic quote card for your home screen</string>
+    <string name="countdown_widget_description">Days left until your target date</string>
+    <string name="tasks_widget_description">Interactive checklist on your home screen</string>
+    <string name="habit_streak_widget_description">One-tap habit check-in and streak counter</string>
 </resources>

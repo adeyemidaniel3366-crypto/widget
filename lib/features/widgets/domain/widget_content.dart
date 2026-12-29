@@ -494,3 +494,65 @@ double contrastRatio(int argbA, int argbB) {
   final lo = math.min(l1, l2);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/// City presets (lat, lon, standard UTC offset hours) for solar sunrise/sunset.
+const Map<String, ({double lat, double lon, double tz})> kSolarCities = {
+  'Lagos': (lat: 6.52, lon: 3.38, tz: 1),
+  'London': (lat: 51.51, lon: -0.13, tz: 0),
+  'New York': (lat: 40.71, lon: -74.01, tz: -5),
+  'Tokyo': (lat: 35.68, lon: 139.77, tz: 9),
+  'Nairobi': (lat: -1.29, lon: 36.82, tz: 3),
+  'Sydney': (lat: -33.87, lon: 151.21, tz: 10),
+};
+
+/// Pure-Dart NOAA solar approximation returning `"HH:MM"` local sunrise/sunset.
+({String sunrise, String sunset}) calculateSolarTimes(
+  DateTime date,
+  double latDeg,
+  double lonDeg,
+  double tzHours,
+) {
+  final startOfYear = DateTime.utc(date.year);
+  final dayOfYear =
+      DateTime.utc(
+        date.year,
+        date.month,
+        date.day,
+      ).difference(startOfYear).inDays +
+      1;
+  final gamma = 2 * math.pi / 365 * (dayOfYear - 1);
+  final eqTime =
+      229.18 *
+      (0.000075 +
+          0.001868 * math.cos(gamma) -
+          0.032077 * math.sin(gamma) -
+          0.014615 * math.cos(2 * gamma) -
+          0.040849 * math.sin(2 * gamma));
+  final decl =
+      0.006918 -
+      0.399912 * math.cos(gamma) +
+      0.070257 * math.sin(gamma) -
+      0.006758 * math.cos(2 * gamma) +
+      0.000907 * math.sin(2 * gamma) -
+      0.002697 * math.cos(3 * gamma) +
+      0.00148 * math.sin(3 * gamma);
+  final latRad = latDeg * math.pi / 180;
+  final zenithRad = 90.833 * math.pi / 180;
+  final cosHa =
+      (math.cos(zenithRad) / (math.cos(latRad) * math.cos(decl))) -
+      math.tan(latRad) * math.tan(decl);
+  if (cosHa.abs() > 1) {
+    return (sunrise: '06:00', sunset: '18:00');
+  }
+  final haDeg = math.acos(cosHa) * 180 / math.pi;
+  final solarNoonMin = 720 - 4 * lonDeg - eqTime + tzHours * 60;
+  String fmt(double mins) {
+    final m = ((mins.round() % 1440) + 1440) % 1440;
+    return '${two(m ~/ 60)}:${two(m % 60)}';
+  }
+
+  return (
+    sunrise: fmt(solarNoonMin - 4 * haDeg),
+    sunset: fmt(solarNoonMin + 4 * haDeg),
+  );
+}

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/platform_actions.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
 
@@ -553,6 +554,40 @@ Widget favouriteContactsFace(
                   const SizedBox(height: 4),
                   Text(phone, style: Theme.of(sheetCtx).textTheme.bodyLarge),
                   const SizedBox(height: 16),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.call_outlined),
+                    title: const Text('Call'),
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      final ok = await PlatformActions.dialPhone(phone);
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(content: Text('Dial $phone on Android.')),
+                          );
+                      }
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.sms_outlined),
+                    title: const Text('Message'),
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      final ok = await PlatformActions.sendSms(phone);
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text('Message $phone on Android.'),
+                            ),
+                          );
+                      }
+                    },
+                  ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.copy),
