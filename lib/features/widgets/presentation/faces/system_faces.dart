@@ -16,18 +16,17 @@ Widget batteryRingFace(
   String size,
   DeviceInfo device,
 ) {
-  // Real battery from the device when available; typed preview
-  // values otherwise (never invented on platforms that cannot
-  // report it).
-  final level =
-      device.batteryLevel ?? cNum(c, 'level', 82).round().clamp(0, 100);
-  final charging = device.isCharging ?? cBool(c, 'charging');
-  final minutes =
-      device.chargeTimeRemainingMinutes ?? cNum(c, 'minutes', 42).round();
-  final ringColor = (!charging && level <= 15)
+  // Real battery from the device; null on platforms that cannot
+  // report it (shown as unavailable, never invented).
+  final level = device.batteryLevel;
+  final charging = device.isCharging ?? false;
+  final minutes = device.chargeTimeRemainingMinutes ?? 0;
+  final ringColor = (!charging && level != null && level <= 15)
       ? const Color(0xFFE53935)
       : accent;
-  final statusText = level >= 100
+  final statusText = level == null
+      ? 'Battery unavailable'
+      : level >= 100
       ? 'Fully charged'
       : charging
       ? 'Charging'
@@ -40,10 +39,10 @@ Widget batteryRingFace(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Ring(
-          fraction: level / 100,
+          fraction: (level ?? 0) / 100,
           color: ringColor,
           track: fg.withValues(alpha: 0.12),
-          label: device.hasBattery ? device.batteryLabel : '$level%',
+          label: device.batteryLabel,
           fg: fg,
           size: 80,
         ),
@@ -62,10 +61,10 @@ Widget batteryRingFace(
   return Row(
     children: [
       Ring(
-        fraction: level / 100,
+        fraction: (level ?? 0) / 100,
         color: ringColor,
         track: fg.withValues(alpha: 0.12),
-        label: device.hasBattery ? device.batteryLabel : '$level%',
+        label: device.batteryLabel,
         fg: fg,
       ),
       const SizedBox(width: 16),
@@ -85,7 +84,7 @@ Widget batteryRingFace(
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
               child: LinearProgressIndicator(
-                value: level / 100,
+                value: (level ?? 0) / 100,
                 minHeight: 8,
                 backgroundColor: fg.withValues(alpha: 0.12),
                 color: ringColor,
@@ -95,7 +94,7 @@ Widget batteryRingFace(
             SampleFootnote(
               device.hasBattery
                 ? 'Live from your device.'
-                : 'Preview values — the pinned Android widget reads the real battery.',
+                : 'Battery level shows in the Android app.',
               color: muted,
             ),
           ],
@@ -119,10 +118,9 @@ Widget quickTogglesFace(
   final tile = onLight
       ? Colors.white.withValues(alpha: 0.55)
       : Colors.black.withValues(alpha: 0.45);
-  final free = cNum(c, 'storageFree', 34.01);
-  final total = cNum(c, 'storageTotal', 64);
-  final battery =
-      device.batteryLevel ?? cNum(c, 'battery', 60).round().clamp(0, 100);
+  // Storage, battery, chip, model and Android version come from
+  // the device; unavailable fields render as placeholders.
+  final battery = device.batteryLevel;
 
   Widget box(
     Widget child, {
@@ -237,7 +235,7 @@ Widget quickTogglesFace(
                       children: [
                         Text('Storage Free', style: faceStyle(fg, 11)),
                         Text(
-                          device.hasStorage ? device.storageFreeLabel : '${free.toStringAsFixed(2)}G',
+                          device.storageFreeLabel,
                           style: faceStyle(fg, 18, FontWeight.w900, const [
                             FontFeature.tabularFigures(),
                           ]),
@@ -246,9 +244,7 @@ Widget quickTogglesFace(
                         ClipRRect(
                           borderRadius: BorderRadius.circular(99),
                           child: LinearProgressIndicator(
-                            value: device.hasStorage
-                              ? device.storageFreeFraction
-                              : (total > 0 ? (free / total).clamp(0, 1) : 0),
+                            value: device.storageFreeFraction,
                             minHeight: 7,
                             backgroundColor: fg.withValues(alpha: 0.18),
                             color: accent,
@@ -294,7 +290,7 @@ Widget quickTogglesFace(
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            (device.chip != null ? device.chipLabel : cStr(c, 'chip', '—')),
+                            device.chipLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: faceStyle(fg, 15, FontWeight.w900),
@@ -325,9 +321,7 @@ Widget quickTogglesFace(
                       Icon(Icons.smartphone, color: muted, size: 20),
                       const SizedBox(height: 2),
                       Text(
-                        (device.deviceModel != null
-                                ? device.deviceLabel
-                                : cStr(c, 'device', '—')),
+                        device.deviceLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: faceStyle(fg, 13, FontWeight.w800),
@@ -354,7 +348,7 @@ Widget quickTogglesFace(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Ring(
-                        fraction: battery / 100,
+                        fraction: (battery ?? 0) / 100,
                         color: accent,
                         track: fg.withValues(alpha: 0.15),
                         label: '',
@@ -364,7 +358,7 @@ Widget quickTogglesFace(
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        '$battery%',
+                        battery == null ? '—%' : '$battery%',
                         style: faceStyle(fg, 18, FontWeight.w800, const [
                           FontFeature.tabularFigures(),
                         ]),
@@ -379,9 +373,9 @@ Widget quickTogglesFace(
               child: box(
                 Center(
                   child: Text(
-                    (device.androidVersion != null
-                      ? device.androidLabel
-                      : cStr(c, 'android', 'Android')),
+                    device.source == DeviceInfoSource.web
+                    ? 'Web preview'
+                    : device.androidLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: faceStyle(fg, 14),
@@ -409,7 +403,7 @@ Widget quickTogglesFace(
       SampleFootnote(
         device.hasBattery || device.hasStorage
             ? 'Live from your device.'
-            : 'Sample device details — values you type',
+            : 'Device info unavailable here.',
         color: muted,
       ),
     ],
