@@ -77,6 +77,19 @@ class _FaceHostState extends ConsumerState<_FaceHost>
   bool get _usesDeviceInfo =>
       widget.design.id == 'quick_toggles' || widget.design.id == 'battery_ring';
 
+  /// Current device info, or the unavailable snapshot when this face
+  /// does not use it — or when there is no [ProviderScope] above it
+  /// (bare previews/tests pump faces without one; the face must show
+  /// its unavailable state instead of throwing).
+  DeviceInfo _deviceInfoOrUnavailable() {
+    if (!_usesDeviceInfo) return DeviceInfo.unavailable;
+    try {
+      return ref.watch(deviceInfoProvider).value ?? DeviceInfo.unavailable;
+    } on StateError {
+      return DeviceInfo.unavailable;
+    }
+  }
+
   Timer? _deviceTimer;
   late ContentMap _content;
   Timer? _timer;
@@ -222,9 +235,7 @@ class _FaceHostState extends ConsumerState<_FaceHost>
     final accent = widget.accent;
     final muted = fg.withValues(alpha: 0.68);
     final size = widget.config.size;
-    final device = _usesDeviceInfo
-        ? ref.watch(deviceInfoProvider).value ?? DeviceInfo.unavailable
-        : DeviceInfo.unavailable;
+    final device = _deviceInfoOrUnavailable();
     final c = _content;
     final now = DateTime.now();
     return switch (widget.design.id) {
