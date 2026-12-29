@@ -30,6 +30,10 @@ Color readableOn(Color background) =>
     ? const Color(0xFF1A1203)
     : Colors.white;
 
+/// True where the app paints translucent panels over a wallpaper.
+bool isFrosted(BuildContext context) =>
+    Theme.of(context).scaffoldBackgroundColor.a == 0;
+
 /// User appearance settings, persisted locally.
 class AppearanceSettings {
   const AppearanceSettings({
@@ -46,10 +50,16 @@ class AppearanceSettings {
   /// Panel opacity in translucent mode (0.4–0.95).
   final double translucentOpacity;
 
-  /// Backdrop blur sigma in translucent mode (in-app only; home-screen
-  /// widgets cannot blur, they simulate with translucent fill + border).
+  /// Wallpaper blur in translucent mode (in-app only; home-screen
+  /// widgets cannot blur, they use a translucent fill and border).
   final double translucentBlur;
   final bool dynamicColor;
+
+  /// How much ink sits between the wallpaper and the app. Never below
+  /// the point where text placed straight on it stays readable over a
+  /// white wallpaper.
+  double get backdropScrim =>
+      0.68 + (translucentOpacity - 0.4) / (0.95 - 0.4) * 0.2;
 
   bool get isDarkMode =>
       mode == AppearanceMode.oled || mode == AppearanceMode.translucent;

@@ -6,42 +6,56 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.app.SearchManager
 import android.content.pm.PackageManager
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ImageDecoder
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.hardware.camera2.CameraManager
+import android.location.Geocoder
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
 import android.media.AudioManager
 import android.media.MediaMetadata
+import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
+import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.ContactsContract
+import android.provider.MediaStore
 import android.provider.Settings
+import android.provider.Telephony
+import android.telecom.TelecomManager
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.util.TimeZone
+import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     private var pendingImageResult: MethodChannel.Result? = null
+    private var pendingImageMax = 1
     private var pendingContactResult: MethodChannel.Result? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
 
@@ -50,6 +64,39 @@ class MainActivity : FlutterActivity() {
     private val permissionRequestCode = 9044
 
     private var torchEnabled = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // A see-through Flutter surface, so Translucent mode can show the
+        // phone's real wallpaper. Every other mode paints itself opaque.
+        intent.putExtra("background_mode", "transparent")
+        super.onCreate(savedInstanceState)
+    }
+
+    /**
+     * Shows the wallpaper behind the app. This needs no permission: the
+     * system draws it, the app never reads the image. Blur is best
+     * effort (Android 12+ and only when the phone allows window blur).
+     */
+    private fun setBackdrop(enabled: Boolean, blurDp: Double): Map<String, Any> {
+        val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            windowManager.isCrossWindowBlurEnabled
+        if (enabled) {
+            window.setFormat(PixelFormat.TRANSLUCENT)
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val radius = (blurDp * resources.displayMetrics.density).toInt()
+            if (enabled && canBlur && radius > 0) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.attributes = window.attributes.apply { blurBehindRadius = radius }
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            }
+        }
+        return mapOf("wallpaper" to true, "blur" to canBlur)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -89,18 +136,28 @@ class MainActivity : FlutterActivity() {
                             result.success(false)
                         }
                     }
-                    "pickImage" -> {
+                    "pickImages" -> {
                         if (pendingImageResult != null) {
-                            result.success(null)
+                            result.success(emptyList<String>())
                             return@setMethodCallHandler
                         }
+                        val max = (call.argument<Int>("max") ?: 1).coerceIn(1, 20)
                         pendingImageResult = result
-                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                            type = "image/*"
-                            addCategory(Intent.CATEGORY_OPENABLE)
+                        pendingImageMax = max
+                        if (!openGallery(max)) {
+                            pendingImageResult = null
+                            result.success(emptyList<String>())
                         }
-                        startActivityForResult(intent, pickImageRequestCode)
                     }
+                    "webSearch" ->
+                        result.success(webSearch(call.argument<String>("query").orEmpty()))
+                    "openMusicApp" -> result.success(openMusicApp())
+                    "openAppSettings" -> result.success(
+                        launchUriIntent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            "package:$packageName",
+                        ),
+                    )
                     "pickContact" -> {
                         if (pendingContactResult != null) {
                             result.success(null)
@@ -111,7 +168,12 @@ class MainActivity : FlutterActivity() {
                             Intent.ACTION_PICK,
                             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                         )
-                        startActivityForResult(intent, pickContactRequestCode)
+                        try {
+                            startActivityForResult(intent, pickContactRequestCode)
+                        } catch (_: Exception) {
+                            pendingContactResult = null
+                            result.success(null)
+                        }
                     }
                     else -> result.notImplemented()
                 }
@@ -120,11 +182,30 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "material0/device_data")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "getInstalledApps" -> result.success(installedApps())
-                    "getDeviceLocation" -> result.success(deviceLocation())
+                    "getInstalledApps" -> inBackground(result) { installedApps() }
+                    "getDefaultApps" -> inBackground(result) { defaultApps() }
+                    "getAppIcon" -> {
+                        val pkg = call.argument<String>("packageName").orEmpty()
+                        inBackground(result) { appIcon(pkg) }
+                    }
+                    "getPermissionStatus" -> result.success(permissionStatus())
+                    "getZoneOffsets" -> result.success(
+                        zoneOffsets(call.argument<List<String>>("zones").orEmpty()),
+                    )
+                    "setBackdrop" -> result.success(
+                        setBackdrop(
+                            call.argument<Boolean>("enabled") ?: false,
+                            call.argument<Double>("blur") ?: 0.0,
+                        ),
+                    )
+                    "getDeviceLocation" -> deviceLocation(result)
+                    "getPlaceName" -> {
+                        val lat = call.argument<Double>("latitude") ?: 0.0
+                        val lon = call.argument<Double>("longitude") ?: 0.0
+                        inBackground(result) { placeName(lat, lon) }
+                    }
                     "requestLocationPermission" ->
                         requestRuntimePermission(Manifest.permission.ACCESS_COARSE_LOCATION, result)
-                    "hasNotificationAccess" -> result.success(hasNotificationAccess())
                     "openNotificationAccessSettings" -> {
                         try {
                             startActivity(
@@ -138,11 +219,16 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "getNowPlaying" -> result.success(nowPlaying())
+                    "getNowPlayingArt" -> inBackground(result) { nowPlayingArt() }
                     "sendMediaKey" -> {
                         val cmd = call.argument<String>("command").orEmpty()
                         result.success(sendMediaKey(cmd))
                     }
-                    "getNextCalendarEvent" -> result.success(nextCalendarEvent())
+                    "getCalendarEvents" -> {
+                        val start = call.argument<Number>("startMs")?.toLong() ?: 0L
+                        val end = call.argument<Number>("endMs")?.toLong() ?: 0L
+                        inBackground(result) { calendarEvents(start, end) }
+                    }
                     "requestCalendarPermission" ->
                         requestRuntimePermission(Manifest.permission.READ_CALENDAR, result)
                     "getDeviceSteps" -> readDeviceSteps(result)
@@ -211,20 +297,20 @@ class MainActivity : FlutterActivity() {
         if (requestCode == pickImageRequestCode) {
             val callback = pendingImageResult
             pendingImageResult = null
-            if (resultCode != Activity.RESULT_OK || data?.data == null) {
-                callback?.success(null)
-                return
-            }
-            try {
-                val uri = data.data!!
-                val dir = File(filesDir, "widget_photos").apply { mkdirs() }
-                val dest = File(dir, "photo_${System.currentTimeMillis()}.jpg")
-                contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(dest).use { output -> input.copyTo(output) }
+            val uris = mutableListOf<Uri>()
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                val clip = data.clipData
+                if (clip != null) {
+                    for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(uris::add)
+                } else {
+                    data.data?.let(uris::add)
                 }
-                callback?.success(dest.absolutePath)
-            } catch (_: Exception) {
-                callback?.success(null)
+            }
+            val chosen = uris.take(pendingImageMax)
+            // Copying full camera photos takes a moment; keep the UI free.
+            thread {
+                val paths = chosen.mapIndexedNotNull { i, uri -> importPhoto(uri, i) }
+                runOnUiThread { callback?.success(paths) }
             }
         } else if (requestCode == pickContactRequestCode) {
             val callback = pendingContactResult
@@ -253,6 +339,159 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun inBackground(result: MethodChannel.Result, work: () -> Any?) {
+        thread {
+            val value = try {
+                work()
+            } catch (_: Exception) {
+                null
+            }
+            runOnUiThread { result.success(value) }
+        }
+    }
+
+    /** Opens the phone's photo picker; no storage permission needed. */
+    @Suppress("DEPRECATION")
+    private fun openGallery(max: Int): Boolean {
+        val candidates = mutableListOf<Intent>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            candidates += Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                type = "image/*"
+                if (max > 1) {
+                    putExtra(
+                        MediaStore.EXTRA_PICK_IMAGES_MAX,
+                        max.coerceAtMost(MediaStore.getPickImagesMaxLimit()),
+                    )
+                }
+            }
+        }
+        candidates += Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+            .setType("image/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, max > 1)
+        candidates += Intent(Intent.ACTION_GET_CONTENT)
+            .setType("image/*")
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, max > 1)
+        for (intent in candidates) {
+            try {
+                startActivityForResult(intent, pickImageRequestCode)
+                return true
+            } catch (_: Exception) {}
+        }
+        return false
+    }
+
+    /** Copies a picked photo into the app, scaled to at most 1600 px. */
+    private fun importPhoto(uri: Uri, index: Int): String? = try {
+        val dir = File(filesDir, "widget_photos").apply { mkdirs() }
+        val dest = File(dir, "photo_${System.currentTimeMillis()}_$index.jpg")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val bitmap = ImageDecoder.decodeBitmap(
+                ImageDecoder.createSource(contentResolver, uri),
+            ) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val longest = maxOf(info.size.width, info.size.height)
+                if (longest > 1600) {
+                    decoder.setTargetSize(
+                        (info.size.width * 1600 / longest).coerceAtLeast(1),
+                        (info.size.height * 1600 / longest).coerceAtLeast(1),
+                    )
+                }
+            }
+            FileOutputStream(dest).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            dest.absolutePath
+        } else {
+            val copied = contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(dest).use { output -> input.copyTo(output) }
+            }
+            if (copied != null) dest.absolutePath else null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun webSearch(query: String): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) return false
+        return try {
+            startActivity(
+                Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q),
+            )
+            true
+        } catch (_: Exception) {
+            launchUriIntent(
+                Intent.ACTION_VIEW,
+                "https://www.google.com/search?q=${Uri.encode(q)}",
+            )
+        }
+    }
+
+    private fun openMusicApp(): Boolean = try {
+        startActivity(
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun granted(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun permissionStatus(): Map<String, Boolean> = mapOf(
+        "calendar" to granted(Manifest.permission.READ_CALENDAR),
+        "location" to granted(Manifest.permission.ACCESS_COARSE_LOCATION),
+        "activity" to (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                granted(Manifest.permission.ACTIVITY_RECOGNITION)
+            ),
+        "media" to hasNotificationAccess(),
+    )
+
+    /** Current UTC offsets in minutes, daylight saving included. */
+    private fun zoneOffsets(zones: List<String>): Map<String, Int> {
+        val now = System.currentTimeMillis()
+        val known = TimeZone.getAvailableIDs().toHashSet()
+        return zones.filter { it in known }
+            .associateWith { TimeZone.getTimeZone(it).getOffset(now) / 60000 }
+    }
+
+    /** The phone's own dialler, messages, browser and camera apps. */
+    private fun defaultApps(): List<Map<String, String>> {
+        val packages = LinkedHashSet<String>()
+        (getSystemService(Context.TELECOM_SERVICE) as? TelecomManager)
+            ?.defaultDialerPackage?.let(packages::add)
+        Telephony.Sms.getDefaultSmsPackage(this)?.let(packages::add)
+        val intents = listOf(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")),
+            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR),
+        )
+        for (intent in intents) {
+            packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName?.let(packages::add)
+        }
+        val launchable = installedApps().associateBy { it["packageName"] }
+        return packages.mapNotNull { launchable[it] }.take(4)
+    }
+
+    private fun appIcon(pkg: String): ByteArray? {
+        if (pkg.isEmpty()) return null
+        return png(packageManager.getApplicationIcon(pkg), 144)
+    }
+
+    private fun png(drawable: Drawable, size: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(Canvas(bitmap))
+        return ByteArrayOutputStream().use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            it.toByteArray()
+        }
+    }
+
     private fun installedApps(): List<Map<String, String>> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = packageManager.queryIntentActivities(intent, 0)
@@ -270,84 +509,167 @@ class MainActivity : FlutterActivity() {
         return list
     }
 
-    private fun deviceLocation(): Map<String, Any?>? {
-        val hasCoarse = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        val hasFine = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!hasCoarse && !hasFine) return null
+    /** Town or city name from the phone's own geocoder, if it has one. */
+    @Suppress("DEPRECATION")
+    private fun placeName(lat: Double, lon: Double): String? {
+        if (!Geocoder.isPresent()) return null
+        val address = Geocoder(this).getFromLocation(lat, lon, 1)?.firstOrNull()
+        return address?.locality ?: address?.subAdminArea ?: address?.adminArea
+    }
 
-        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
-        var best: Location? = null
-        for (provider in lm.getProviders(true)) {
-            try {
-                val loc = lm.getLastKnownLocation(provider) ?: continue
-                if (best == null || loc.time > best.time) best = loc
-            } catch (_: SecurityException) {}
+    /** Last known position, or a fresh coarse fix when there is none. */
+    private fun deviceLocation(result: MethodChannel.Result) {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (lm == null || !granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            result.success(null)
+            return
         }
-        return best?.let { mapOf("latitude" to it.latitude, "longitude" to it.longitude) }
+        var replied = false
+        fun reply(location: Location?) {
+            if (replied) return
+            replied = true
+            result.success(
+                location?.let { mapOf("latitude" to it.latitude, "longitude" to it.longitude) },
+            )
+        }
+        try {
+            var best: Location? = null
+            for (provider in lm.getProviders(true)) {
+                val loc = try {
+                    lm.getLastKnownLocation(provider)
+                } catch (_: SecurityException) {
+                    null
+                } ?: continue
+                if (best == null || loc.time > best.time) best = loc
+            }
+            val sixHours = 6L * 60L * 60L * 1000L
+            if (best != null && System.currentTimeMillis() - best.time < sixHours) {
+                reply(best)
+                return
+            }
+            val provider = LocationManager.NETWORK_PROVIDER
+            if (!lm.isProviderEnabled(provider)) {
+                reply(best)
+                return
+            }
+            val fallback = best
+            val cancel = CancellationSignal()
+            val listener = LocationListener { reply(it) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                lm.getCurrentLocation(provider, cancel, mainExecutor) { reply(it ?: fallback) }
+            } else {
+                @Suppress("DEPRECATION")
+                lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+            }
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!replied) {
+                    cancel.cancel()
+                    lm.removeUpdates(listener)
+                    reply(fallback)
+                }
+            }, 10_000)
+        } catch (_: Exception) {
+            reply(null)
+        }
     }
 
     private fun hasNotificationAccess(): Boolean {
         val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
             ?: return false
-        return flat.contains(packageName)
+        return flat.split(":").any { it.startsWith("$packageName/") }
+    }
+
+    private fun mediaController(): MediaController? {
+        if (!hasNotificationAccess()) return null
+        return try {
+            val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
+            val component = ComponentName(this, MediaNotificationListener::class.java)
+            val controllers = msm?.getActiveSessions(component).orEmpty()
+            controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+                ?: controllers.firstOrNull()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun nowPlaying(): Map<String, Any?> {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        val activeFallback = audioManager?.isMusicActive ?: false
-        if (hasNotificationAccess()) {
+        val controller = mediaController()
+        val meta = controller?.metadata
+        val state = controller?.playbackState
+        val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+            ?: ""
+        val artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+            ?: ""
+        val playing = state?.state == PlaybackState.STATE_PLAYING
+        // The reported position is a snapshot; move it on to "now".
+        var positionMs = state?.position ?: 0L
+        if (playing && state != null && state.lastPositionUpdateTime > 0) {
+            val elapsed = SystemClock.elapsedRealtime() - state.lastPositionUpdateTime
+            positionMs += (elapsed * state.playbackSpeed).toLong()
+        }
+        val durationMs = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val app = controller?.packageName?.let { pkg ->
             try {
-                val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
-                val component = ComponentName(this, MediaNotificationListener::class.java)
-                val controllers = msm?.getActiveSessions(component).orEmpty()
-                val controller = controllers.firstOrNull {
-                    it.playbackState?.state == PlaybackState.STATE_PLAYING
-                } ?: controllers.firstOrNull()
-                if (controller != null) {
-                    val meta = controller.metadata
-                    val state = controller.playbackState
-                    val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
-                        ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
-                        ?: ""
-                    val artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-                        ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-                        ?: ""
-                    val durationMs = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-                    val positionMs = state?.position ?: 0L
-                    val playing = state?.state == PlaybackState.STATE_PLAYING
-                    return mapOf(
-                        "hasAccess" to true,
-                        "hasSession" to title.isNotEmpty(),
-                        "title" to title,
-                        "artist" to artist,
-                        "playing" to playing,
-                        "durationSeconds" to (durationMs / 1000L).toInt().coerceAtLeast(0),
-                        "positionSeconds" to (positionMs / 1000L).toInt().coerceAtLeast(0),
-                    )
-                }
-            } catch (_: Exception) {}
+                packageManager.getApplicationLabel(
+                    packageManager.getApplicationInfo(pkg, 0),
+                ).toString()
+            } catch (_: Exception) {
+                null
+            }
         }
         return mapOf(
             "hasAccess" to hasNotificationAccess(),
-            "hasSession" to false,
-            "title" to "",
-            "artist" to "",
-            "playing" to activeFallback,
-            "durationSeconds" to 0,
-            "positionSeconds" to 0,
+            "hasSession" to title.isNotEmpty(),
+            "title" to title,
+            "artist" to artist,
+            "app" to app.orEmpty(),
+            "playing" to playing,
+            "durationSeconds" to (durationMs / 1000L).toInt().coerceAtLeast(0),
+            "positionSeconds" to (positionMs / 1000L).toInt().coerceAtLeast(0),
         )
     }
 
+    private fun nowPlayingArt(): ByteArray? {
+        val meta = mediaController()?.metadata ?: return null
+        val art = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            ?: return null
+        val longest = maxOf(art.width, art.height)
+        val scaled = if (longest > 400) {
+            Bitmap.createScaledBitmap(
+                art,
+                (art.width * 400 / longest).coerceAtLeast(1),
+                (art.height * 400 / longest).coerceAtLeast(1),
+                true,
+            )
+        } else {
+            art
+        }
+        return ByteArrayOutputStream().use {
+            scaled.compress(Bitmap.CompressFormat.JPEG, 88, it)
+            it.toByteArray()
+        }
+    }
+
     private fun sendMediaKey(command: String): Boolean {
+        val controls = mediaController()?.transportControls
+        if (controls != null) {
+            when (command) {
+                "play" -> controls.play()
+                "pause" -> controls.pause()
+                "next" -> controls.skipToNext()
+                "previous" -> controls.skipToPrevious()
+                else -> return false
+            }
+            return true
+        }
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
         val keyCode = when (command) {
-            "play_pause" -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            "play" -> KeyEvent.KEYCODE_MEDIA_PLAY
+            "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE
             "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
             "previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
             else -> return false
@@ -357,81 +679,59 @@ class MainActivity : FlutterActivity() {
         return true
     }
 
-    private fun nextCalendarEvent(): Map<String, Any?>? {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            return null
-        }
-        val now = System.currentTimeMillis()
-        val end = now + 7L * 24L * 60L * 60L * 1000L
+    /** Calendar entries between two instants, soonest first. */
+    private fun calendarEvents(startMs: Long, endMs: Long): List<Map<String, Any?>>? {
+        if (!granted(Manifest.permission.READ_CALENDAR) || endMs <= startMs) return null
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
-            .appendPath(now.toString())
-            .appendPath(end.toString())
+            .appendPath(startMs.toString())
+            .appendPath(endMs.toString())
             .build()
         val projection = arrayOf(
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
             CalendarContract.Instances.ALL_DAY,
         )
-        return try {
-            contentResolver.query(
-                uri,
-                projection,
-                null,
-                null,
-                "${CalendarContract.Instances.BEGIN} ASC",
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    mapOf(
-                        "title" to (cursor.getString(0)?.trim().orEmpty()),
-                        "startMs" to cursor.getLong(1),
-                        "allDay" to (cursor.getInt(2) == 1),
-                    )
-                } else {
-                    null
-                }
+        val events = mutableListOf<Map<String, Any?>>()
+        contentResolver.query(
+            uri,
+            projection,
+            "${CalendarContract.Instances.VISIBLE} = 1",
+            null,
+            "${CalendarContract.Instances.BEGIN} ASC",
+        )?.use { cursor ->
+            while (cursor.moveToNext() && events.size < 200) {
+                events += mapOf(
+                    "title" to cursor.getString(0)?.trim().orEmpty(),
+                    "startMs" to cursor.getLong(1),
+                    "endMs" to cursor.getLong(2),
+                    "allDay" to (cursor.getInt(3) == 1),
+                )
             }
-        } catch (_: Exception) {
-            null
         }
+        return events
     }
 
     private fun readDeviceSteps(result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION)
-            != PackageManager.PERMISSION_GRANTED
+            !granted(Manifest.permission.ACTIVITY_RECOGNITION)
         ) {
             result.success(null)
             return
         }
-        val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val sensor = sm?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
-        if (sm == null || sensor == null) {
-            result.success(null)
-            return
-        }
         var replied = false
-        val handler = Handler(Looper.getMainLooper())
-        lateinit var listener: SensorEventListener
-        listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                if (replied) return
-                replied = true
-                sm.unregisterListener(listener)
-                result.success(event.values.firstOrNull()?.toInt())
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
-        }
-        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
-        handler.postDelayed({
+        StepRecorder.readToday(this) { steps ->
             if (!replied) {
                 replied = true
-                sm.unregisterListener(listener)
-                result.success(null)
+                result.success(steps)
             }
-        }, 1200)
+        }
+    }
+
+    private fun globalSwitch(name: String): Boolean? = try {
+        Settings.Global.getInt(contentResolver, name) != 0
+    } catch (_: Exception) {
+        null
     }
 
     private fun systemToggles(): Map<String, Any?> {
@@ -441,12 +741,10 @@ class MainActivity : FlutterActivity() {
             wifiOn = wm?.isWifiEnabled
         } catch (_: Exception) {}
 
-        var dataOn: Boolean? = null
-        try {
-            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
-            dataOn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
-        } catch (_: Exception) {}
+        // Readable without a permission; the switch itself, not whether
+        // traffic happens to use mobile data right now.
+        val dataOn = globalSwitch("mobile_data")
+        val bluetoothOn = globalSwitch(Settings.Global.BLUETOOTH_ON)
 
         var locationOn: Boolean? = null
         try {
@@ -461,6 +759,7 @@ class MainActivity : FlutterActivity() {
         return mapOf(
             "wifi" to wifiOn,
             "data" to dataOn,
+            "bluetooth" to bluetoothOn,
             "location" to locationOn,
             "torch" to torchEnabled,
         )

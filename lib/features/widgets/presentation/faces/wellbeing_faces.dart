@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/nav_tiles.dart' show aboveTabs;
 import '../../../../core/platform/platform_actions.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
@@ -404,32 +405,53 @@ Future<void> _addExpenseDialog(
   }
 }
 
+/// Today's steps from the phone. [steps] is null when there is no
+/// count; [activityOn] says whether that is a missing permission.
 Widget stepsActivityFace(
   ContentMap c,
   Color fg,
   Color accent,
   Color muted,
-  String size,
-  FaceUpdate update, {
-  int? deviceSteps,
+  String size, {
+  required int? steps,
+  required bool activityOn,
+  required bool loading,
+  required VoidCallback onConnect,
+  required VoidCallback onRetry,
 }) {
-  final now = DateTime.now();
-  final fromSensor = deviceSteps != null;
-  final steps = deviceSteps ?? stepsForToday(c, now);
-  final goal = cNum(c, 'goal', 8000).round().clamp(1, 1000000);
-  final activeMin = cNum(
-    c,
-    'activeMinutes',
-    (steps / 110).round().toDouble(),
-  ).round().clamp(0, 1440);
-  final left = goal - steps;
-  final sourceText = fromSensor
-      ? 'From device step sensor'
-      : 'Entered by you · resets daily';
-
-  void addSteps(int delta) {
-    update({'steps': math.max(0, steps + delta), 'stepsDate': todayKey(now)});
+  if (steps == null) {
+    return ConnectFace(
+      icon: Icons.directions_walk,
+      title: !activityOn
+          ? 'Steps from your phone'
+          : loading
+          ? 'Reading your steps'
+          : 'No step count',
+      body: !activityOn
+          ? 'Counting starts when you connect.'
+          : loading
+          ? 'One moment.'
+          : 'This needs a step sensor and up-to-date Google Play services.',
+      action: !activityOn
+          ? 'Connect'
+          : loading
+          ? null
+          : 'Try again',
+      onAction: activityOn ? onRetry : onConnect,
+      fg: fg,
+      accent: accent,
+      muted: muted,
+      size: size,
+    );
   }
+  final goal = cNum(c, 'goal', 8000).round().clamp(1, 1000000);
+  final left = goal - steps;
+  final status = left > 0
+      ? '${formatMoney(left.toDouble(), '')} to go'
+      : 'Goal reached';
+  final short = steps >= 1000
+      ? '${(steps / 1000).toStringAsFixed(1)}k'
+      : '$steps';
 
   if (size == '2x2') {
     return Column(
@@ -439,19 +461,13 @@ Widget stepsActivityFace(
           fraction: steps / goal,
           color: accent,
           track: fg.withValues(alpha: 0.12),
-          label: steps >= 1000
-              ? '${(steps / 1000).toStringAsFixed(1)}k'
-              : '$steps',
+          label: short,
           fg: fg,
-          labelSize: 16,
-          size: 76,
+          labelSize: 17,
+          size: 92,
         ),
-        const SizedBox(height: 6),
-        Text('${activeMin}m active', style: faceStyle(muted, 11)),
-        SampleFootnote(
-          fromSensor ? 'Device sensor' : 'Entered by you',
-          color: muted,
-        ),
+        const SizedBox(height: 8),
+        Text(status, style: faceStyle(muted, 12)),
       ],
     );
   }
@@ -462,46 +478,35 @@ Widget stepsActivityFace(
         fraction: steps / goal,
         color: accent,
         track: fg.withValues(alpha: 0.12),
-        label: steps >= 1000
-            ? '${(steps / 1000).toStringAsFixed(1)}k'
-            : '$steps',
+        label: '${(steps * 100 / goal).floor()}%',
         fg: fg,
-        labelSize: 16,
+        labelSize: 17,
+        size: 96,
       ),
-      const SizedBox(width: 14),
+      const SizedBox(width: 16),
       Expanded(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$steps steps', style: faceStyle(fg, 18, FontWeight.w800)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                formatMoney(steps.toDouble(), ''),
+                style: faceStyle(fg, 34, FontWeight.w800, const [
+                  FontFeature.tabularFigures(),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text('steps today', style: faceStyle(fg, 13)),
+            const SizedBox(height: 6),
             Text(
-              '${activeMin}m active · '
-              '${left > 0 ? '$left left' : 'Goal reached 🎉'}',
+              '$status · goal ${formatMoney(goal.toDouble(), '')}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: faceStyle(muted, 12),
             ),
-            const SizedBox(height: 6),
-            if (!fromSensor)
-              Row(
-                children: [
-                  IconButton.outlined(
-                    icon: const Icon(Icons.remove),
-                    tooltip: 'Remove 100 steps',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => addSteps(-100),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton.filled(
-                    icon: const Icon(Icons.add),
-                    tooltip: 'Add 100 steps',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => addSteps(100),
-                  ),
-                ],
-              ),
-            SampleFootnote(sourceText, color: muted),
           ],
         ),
       ),
@@ -515,12 +520,25 @@ Widget favouriteContactsFace(
   Color fg,
   Color accent,
   Color muted,
-  String size,
-) {
-  final contacts = cMaps(c, 'contacts');
+  String size, {
+  required VoidCallback onChoose,
+}) {
+  // A contact without a number cannot be called or messaged.
+  final contacts = [
+    for (final p in cMaps(c, 'contacts'))
+      if ('${p['phone'] ?? ''}'.trim().isNotEmpty) p,
+  ];
   if (contacts.isEmpty) {
-    return Center(
-      child: Text('Add contacts in the editor.', style: faceStyle(muted, 14)),
+    return ConnectFace(
+      icon: Icons.person_add_alt,
+      title: 'Your favourite people',
+      body: 'Choose them from your phone to call or message in a tap.',
+      action: 'Choose contact',
+      onAction: onChoose,
+      fg: fg,
+      accent: accent,
+      muted: muted,
+      size: size,
     );
   }
   String initials(String name) {
@@ -536,18 +554,8 @@ Widget favouriteContactsFace(
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () {
-        if (phone.isEmpty) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text('Add a phone number for $name in the editor.'),
-              ),
-            );
-          return;
-        }
         showModalBottomSheet<void>(
-          context: context,
+          context: aboveTabs(context),
           builder: (sheetCtx) => SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(20),
@@ -647,13 +655,6 @@ Widget favouriteContactsFace(
             overflow: TextOverflow.ellipsis,
             style: faceStyle(fg, 12, FontWeight.w800),
           ),
-          if (phone.isNotEmpty)
-            Text(
-              phone,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: faceStyle(muted, 10),
-            ),
         ],
       ),
     );

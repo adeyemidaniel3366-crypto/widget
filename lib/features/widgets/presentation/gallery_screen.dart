@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/nav_tiles.dart';
 import '../../../app/providers.dart';
 import '../../../app/top_bar.dart';
+import '../../../core/theme/appearance.dart';
 import '../../../core/theme/depth_button.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_config.dart';
@@ -149,7 +151,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                  padding: pagePadding(context, top: 0),
                   // Rows size to their content; a fixed-height grid left
                   // a large blank area under every card.
                   sliver: SliverList.builder(
@@ -222,13 +224,16 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(28),
                 ),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: scheme.brightness == Brightness.dark
-                      ? const [Color(0xFF24211C), Color(0xFF14181A)]
-                      : const [Color(0xFFE7D7BE), Color(0xFFD5E2DC)],
-                ),
+                // Translucent: let the wallpaper through instead.
+                gradient: isFrosted(context)
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: scheme.brightness == Brightness.dark
+                            ? const [Color(0xFF24211C), Color(0xFF14181A)]
+                            : const [Color(0xFFE7D7BE), Color(0xFFD5E2DC)],
+                      ),
               ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),

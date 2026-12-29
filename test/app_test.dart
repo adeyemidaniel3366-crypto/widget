@@ -325,27 +325,6 @@ void main() {
       expect(custom, ('Hello', 'Me'));
     });
 
-    test('steps reset on a new day', () {
-      final today = DateTime(2026, 12, 29);
-      expect(
-        stepsForToday({'steps': 4500, 'stepsDate': '2026-12-28'}, today),
-        0,
-      );
-      expect(
-        stepsForToday({'steps': 4500, 'stepsDate': '2026-12-29'}, today),
-        4500,
-      );
-    });
-
-    test('parseTrackEntry reads optional duration', () {
-      final t1 = parseTrackEntry('Song | Artist | 2:30');
-      expect(t1.title, 'Song');
-      expect(t1.artist, 'Artist');
-      expect(t1.durationSeconds, 150);
-      final t2 = parseTrackEntry('Song | Artist');
-      expect(t2.durationSeconds, 210);
-    });
-
     test('contrastRatio distinguishes low and high contrast', () {
       expect(contrastRatio(0xFF000000, 0xFFFFFFFF), greaterThan(15));
       expect(contrastRatio(0xFF222222, 0xFF111111), lessThan(2));

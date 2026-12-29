@@ -4,7 +4,9 @@ import 'appearance.dart';
 
 ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
   final accent = settings.seedColor;
-  final scheme = dark ? _dark(accent) : _light(accent);
+  final frosted = settings.mode == AppearanceMode.translucent;
+  final solid = dark ? _dark(accent) : _light(accent);
+  final scheme = frosted ? _frosted(solid, settings) : solid;
   final onAccent = readableOn(accent);
   final radius = const RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(20)),
@@ -12,7 +14,11 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
   ButtonStyle depth({required bool filled}) {
     return ButtonStyle(
       elevation: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.pressed) ? 1 : (filled ? 8 : 3),
+        (states) => frosted && !filled
+            ? 0
+            : states.contains(WidgetState.pressed)
+            ? 1
+            : (filled ? 8 : 3),
       ),
       shadowColor: WidgetStatePropertyAll(
         filled ? accent.withValues(alpha: 0.4) : const Color(0x66000000),
@@ -52,19 +58,32 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
       ),
     ),
     cardTheme: CardThemeData(
-      color: settings.mode == AppearanceMode.translucent
-          ? scheme.surfaceContainerLow.withValues(
-              alpha: (settings.translucentOpacity * 0.72).clamp(0.32, 0.78),
-            )
-          : scheme.surfaceContainerLow,
+      color: scheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: frosted
+            ? BorderSide(color: scheme.outlineVariant)
+            : BorderSide.none,
+      ),
+    ),
+    // Surfaces that open over other content stay solid: text showing
+    // through a menu or dialog would be unreadable.
+    dialogTheme: DialogThemeData(backgroundColor: solid.surfaceContainerHigh),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: solid.surfaceContainerHigh,
+    ),
+    popupMenuTheme: PopupMenuThemeData(color: solid.surfaceContainer),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: solid.surfaceContainerLow,
+      surfaceTintColor: Colors.transparent,
     ),
     chipTheme: ChipThemeData(
-      elevation: 3,
-      pressElevation: 1,
+      // A shadow shows through a see-through chip as a dark smudge.
+      elevation: frosted ? 0 : 3,
+      pressElevation: frosted ? 0 : 1,
       shadowColor: const Color(0x55000000),
       surfaceTintColor: Colors.transparent,
       backgroundColor: scheme.surfaceContainerHigh,
@@ -120,20 +139,6 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
       iconColor: scheme.onSurface,
       textColor: scheme.onSurface,
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: scheme.surfaceContainer,
-      surfaceTintColor: Colors.transparent,
-      indicatorColor: accent.withValues(alpha: 0.28),
-      elevation: 8,
-      shadowColor: const Color(0x66000000),
-      labelTextStyle: WidgetStatePropertyAll(
-        TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 12,
-          color: scheme.onSurface,
-        ),
-      ),
-    ),
     sliderTheme: SliderThemeData(
       activeTrackColor: accent,
       thumbColor: accent,
@@ -150,6 +155,26 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
             : scheme.surfaceContainerHighest,
       ),
     ),
+  );
+}
+
+/// See-through versions of the panel colours, so the wallpaper carries
+/// through cards, chips and buttons. Lines and secondary text are
+/// lifted a little because what is behind them varies.
+ColorScheme _frosted(ColorScheme base, AppearanceSettings settings) {
+  final opacity = settings.translucentOpacity;
+  Color glass(int argb, double strength) =>
+      Color(argb).withValues(alpha: opacity * strength);
+  return base.copyWith(
+    onSurfaceVariant: const Color(0xFFDDD8CE),
+    outline: const Color(0xFFB0AA9E),
+    outlineVariant: const Color(0x33FFFFFF),
+    primaryContainer: base.primary.withValues(alpha: 0.24),
+    surfaceContainerLowest: glass(0xFF14161A, 0.5),
+    surfaceContainerLow: glass(0xFF262932, 0.6),
+    surfaceContainer: glass(0xFF2C2F39, 0.66),
+    surfaceContainerHigh: glass(0xFF383C48, 0.72),
+    surfaceContainerHighest: glass(0xFF4A4F5E, 0.8),
   );
 }
 

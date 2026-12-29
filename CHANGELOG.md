@@ -6,7 +6,26 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-29
+
+### Added
+- Widgets read the phone instead of typed values: today's steps, the
+  song playing in any app (with cover and controls), your calendar's
+  events, local weather, sunrise and sunset, and Bluetooth state.
+- App shortcuts show installed apps with their real icons and open them.
+- The search bar finds apps on your phone and searches the web.
+- Photo Frame and Photo Slideshow take photos from your gallery.
+- World Clock follows daylight saving on Android.
+- An Android APK is built, opened on an emulator and published as a
+  GitHub Release.
+
 ### Changed
+- Navigation is four floating icon tiles instead of a labelled bar.
+- Translucent mode shows your own wallpaper behind see-through panels
+  on Android. Untouched widgets follow it.
+- A widget with nothing to show says what to connect. Sample songs,
+  steps, events and contacts are gone, and events, tracks, steps,
+  weather and shortcut names can no longer be typed in.
 - Editor: the preview stays pinned while controls scroll on phones, the
   colour sliders sit behind "Mix a colour", and the actions are now
   "Save" and "Add to home screen" / "Add to My widgets".
@@ -17,6 +36,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Wallpapers hides search and filters while no photo source is set up.
 
 ### Fixed
+- Status and navigation bar icons are visible in light mode, and buttons
+  no longer sit under the gesture bar.
+- The step sensor's total since the last restart was shown as today's.
+- Native widgets failed to compile for Android.
 - The app now uses the exact accent colour picked in Settings; amber
   used to appear as brown on buttons, sliders and navigation.
 - Text on accent and custom backgrounds picks the more readable of

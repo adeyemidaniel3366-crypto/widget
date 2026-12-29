@@ -1,11 +1,14 @@
-import 'dart:ui';
+import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../core/platform/device_data.dart';
 import '../core/theme/appearance.dart';
 import '../core/theme/expressive_theme.dart';
 import '../features/onboarding/onboarding_screen.dart';
@@ -15,6 +18,7 @@ import '../features/wallpapers/presentation/wallpapers_screen.dart';
 import '../features/widgets/presentation/editor_screen.dart';
 import '../features/widgets/presentation/gallery_screen.dart';
 import '../features/widgets/presentation/my_widgets_screen.dart';
+import 'nav_tiles.dart';
 import 'providers.dart';
 import 'top_bar.dart';
 
@@ -145,7 +149,10 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
                 expressiveTheme(themed, dark: dark).colorScheme,
               ),
             ),
-            child: Router.withConfig(config: _router),
+            child: _SystemBars(
+              dark: dark,
+              child: Router.withConfig(config: _router),
+            ),
           );
         },
       ),
@@ -192,49 +199,105 @@ class _WallpaperFallbackScreen extends StatelessWidget {
   }
 }
 
-/// Translucent mode backdrop: warm ink wash, not a purple gradient.
-class _Backdrop extends StatelessWidget {
+/// Matches the status and navigation bar icons to the page, and gives
+/// back the bottom safe area M3EMaterialApp removes when it draws under
+/// the system bars, so nothing sits beneath the gesture bar.
+class _SystemBars extends StatelessWidget {
+  const _SystemBars({required this.dark, required this.child});
+  final bool dark;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final icons = dark ? Brightness.light : Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: icons,
+        statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: icons,
+        systemNavigationBarContrastEnforced: false,
+      ),
+      child: MediaQuery(
+        data: media.copyWith(
+          padding: media.padding.copyWith(
+            bottom: math.max(
+              0,
+              media.viewPadding.bottom - media.viewInsets.bottom,
+            ),
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// What translucent panels sit on. On Android the window shows the
+/// phone's real wallpaper; elsewhere a soft painted one stands in.
+/// Either way a scrim keeps text readable on any picture.
+class _Backdrop extends StatefulWidget {
   const _Backdrop({required this.settings, required this.child});
   final AppearanceSettings settings;
   final Widget child;
 
   @override
+  State<_Backdrop> createState() => _BackdropState();
+}
+
+class _BackdropState extends State<_Backdrop> {
+  bool _realWallpaper = false;
+
+  bool get _on => widget.settings.mode == AppearanceMode.translucent;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_on) unawaited(_sync());
+  }
+
+  @override
+  void didUpdateWidget(_Backdrop old) {
+    super.didUpdateWidget(old);
+    if (old.settings.mode != widget.settings.mode ||
+        (_on &&
+            old.settings.translucentBlur != widget.settings.translucentBlur)) {
+      unawaited(_sync());
+    }
+  }
+
+  Future<void> _sync() async {
+    final support = await DeviceDataBridge.setBackdrop(
+      enabled: _on,
+      blur: widget.settings.translucentBlur,
+    );
+    if (mounted) setState(() => _realWallpaper = _on && support != null);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (settings.mode != AppearanceMode.translucent) return child;
+    if (!_on) return widget.child;
+    const ink = Color(0xFF0B0C10);
     return Stack(
+      fit: StackFit.expand,
       children: [
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color.lerp(
-                    const Color(0xFF2A241C),
-                    settings.seedColor,
-                    0.18,
-                  )!,
-                  const Color(0xFF1A2422),
-                  const Color(0xFF101114),
-                ],
-              ),
+        if (!_realWallpaper)
+          RepaintBoundary(
+            child: CustomPaint(
+              painter: SampleWallpaperPainter(widget.settings.seedColor),
             ),
           ),
-        ),
-        Positioned.fill(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: settings.translucentBlur,
-              sigmaY: settings.translucentBlur,
-            ),
-            child: ColoredBox(
-              color: const Color(0xFF101114)
-                  .withValues(alpha: settings.translucentOpacity * 0.55),
-            ),
+        ColoredBox(
+          // The painted stand-in is already dark, so it needs less.
+          color: ink.withValues(
+            alpha: _realWallpaper
+                ? widget.settings.backdropScrim
+                : widget.settings.backdropScrim - 0.48,
           ),
         ),
-        child,
+        widget.child,
       ],
     );
   }
@@ -245,44 +308,21 @@ class _Shell extends StatelessWidget {
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: ContentWidth(child: shell),
-      // The bar's surface spans the window; only its items are centred.
-      bottomNavigationBar: ColoredBox(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        child: ContentWidth(
-          child: M3ENavigationBar(
-            backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-            indicatorColor: Theme.of(context).colorScheme.primaryContainer,
-            selectedIndex: shell.currentIndex,
-            onDestinationSelected: (i) =>
-                shell.goBranch(i, initialLocation: i == shell.currentIndex),
-            destinations: const [
-              M3ENavigationBarDestination(
-                icon: Icon(Icons.widgets_outlined),
-                selectedIcon: Icon(Icons.widgets),
-                label: 'Widgets',
-              ),
-              M3ENavigationBarDestination(
-                icon: Icon(Icons.wallpaper_outlined),
-                selectedIcon: Icon(Icons.wallpaper),
-                label: 'Wallpapers',
-              ),
-              M3ENavigationBarDestination(
-                icon: Icon(Icons.push_pin_outlined),
-                selectedIcon: Icon(Icons.push_pin),
-                label: 'My widgets',
-              ),
-              M3ENavigationBarDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: 'Settings',
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+    // Pages run behind the tiles and pad their lists by the same
+    // amount (see pagePadding), so the last item can scroll clear.
+    extendBody: true,
+    body: ContentWidth(child: shell),
+    bottomNavigationBar: NavTiles(
+      selected: shell.currentIndex,
+      onSelected: (i) =>
+          shell.goBranch(i, initialLocation: i == shell.currentIndex),
+      items: const [
+        NavTileItem('Widgets', Icons.widgets_outlined, Icons.widgets),
+        NavTileItem('Wallpapers', Icons.wallpaper_outlined, Icons.wallpaper),
+        NavTileItem('My widgets', Icons.push_pin_outlined, Icons.push_pin),
+        NavTileItem('Settings', Icons.settings_outlined, Icons.settings),
+      ],
+    ),
+  );
 }

@@ -264,7 +264,7 @@ void main() {
       _app(_FakeStorage(), myIds: ['tasks', 'countdown']),
     );
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('My widgets'));
+    await tester.tap(find.bySemanticsLabel('My widgets'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Tasks'), findsWidgets);
     await tester.tap(find.byTooltip('Remove Tasks'));
@@ -319,7 +319,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('tasks face ticks and quick toggles flip', (tester) async {
+  testWidgets('tasks face ticks and quick toggles never fake a state', (
+    tester,
+  ) async {
     ContentMap? latest;
     final design = widgetById('tasks');
     await tester.pumpWidget(
@@ -361,9 +363,11 @@ void main() {
       ),
     );
     await tester.pump();
+    latest = null;
     await tester.tap(find.text('Wi-Fi'));
     await tester.pump();
-    expect(latest!['wifi'], isTrue);
+    // Android owns these switches: a tap must not store a made-up state.
+    expect(latest, isNull);
     await tester.pumpWidget(const SizedBox());
   });
 }

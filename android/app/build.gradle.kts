@@ -39,6 +39,10 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // Glance actions, WorkManager and home_widget are looked up by
+            // name; shrinking stays off until it is tested on a device.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
@@ -57,4 +61,6 @@ dependencies {
     // Jetpack Glance home-screen widgets (Battery Ring).
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.glance:glance-material3:1.2.0")
+    // On-device step counting that keeps running while the app is closed.
+    implementation("com.google.android.gms:play-services-fitness:21.2.0")
 }

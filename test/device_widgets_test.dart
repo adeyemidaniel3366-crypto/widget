@@ -1,0 +1,390 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:widget/app/nav_tiles.dart';
+import 'package:widget/core/platform/device_data.dart';
+import 'package:widget/core/theme/appearance.dart';
+import 'package:widget/core/theme/expressive_theme.dart';
+import 'package:widget/features/widgets/domain/widget_catalog.dart';
+import 'package:widget/features/widgets/domain/widget_config.dart';
+import 'package:widget/features/widgets/domain/widget_content.dart';
+import 'package:widget/features/widgets/presentation/content_editor.dart';
+import 'package:widget/features/widgets/presentation/faces/glance_faces.dart';
+import 'package:widget/features/widgets/presentation/widget_preview.dart';
+
+const _data = MethodChannel('material0/device_data');
+const _actions = MethodChannel('material0/actions');
+
+/// 1x1 PNG standing in for icons and album art.
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9'
+  'awAAAABJRU5ErkJggg==',
+);
+
+/// Plays the part of MainActivity: answers with [phone], records calls.
+List<MethodCall> _phone(Map<String, Object?> phone) {
+  final calls = <MethodCall>[];
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  for (final channel in [_data, _actions]) {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return phone[call.method];
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  }
+  return calls;
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+}
+
+Future<void> _face(
+  WidgetTester tester,
+  String id, {
+  String size = '4x2',
+  ContentMap content = const {},
+  void Function(ContentMap)? onChanged,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: size == '2x2' ? 180 : 360,
+            child: WidgetPreview(
+              design: widgetById(id),
+              config: WidgetConfig(widgetId: id, size: size, content: content),
+              onContentChanged: onChanged,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await _settle(tester);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const allAccess = {
+    'calendar': true,
+    'location': true,
+    'activity': true,
+    'media': true,
+  };
+
+  testWidgets('steps come from the phone, or offer to connect', (tester) async {
+    _phone({'getPermissionStatus': allAccess, 'getDeviceSteps': 6120});
+    await _face(tester, 'steps_activity', content: {'steps': 7248});
+    expect(find.text('6,120'), findsOneWidget);
+    expect(find.textContaining('7,248'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
+    final calls = _phone({
+      'getPermissionStatus': const {'activity': false},
+      'requestActivityPermission': true,
+    });
+    await _face(tester, 'steps_activity');
+    await tester.tap(find.text('Connect'));
+    await _settle(tester);
+    expect(calls.map((c) => c.method), contains('requestActivityPermission'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('music shows and controls what the phone is playing', (
+    tester,
+  ) async {
+    final calls = _phone({
+      'getPermissionStatus': allAccess,
+      'getNowPlaying': const {
+        'hasAccess': true,
+        'hasSession': true,
+        'title': 'Real Song',
+        'artist': 'Real Artist',
+        'app': 'Player',
+        'playing': true,
+        'durationSeconds': 200,
+        'positionSeconds': 65,
+      },
+      'getNowPlayingArt': _png,
+      'sendMediaKey': true,
+    });
+    for (final size in const ['2x2', '4x2', '4x4']) {
+      await _face(tester, 'now_playing', size: size);
+      expect(find.text('Real Song'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: size);
+      if (size != '4x4') await tester.pumpWidget(const SizedBox());
+    }
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.tap(find.byTooltip('Next'));
+    await tester.pump();
+    expect(
+      [
+        for (final c in calls)
+          if (c.method == 'sendMediaKey') (c.arguments as Map)['command'],
+      ],
+      ['pause', 'next'],
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('without access music asks to connect, never invents a track', (
+    tester,
+  ) async {
+    _phone({
+      'getNowPlaying': const {'hasAccess': false, 'hasSession': false},
+    });
+    await _face(
+      tester,
+      'now_playing',
+      content: {
+        'tracks': ['Golden Hour|Kofi|3:30'],
+      },
+    );
+    expect(find.text('Connect'), findsOneWidget);
+    expect(find.textContaining('Golden Hour'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('shortcuts use installed apps and open them', (tester) async {
+    final calls = _phone({
+      'getDefaultApps': const [
+        {'label': 'Phone', 'packageName': 'com.example.dialer'},
+      ],
+      'getAppIcon': _png,
+      'launchApp': true,
+    });
+    // Labels typed in older versions have no app behind them.
+    await _face(
+      tester,
+      'app_shortcuts',
+      content: {
+        'apps': ['Maps', 'Notes'],
+      },
+    );
+    expect(find.text('Notes'), findsNothing);
+    await tester.tap(find.text('Phone'));
+    await tester.pump();
+    final launch = calls.singleWhere((c) => c.method == 'launchApp');
+    expect((launch.arguments as Map)['packageName'], 'com.example.dialer');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('search finds phone apps and the web', (tester) async {
+    final calls = _phone({
+      'getInstalledApps': const [
+        {'label': 'Camera', 'packageName': 'com.example.camera'},
+        {'label': 'Mail', 'packageName': 'com.example.mail'},
+      ],
+      'launchApp': true,
+      'webSearch': true,
+    });
+    await _face(tester, 'search_bar');
+    await tester.enterText(find.byType(TextField), 'cam');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await _settle(tester);
+    expect(find.text('Camera'), findsOneWidget);
+    expect(find.text('Mail'), findsNothing);
+    await tester.tap(find.textContaining('Search the web'));
+    await _settle(tester);
+    final web = calls.singleWhere((c) => c.method == 'webSearch');
+    expect((web.arguments as Map)['query'], 'cam');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('photo frame is filled from the gallery', (tester) async {
+    _phone({
+      'pickImages': ['/data/photo_1.jpg'],
+    });
+    ContentMap? saved;
+    await _face(tester, 'photo_frame', onChanged: (c) => saved = c);
+    await tester.tap(find.text('Choose a photo'));
+    await _settle(tester);
+    expect(saved!['url'], '/data/photo_1.jpg');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('slideshow takes several photos at once', (tester) async {
+    final calls = _phone({
+      'pickImages': ['/data/a.jpg', '/data/b.jpg'],
+    });
+    ContentMap? saved;
+    await _face(tester, 'photo_slideshow', onChanged: (c) => saved = c);
+    await tester.tap(find.text('Choose photos'));
+    await _settle(tester);
+    expect(saved!['urls'], ['/data/a.jpg', '/data/b.jpg']);
+    expect((calls.last.arguments as Map)['max'], greaterThan(1));
+    expect(find.text('1 of 2'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('device-fed editors have nothing to type but settings', (
+    tester,
+  ) async {
+    _phone(const {});
+    const fields = {
+      'today_glance': 0,
+      'month_calendar': 0,
+      'weather_now': 1, // another city
+      'photo_frame': 1, // caption
+      'photo_slideshow': 0,
+      'now_playing': 0,
+      'favourite_contacts': 0,
+      'app_shortcuts': 0,
+      'steps_activity': 1, // daily goal
+      'sun_moon': 0,
+    };
+    for (final entry in fields.entries) {
+      await tester.pumpWidget(
+        ProviderScope(
+          key: ValueKey(entry.key),
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ContentEditor(
+                  widgetId: entry.key,
+                  content: contentFor(entry.key, const {}),
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.byType(TextField),
+        findsNWidgets(entry.value),
+        reason: entry.key,
+      );
+      expect(tester.takeException(), isNull, reason: entry.key);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  group('calendar', () {
+    final now = DateTime(2026, 12, 29, 10);
+    DeviceCalendarEvent event(
+      String t,
+      DateTime s,
+      DateTime e, [
+      bool a = false,
+    ]) => DeviceCalendarEvent(title: t, start: s, end: e, allDay: a);
+
+    test('next event skips finished ones and prefers a timed one today', () {
+      final events = [
+        event('Done', DateTime(2026, 12, 29, 8), DateTime(2026, 12, 29, 9)),
+        event('Holiday', DateTime(2026, 12, 29), DateTime(2026, 12, 30), true),
+        event('Call', DateTime(2026, 12, 29, 14), DateTime(2026, 12, 29, 15)),
+      ];
+      expect(nextCalendarEvent(events, now)!.title, 'Call');
+      expect(nextCalendarEvent(events.sublist(0, 2), now)!.title, 'Holiday');
+      expect(nextCalendarEvent(events.sublist(0, 1), now), isNull);
+    });
+
+    test('times read naturally', () {
+      final today = event(
+        '',
+        DateTime(2026, 12, 29, 14, 5),
+        DateTime(2026, 12, 29, 15),
+      );
+      final on = event(
+        '',
+        DateTime(2026, 12, 29, 9),
+        DateTime(2026, 12, 29, 11),
+      );
+      final next = event(
+        '',
+        DateTime(2026, 12, 30, 9),
+        DateTime(2026, 12, 30, 10),
+      );
+      expect(eventTimeLabel(today, now), '14:05');
+      expect(eventTimeLabel(on, now), 'Now, until 11:00');
+      expect(eventTimeLabel(next, now), 'Tomorrow, 09:00');
+    });
+
+    test('all-day events keep their date in every time zone', () {
+      final e = DeviceCalendarEvent.fromMap({
+        'title': 'Holiday',
+        'startMs': DateTime.utc(2026, 12, 25).millisecondsSinceEpoch,
+        'endMs': DateTime.utc(2026, 12, 26).millisecondsSinceEpoch,
+        'allDay': true,
+      })!;
+      expect(e.start, DateTime(2026, 12, 25));
+    });
+  });
+
+  test('world clock follows daylight saving when the phone supplies it', () {
+    final utc = DateTime.utc(2026, 7, 1, 12);
+    expect(cityTime('London', utc).hour, 12);
+    expect(cityTime('London', utc, {'Europe/London': 60}).hour, 13);
+    expect(cityOffsetLabel('Mumbai'), 'UTC+5:30');
+    expect(kCityZones.keys, containsAll(kWorldCities.keys));
+  });
+
+  test('translucent text stays readable over a white wallpaper', () {
+    for (final opacity in const [0.4, 0.72, 0.95]) {
+      final s = AppearanceSettings(
+        mode: AppearanceMode.translucent,
+        translucentOpacity: opacity,
+      );
+      final scheme = expressiveTheme(s, dark: true).colorScheme;
+      final behind = Color.alphaBlend(
+        const Color(0xFF0B0C10).withValues(alpha: s.backdropScrim),
+        const Color(0xFFFFFFFF),
+      );
+      for (final ink in [scheme.onSurface, scheme.onSurfaceVariant]) {
+        for (final glass in [
+          Colors.transparent,
+          scheme.surfaceContainerLow,
+          scheme.surfaceContainerHigh,
+          scheme.surfaceContainerHighest,
+        ]) {
+          final panel = Color.alphaBlend(glass, behind);
+          expect(
+            contrastRatio(ink.toARGB32(), panel.toARGB32()),
+            greaterThanOrEqualTo(4.5),
+            reason: 'opacity $opacity on $glass',
+          );
+        }
+      }
+    }
+  });
+
+  testWidgets('navigation is separate square tiles with labels for all', (
+    tester,
+  ) async {
+    int? tapped;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: NavTiles(
+            selected: 0,
+            onSelected: (i) => tapped = i,
+            items: const [
+              NavTileItem('Widgets', Icons.widgets_outlined, Icons.widgets),
+              NavTileItem('Settings', Icons.settings_outlined, Icons.settings),
+            ],
+          ),
+        ),
+      ),
+    );
+    final a = tester.getRect(find.byType(AnimatedContainer).first);
+    final b = tester.getRect(find.byType(AnimatedContainer).last);
+    expect(a.width, a.height);
+    expect(a.width, greaterThanOrEqualTo(48));
+    expect(b.left - a.right, NavTiles.gap);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.bySemanticsLabel('Settings'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    expect(tapped, 1);
+  });
+}

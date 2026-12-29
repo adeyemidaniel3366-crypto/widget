@@ -68,6 +68,109 @@ class SampleFootnote extends StatelessWidget {
   );
 }
 
+/// What a device-fed face shows until the phone can answer: what is
+/// missing and, where it can be fixed, one button to fix it.
+class ConnectFace extends StatelessWidget {
+  const ConnectFace({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.fg,
+    required this.accent,
+    required this.muted,
+    required this.size,
+    this.action,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final Color fg;
+  final Color accent;
+  final Color muted;
+  final String size;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final small = size == '2x2';
+    final button = action == null || onAction == null
+        ? null
+        : FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: accent,
+              foregroundColor: onColor(accent),
+              elevation: 0,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: const StadiumBorder(),
+            ),
+            onPressed: onAction,
+            child: Text(action!, maxLines: 1, overflow: TextOverflow.ellipsis),
+          );
+    final badge = Container(
+      width: small ? 40 : 52,
+      height: small ? 40 : 52,
+      decoration: BoxDecoration(
+        color: fg.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(small ? 13 : 17),
+      ),
+      child: Icon(icon, color: fg, size: small ? 21 : 26),
+    );
+    final text = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: faceStyle(fg, small ? 14 : 17, FontWeight.w800),
+        ),
+        if (!small || button == null) ...[
+          const SizedBox(height: 4),
+          Text(
+            body,
+            maxLines: small ? 3 : 2,
+            overflow: TextOverflow.ellipsis,
+            style: faceStyle(muted, 12, FontWeight.w600).copyWith(height: 1.25),
+          ),
+        ],
+      ],
+    );
+    if (small) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          badge,
+          Flexible(child: text),
+          ?button,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        badge,
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(child: text),
+              if (button != null) ...[const SizedBox(height: 10), button],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 IconData weatherConditionIcon(String condition) {
   final c = condition.toLowerCase();
   if (c.contains('thunder') || c.contains('storm')) {
@@ -142,8 +245,8 @@ class PhotoBox extends StatelessWidget {
       ),
     );
     final trimmedUrl = url.trim();
-    final isNetwork =
-        trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://');
+    // Photos saved as links by older versions still load.
+    final isNetwork = isValidImageUrl(trimmedUrl);
     final content = Stack(
       fit: StackFit.expand,
       children: [

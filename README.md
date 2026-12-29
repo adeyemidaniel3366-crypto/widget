@@ -17,7 +17,7 @@ functional widget designs and a Pixabay wallpaper section, built with
   saved preview state, and App Shortcuts do not launch apps yet. The
   other 20 widget designs are not pinnable to Android home screens yet.
 - **Content inputs** for everything a widget displays (to-do items,
-  note text, countdown target, contacts, expenses, photo URLs,
+  note text, countdown target, contacts, expenses, gallery photos,
   and more), with inline validation and immediate preview.
 - **Any colour** — full picker (swatches, HSV sliders, hex) for widget
   background, widget accent and app accent; nothing is remapped.

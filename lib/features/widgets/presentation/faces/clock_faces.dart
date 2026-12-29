@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/device_data.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
+import 'glance_faces.dart' show eventTimeLabel;
 
 int _isoWeekNumber(DateTime date) {
   final thursday = date.add(Duration(days: 4 - date.weekday));
@@ -157,21 +159,28 @@ Widget monthCalendarFace(
   Color accent,
   Color muted,
   String size,
-  DateTime now,
-) {
+  DateTime now, {
+  required List<DeviceCalendarEvent>? events,
+  required VoidCallback onConnectCalendar,
+}) {
   final first = DateTime(now.year, now.month);
   final lead = first.weekday - 1;
   final days = DateTime(now.year, now.month + 1, 0).day;
   final rows = ((lead + days) / 7).ceil();
   const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-  final events = cMaps(c, 'events');
   final eventDays = <int>{};
-  for (final e in events) {
-    final d = e['day'];
-    if (d is num && d.isFinite) eventDays.add(d.round());
+  for (final e in events ?? const <DeviceCalendarEvent>[]) {
+    // The end is exclusive: midnight belongs to the day before.
+    final last = e.end.isAfter(e.start)
+        ? e.end.subtract(const Duration(milliseconds: 1))
+        : e.start;
+    for (var d = 1; d <= days; d++) {
+      final from = DateTime(now.year, now.month, d);
+      final to = DateTime(now.year, now.month, d + 1);
+      if (e.start.isBefore(to) && !last.isBefore(from)) eventDays.add(d);
+    }
   }
-  final fallbackNote = cStr(c, 'event');
 
   final grid = Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,14 +195,12 @@ Widget monthCalendarFace(
               style: faceStyle(fg, 15, FontWeight.w800),
             ),
           ),
-          if (size != '4x4' && fallbackNote.isNotEmpty)
-            Flexible(
-              child: Text(
-                fallbackNote,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: faceStyle(accent, 11, FontWeight.w800),
-              ),
+          if (events == null && size != '4x4')
+            IconButton(
+              icon: Icon(Icons.add_link, color: muted, size: 20),
+              tooltip: 'Connect calendar',
+              visualDensity: VisualDensity.compact,
+              onPressed: onConnectCalendar,
             ),
         ],
       ),
@@ -239,65 +246,48 @@ Widget monthCalendarFace(
 
   if (size != '4x4') return grid;
 
-  // 4x4 shows the month grid plus an upcoming agenda strip below.
-  final upcoming =
-      events
-          .where(
-            (e) => (e['day'] is num) && (e['day'] as num).round() >= now.day,
-          )
-          .toList()
-        ..sort((a, b) => (a['day'] as num).compareTo(b['day'] as num));
+  // 4x4 shows the month grid plus what is coming up below.
+  final upcoming = [
+    for (final e in events ?? const <DeviceCalendarEvent>[])
+      if (e.end.isAfter(now)) e,
+  ];
 
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Expanded(child: grid),
       Divider(height: 12, color: fg.withValues(alpha: 0.12)),
-      Text('Agenda', style: faceStyle(muted, 11, FontWeight.w800)),
-      const SizedBox(height: 4),
-      if (upcoming.isEmpty && fallbackNote.isEmpty)
-        Text(
-          'No upcoming events this month',
-          style: faceStyle(muted, 12, FontWeight.w600),
+      if (events == null)
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: fg,
+            padding: const EdgeInsets.only(right: 8),
+          ),
+          icon: const Icon(Icons.add_link, size: 18),
+          label: const Text('Connect calendar to see events'),
+          onPressed: onConnectCalendar,
         )
+      else if (upcoming.isEmpty)
+        Text('Nothing coming up', style: faceStyle(muted, 12, FontWeight.w600))
       else
-        for (final e in upcoming.take(2))
+        for (final e in upcoming.take(3))
           Padding(
-            padding: const EdgeInsets.only(bottom: 2),
+            padding: const EdgeInsets.only(bottom: 4),
             child: Row(
               children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  '${monthLong[now.month - 1].substring(0, 3)} ${(e['day'] as num).round()}',
-                  style: faceStyle(accent, 12, FontWeight.w800),
-                ),
-                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${e['title'] ?? ''}',
+                    e.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: faceStyle(fg, 12),
+                    style: faceStyle(fg, 13, FontWeight.w800),
                   ),
                 ),
+                const SizedBox(width: 8),
+                Text(eventTimeLabel(e, now), style: faceStyle(muted, 12)),
               ],
             ),
           ),
-      if (upcoming.isEmpty && fallbackNote.isNotEmpty)
-        Text(
-          fallbackNote,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: faceStyle(fg, 12),
-        ),
     ],
   );
 }
@@ -353,8 +343,9 @@ Widget worldClockFace(
   Color accent,
   Color muted,
   String size,
-  DateTime now,
-) {
+  DateTime now, {
+  Map<String, int> zoneOffsets = const {},
+}) {
   final cities = cStrings(c, 'cities');
   final shown = cities.isEmpty ? ['Lagos'] : cities;
   final hour24 = cBool(c, 'hour24', true);
@@ -373,12 +364,11 @@ Widget worldClockFace(
     children: [
       if (size == '4x4') ...[
         Text(
-          'WORLD CLOCK · STANDARD TIME',
+          zoneOffsets.isEmpty ? 'World clock, standard time' : 'World clock',
           style: TextStyle(
             color: accent,
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: FontWeight.w800,
-            letterSpacing: 1.4,
           ),
         ),
         const SizedBox(height: 6),
@@ -388,7 +378,7 @@ Widget worldClockFace(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Builder(
             builder: (context) {
-              final t = cityTime(city, now.toUtc());
+              final t = cityTime(city, now.toUtc(), zoneOffsets);
               final day = t.hour >= 6 && t.hour < 19;
               return Row(
                 children: [
@@ -419,7 +409,7 @@ Widget worldClockFace(
                         ),
                         if (size != '2x2')
                           Text(
-                            '${day ? 'Day' : 'Night'} · ${cityOffsetLabel(city)}',
+                            '${day ? 'Day' : 'Night'} · ${cityOffsetLabel(city, zoneOffsets)}',
                             style: faceStyle(muted, 10, FontWeight.w600),
                           ),
                       ],

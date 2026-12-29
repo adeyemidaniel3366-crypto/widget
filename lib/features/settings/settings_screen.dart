@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/nav_tiles.dart';
 import '../../app/providers.dart';
 import '../../app/top_bar.dart';
 import '../../core/theme/appearance.dart';
@@ -23,7 +24,7 @@ class SettingsScreen extends ConsumerWidget {
         subtitle: 'Appearance, accent and data',
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: pagePadding(context),
         children: [
           Text('Appearance', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
@@ -67,9 +68,12 @@ class SettingsScreen extends ConsumerWidget {
               onChanged: (v) =>
                   notifier.update(settings.copyWith(translucentBlur: v)),
             ),
-            const Text(
-              'Blur applies in the app. Home-screen widgets cannot blur '
-              'the wallpaper, so they simulate translucency with a tinted fill and border.',
+            Text(
+              'On Android the app shows your own wallpaper. Blur needs '
+              'Android 12 or later, and some phones turn it off to save '
+              'battery. Home-screen widgets are see-through but cannot blur.',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
           const Divider(height: 40),
@@ -106,9 +110,10 @@ class SettingsScreen extends ConsumerWidget {
             'each detail screen credits the contributor and links to the source page. '
             'Download and set-wallpaper stay off until written permission is confirmed.\n\n'
             'Your widget settings, favourites and cache stay on this device. '
-            'Permissions are requested only when a widget needs one. '
-            'Fetching live weather sends the city or location you choose to '
-            'Open-Meteo; you can type the values yourself instead.',
+            'Permissions are asked for only when you connect a widget that '
+            'needs one. Steps, calendar events, music and app lists are read '
+            'on your phone and never sent anywhere. Weather sends your '
+            'approximate location, or the city you enter, to Open-Meteo.',
           ),
           const Divider(height: 40),
           Text('About', style: Theme.of(context).textTheme.titleLarge),
@@ -127,7 +132,7 @@ class SettingsScreen extends ConsumerWidget {
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     Text(
-                      'Version 1.3.0',
+                      'Version 1.4.0',
                       style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 4),

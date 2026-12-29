@@ -3,9 +3,46 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/device_data.dart';
+import '../../../../core/weather/open_meteo_weather_service.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
 
+/// The event to show as "next": what is on now or coming up, with timed
+/// events today ahead of all-day ones.
+DeviceCalendarEvent? nextCalendarEvent(
+  List<DeviceCalendarEvent> events,
+  DateTime now,
+) {
+  final ahead = events.where((e) => e.end.isAfter(now)).toList();
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  for (final e in ahead) {
+    if (!e.allDay && e.start.isBefore(tomorrow)) return e;
+  }
+  return ahead.firstOrNull;
+}
+
+String eventTimeLabel(DeviceCalendarEvent e, DateTime now) {
+  String clock(DateTime t) => '${two(t.hour)}:${two(t.minute)}';
+  if (!e.allDay && e.start.isBefore(now)) return 'Now, until ${clock(e.end)}';
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(e.start.year, e.start.month, e.start.day);
+  final time = e.allDay ? 'All day' : clock(e.start);
+  if (!day.isAfter(today)) return time;
+  // Rounded: a daylight-saving change makes a day 23 or 25 hours.
+  final away = (day.difference(today).inHours / 24).round();
+  final name = away == 1
+      ? 'Tomorrow'
+      : away < 7
+      ? dayShort[day.weekday - 1]
+      : '${day.day} ${monthLong[day.month - 1].substring(0, 3)}';
+  return '$name, $time';
+}
+
+int _degrees(double celsius, bool fahrenheit) =>
+    (fahrenheit ? celsius * 9 / 5 + 32 : celsius).round();
+
+/// Date, the next event from the phone's calendar and the weather where
+/// the phone is. [events] is null until the calendar is connected.
 Widget todayGlanceFace(
   ContentMap c,
   Color fg,
@@ -13,18 +50,45 @@ Widget todayGlanceFace(
   Color muted,
   String size,
   DateTime now, {
-  DeviceCalendarEvent? calendarEvent,
+  required List<DeviceCalendarEvent>? events,
+  required DetailedWeatherReading? weather,
+  required bool locationOn,
+  required VoidCallback onConnectCalendar,
+  required VoidCallback onConnectLocation,
 }) {
-  final event = calendarEvent?.title ?? cStr(c, 'event', 'Nothing planned');
-  final eventTime = calendarEvent != null
-      ? (calendarEvent.allDay
-            ? 'All day'
-            : '${two(calendarEvent.start.hour)}:${two(calendarEvent.start.minute)}')
-      : cStr(c, 'eventTime');
-  final temp = cStr(c, 'temp', '—');
-  final sourceLabel = calendarEvent != null
-      ? 'Device calendar'
-      : 'You set this';
+  final event = events == null ? null : nextCalendarEvent(events, now);
+  final fahrenheit = cStr(c, 'unit', 'C').toUpperCase() == 'F';
+
+  Widget eventBlock(double titleSize) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: events == null
+        ? [
+            Text('Next event', style: faceStyle(muted, 12)),
+            _InlineConnect(
+              label: 'Connect calendar',
+              color: fg,
+              onTap: onConnectCalendar,
+            ),
+          ]
+        : [
+            Text('Next event', style: faceStyle(muted, 12)),
+            const SizedBox(height: 2),
+            Text(
+              event?.title ?? 'Nothing coming up',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: faceStyle(fg, titleSize, FontWeight.w800),
+            ),
+            if (event != null)
+              Text(
+                eventTimeLabel(event, now),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: faceStyle(muted, 12),
+              ),
+          ],
+  );
 
   if (size == '2x2') {
     return Column(
@@ -32,41 +96,28 @@ Widget todayGlanceFace(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '${dayShort[now.weekday - 1].toUpperCase()} ${now.day}',
-              style: TextStyle(
-                color: accent,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.2,
-                fontSize: 12,
+            Expanded(
+              child: Text(
+                '${dayShort[now.weekday - 1].toUpperCase()} ${now.day}',
+                style: faceStyle(accent, 13, FontWeight.w800),
               ),
             ),
-            Row(
-              children: [
-                Icon(Icons.wb_sunny_outlined, color: accent, size: 16),
-                const SizedBox(width: 4),
-                Text('$temp°', style: faceStyle(fg, 15, FontWeight.w800)),
-              ],
-            ),
+            if (weather != null) ...[
+              Icon(
+                weatherConditionIcon(weather.condition),
+                color: accent,
+                size: 16,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '${_degrees(weather.temperatureC, fahrenheit)}°',
+                style: faceStyle(fg, 15, FontWeight.w800),
+              ),
+            ],
           ],
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Next', style: faceStyle(muted, 11)),
-            Text(
-              event.isEmpty ? 'Nothing planned' : event,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: faceStyle(fg, 15, FontWeight.w800),
-            ),
-            if (eventTime.isNotEmpty)
-              Text(eventTime, style: faceStyle(muted, 12)),
-          ],
-        ),
-        SampleFootnote(sourceLabel, color: muted),
+        eventBlock(15),
       ],
     );
   }
@@ -79,78 +130,125 @@ Widget todayGlanceFace(
         children: [
           Text(
             dayShort[now.weekday - 1].toUpperCase(),
-            style: TextStyle(
-              color: accent,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.4,
-              fontSize: 12,
-            ),
+            style: faceStyle(accent, 13, FontWeight.w800),
           ),
           Text(
             '${now.day}',
-            style: TextStyle(
-              color: fg,
-              fontWeight: FontWeight.w800,
-              fontSize: 40,
-              height: 1,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+            style: faceStyle(fg, 40, FontWeight.w800, const [
+              FontFeature.tabularFigures(),
+            ]),
           ),
           Text(monthLong[now.month - 1], style: faceStyle(muted, 12)),
         ],
       ),
       const SizedBox(width: 16),
       Expanded(
-        child: Column(
+        child: Align(alignment: Alignment.centerLeft, child: eventBlock(16)),
+      ),
+      const SizedBox(width: 8),
+      if (weather != null)
+        Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Next', style: faceStyle(muted, 12)),
-            Text(
-              event.isEmpty ? 'Nothing planned' : event,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: faceStyle(fg, 16, FontWeight.w800),
+            Icon(
+              weatherConditionIcon(weather.condition),
+              color: accent,
+              size: 22,
             ),
-            if (eventTime.isNotEmpty)
-              Text(eventTime, style: faceStyle(muted, 13)),
+            const SizedBox(height: 4),
+            Text(
+              '${_degrees(weather.temperatureC, fahrenheit)}°',
+              style: faceStyle(fg, 22, FontWeight.w800, const [
+                FontFeature.tabularFigures(),
+              ]),
+            ),
           ],
+        )
+      else if (!locationOn)
+        IconButton(
+          icon: Icon(Icons.location_on_outlined, color: muted),
+          tooltip: 'Add local weather',
+          onPressed: onConnectLocation,
         ),
-      ),
-      Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.wb_sunny_outlined, color: accent, size: 22),
-          Text(
-            '$temp°',
-            style: faceStyle(fg, 22, FontWeight.w800, const [
-              FontFeature.tabularFigures(),
-            ]),
-          ),
-          SampleFootnote(sourceLabel, color: muted),
-        ],
-      ),
     ],
   );
 }
 
+class _InlineConnect extends StatelessWidget {
+  const _InlineConnect({
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    style: TextButton.styleFrom(
+      foregroundColor: color,
+      padding: const EdgeInsets.only(right: 8),
+      minimumSize: const Size(0, 44),
+      alignment: Alignment.centerLeft,
+    ),
+    icon: const Icon(Icons.add_link, size: 18),
+    label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    onPressed: onTap,
+  );
+}
+
+/// Live weather. [reading] is null while there is nothing to show;
+/// [loading] and [locationOn] say why.
 Widget weatherNowFace(
   ContentMap c,
   Color fg,
   Color accent,
   Color muted,
-  String size,
-) {
-  final unit = cStr(c, 'unit', 'C').toUpperCase() == 'F' ? 'F' : 'C';
-  final temp = cStr(c, 'temp', '—');
-  final condition = cStr(c, 'condition');
-  final city = cStr(c, 'city');
-  final high = cStr(c, 'high', '—');
-  final low = cStr(c, 'low', '—');
-  final hourly = cStrings(c, 'hourly');
+  String size, {
+  required DetailedWeatherReading? reading,
+  required bool loading,
+  required bool locationOn,
+  required VoidCallback onConnectLocation,
+  required VoidCallback onRetry,
+}) {
+  final here = cStr(c, 'place').isEmpty;
+  if (reading == null) {
+    final needsLocation = here && !locationOn;
+    return ConnectFace(
+      icon: needsLocation ? Icons.my_location : Icons.cloud_outlined,
+      title: loading
+          ? 'Getting the weather'
+          : needsLocation
+          ? 'Weather where you are'
+          : 'No weather right now',
+      body: loading
+          ? 'One moment.'
+          : needsLocation
+          ? 'Uses your approximate location. Forecast by Open-Meteo.'
+          : here
+          ? 'Check that location and internet are on.'
+          : 'Check your internet connection.',
+      action: loading
+          ? null
+          : needsLocation
+          ? 'Use location'
+          : 'Try again',
+      onAction: needsLocation ? onConnectLocation : onRetry,
+      fg: fg,
+      accent: accent,
+      muted: muted,
+      size: size,
+    );
+  }
+
+  final fahrenheit = cStr(c, 'unit', 'C').toUpperCase() == 'F';
+  String deg(double celsius) => '${_degrees(celsius, fahrenheit)}°';
+  final unit = fahrenheit ? 'F' : 'C';
+  final temp = deg(reading.temperatureC);
+  final condition = reading.condition;
+  final city = reading.place ?? 'Current location';
   final icon = weatherConditionIcon(condition);
-  final isLive = cStr(c, 'source') == 'open-meteo';
-  final sourceLabel = isLive ? 'Open-Meteo' : 'Entered by you';
 
   if (size == '2x2') {
     return Column(
@@ -172,22 +270,16 @@ Widget weatherNowFace(
           ],
         ),
         Text(
-          '$temp°$unit',
+          '$temp$unit',
           style: faceStyle(fg, 40, FontWeight.w800, const [
             FontFeature.tabularFigures(),
           ]),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              condition,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: faceStyle(fg, 13, FontWeight.w800),
-            ),
-            SampleFootnote(sourceLabel, color: muted),
-          ],
+        Text(
+          condition,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: faceStyle(fg, 13, FontWeight.w800),
         ),
       ],
     );
@@ -201,7 +293,7 @@ Widget weatherNowFace(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Text(
-            '$temp°',
+            temp,
             style: TextStyle(
               color: fg,
               fontWeight: FontWeight.w800,
@@ -228,7 +320,7 @@ Widget weatherNowFace(
                     style: faceStyle(fg, 14, FontWeight.w800),
                   ),
                   Text(
-                    isLive ? '$city · Open-Meteo' : '$city · entered by you',
+                    city,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: faceStyle(muted, 12),
@@ -240,18 +332,23 @@ Widget weatherNowFace(
           Icon(icon, color: accent, size: 28),
         ],
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
       Row(
         children: [
-          _weatherStat('High', '$high°$unit', fg, muted),
-          _weatherStat('Low', '$low°$unit', fg, muted),
-          _weatherStat('Now', '$temp°$unit', fg, muted),
+          _weatherStat('High', deg(reading.highC), fg, muted),
+          _weatherStat('Low', deg(reading.lowC), fg, muted),
+          _weatherStat(
+            'Updated',
+            '${two(reading.fetchedAt.hour)}:${two(reading.fetchedAt.minute)}',
+            fg,
+            muted,
+          ),
         ],
       ),
-      if (size == '4x4' && hourly.isNotEmpty) ...[
+      if (size == '4x4' && reading.hourly.isNotEmpty) ...[
         const SizedBox(height: 14),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           decoration: BoxDecoration(
             color: fg.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(16),
@@ -259,26 +356,22 @@ Widget weatherNowFace(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              for (final slot in hourly.take(5))
-                Builder(
-                  builder: (context) {
-                    final parts = slot.split('|');
-                    final label = parts.first.trim();
-                    final t = parts.length > 1 ? parts[1].trim() : '—';
-                    return Column(
-                      children: [
-                        Text(label, style: faceStyle(muted, 10)),
-                        const SizedBox(height: 4),
-                        Icon(icon, size: 16, color: accent),
-                        const SizedBox(height: 4),
-                        Text('$t°', style: faceStyle(fg, 13, FontWeight.w800)),
-                      ],
-                    );
-                  },
+              for (final slot in reading.hourly.take(5))
+                Column(
+                  children: [
+                    Text(slot.split('|').first, style: faceStyle(muted, 11)),
+                    const SizedBox(height: 6),
+                    Text(
+                      deg(double.tryParse(slot.split('|').last) ?? 0),
+                      style: faceStyle(fg, 14, FontWeight.w800),
+                    ),
+                  ],
                 ),
             ],
           ),
         ),
+        const SizedBox(height: 10),
+        SampleFootnote('Forecast by Open-Meteo', color: muted),
       ],
     ],
   );
@@ -385,28 +478,57 @@ Widget dailyQuoteFace(
   );
 }
 
+/// Sunrise, sunset and moon phase, all worked out on the phone.
+/// [place] is null until there is a location to work from.
 Widget sunMoonFace(
-  ContentMap c,
   Color fg,
   Color accent,
   Color muted,
   String size,
-  DateTime now,
-) {
-  final phase = moonPhase(now);
-  double parseTime(String s, double fallback) {
+  DateTime deviceNow, {
+  required ({double lat, double lon, double tz, String name})? place,
+  required bool locationOn,
+  required VoidCallback onConnectLocation,
+  required VoidCallback onRetry,
+}) {
+  final phase = moonPhase(deviceNow);
+  if (place == null) {
+    return ConnectFace(
+      icon: Icons.wb_twilight,
+      title: locationOn ? 'Finding where you are' : 'Sunrise and sunset',
+      body: locationOn
+          ? 'Check that location is turned on.'
+          : 'Needs your approximate location. Tonight: '
+                '${phase.name.toLowerCase()}.',
+      action: locationOn ? 'Try again' : 'Use location',
+      onAction: locationOn ? onRetry : onConnectLocation,
+      fg: fg,
+      accent: accent,
+      muted: muted,
+      size: size,
+    );
+  }
+  // The place's own clock, so a far-away city reads correctly.
+  final shifted = deviceNow.toUtc().add(
+    Duration(minutes: (place.tz * 60).round()),
+  );
+  final now = DateTime(
+    shifted.year,
+    shifted.month,
+    shifted.day,
+    shifted.hour,
+    shifted.minute,
+  );
+  final times = calculateSolarTimes(now, place.lat, place.lon, place.tz);
+  final sunrise = times.sunrise;
+  final sunset = times.sunset;
+  double hours(String s) {
     final parts = s.split(':');
-    if (parts.length != 2) return fallback;
-    final h = int.tryParse(parts[0]);
-    final m = int.tryParse(parts[1]);
-    if (h == null || m == null) return fallback;
-    return h + m / 60;
+    return int.parse(parts[0]) + int.parse(parts[1]) / 60;
   }
 
-  final sunrise = cStr(c, 'sunrise', '06:24');
-  final sunset = cStr(c, 'sunset', '18:41');
-  final rise = parseTime(sunrise, 6.4);
-  final set = parseTime(sunset, 18.68);
+  final rise = hours(sunrise);
+  final set = hours(sunset);
   final hour = now.hour + now.minute / 60;
   final progress = set > rise
       ? ((hour - rise) / (set - rise)).clamp(0.0, 1.0)
@@ -469,10 +591,7 @@ Widget sunMoonFace(
       ),
       if (size == '4x4') ...[
         const SizedBox(height: 8),
-        SampleFootnote(
-          'Sunrise & sunset entered by you · Moon calculated from date',
-          color: muted,
-        ),
+        SampleFootnote(place.name, color: muted),
       ],
     ],
   );

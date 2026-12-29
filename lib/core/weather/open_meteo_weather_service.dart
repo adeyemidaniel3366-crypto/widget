@@ -157,7 +157,7 @@ class OpenMeteoWeatherService implements WeatherService {
           'current': 'temperature_2m,weather_code',
           'daily': 'temperature_2m_max,temperature_2m_min',
           'hourly': 'temperature_2m',
-          'forecast_days': 1,
+          'forecast_days': 2,
           'timezone': 'auto',
         },
       );
@@ -187,7 +187,10 @@ class OpenMeteoWeatherService implements WeatherService {
       final temps = hourlyMap?['temperature_2m'] is List
           ? hourlyMap!['temperature_2m'] as List
           : const [];
-      final nowHour = DateTime.now().hour;
+      // Compare in the place's own time, which may not be the phone's.
+      final nowAt = current['time'] is String
+          ? (current['time'] as String).split(':').first
+          : '';
       final hourlySlots = <String>[];
       for (var i = 0; i < times.length && i < temps.length; i++) {
         final tStr = times[i];
@@ -195,7 +198,7 @@ class OpenMeteoWeatherService implements WeatherService {
         if (tStr is! String || v is! num) continue;
         final hourPart = tStr.split('T').last.split(':').first;
         final h = int.tryParse(hourPart) ?? -1;
-        if (h >= nowHour && hourlySlots.length < 5) {
+        if (tStr.compareTo(nowAt) >= 0 && hourlySlots.length < 5) {
           final label = hourlySlots.isEmpty
               ? 'Now'
               : '${h.toString().padLeft(2, '0')}:00';
