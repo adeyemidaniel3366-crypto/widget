@@ -390,11 +390,15 @@ Widget worldClockFace(
       overflow: TextOverflow.ellipsis,
       style: faceStyle(ink, 13, FontWeight.w800),
     );
-    final away = Text(
-      cityDifference(t, now),
-      maxLines: tall ? 2 : 1,
-      overflow: TextOverflow.ellipsis,
-      style: faceStyle(soft, 11, FontWeight.w600),
+    // One line in every tile, so the times line up.
+    final away = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        cityDifference(t, now),
+        maxLines: 1,
+        style: faceStyle(soft, 11, FontWeight.w600),
+      ),
     );
     final clock = FittedBox(
       fit: BoxFit.scaleDown,
