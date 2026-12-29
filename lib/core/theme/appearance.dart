@@ -15,27 +15,9 @@ enum AppearanceMode {
       .firstWhere((m) => m.name == name, orElse: () => AppearanceMode.system);
 }
 
-/// Warm amber. The old Material purple seed is intentionally gone.
+/// Default accent. Users can pick any colour, including purple —
+/// nothing is remapped any more.
 const Color kDefaultAccent = Color(0xFFF0A202);
-
-/// Seeds that used to paint the whole app purple. Remapped on load.
-const Set<int> kRetiredPurpleAccents = {
-  0xFF6750A4,
-  0xFF5B5BD6,
-  0xFFA33A7A,
-  0xFF7C4DFF,
-  0xFF6200EE,
-  0xFF673AB7,
-  0xFF9C27B0,
-};
-
-Color sanitizeAccent(Color color) {
-  final argb = color.toARGB32();
-  if (kRetiredPurpleAccents.contains(argb)) return kDefaultAccent;
-  return color;
-}
-
-int sanitizeAccentArgb(int argb) => sanitizeAccent(Color(argb)).toARGB32();
 
 /// User appearance settings, persisted locally.
 class AppearanceSettings {
@@ -77,7 +59,7 @@ class AppearanceSettings {
     bool? dynamicColor,
   }) => AppearanceSettings(
     mode: mode ?? this.mode,
-    seedColor: sanitizeAccent(seedColor ?? this.seedColor),
+    seedColor: seedColor ?? this.seedColor,
     translucentOpacity: (translucentOpacity ?? this.translucentOpacity).clamp(
       0.4,
       0.95,
@@ -97,8 +79,8 @@ class AppearanceSettings {
   factory AppearanceSettings.fromJson(Map<String, Object?> json) =>
       AppearanceSettings(
         mode: AppearanceMode.fromName(json['mode'] as String?),
-        seedColor: sanitizeAccent(
-          Color((json['seed'] as num?)?.toInt() ?? kDefaultAccent.toARGB32()),
+        seedColor: Color(
+          (json['seed'] as num?)?.toInt() ?? kDefaultAccent.toARGB32(),
         ),
         translucentOpacity: ((json['opacity'] as num?)?.toDouble() ?? 0.72)
             .clamp(0.4, 0.95),
@@ -110,15 +92,20 @@ class AppearanceSettings {
       );
 }
 
-/// Accent seeds offered in Settings and the widget editor.
-/// No violet, indigo, or magenta.
+/// Preset swatches offered beside the full colour picker.
+/// Any other colour can be mixed with the sliders or typed as hex.
 const List<Color> kAccentSeeds = [
   Color(0xFFF0A202),
+  Color(0xFF57A773),
   Color(0xFF0E8A86),
   Color(0xFFE4572E),
   Color(0xFF2F7D32),
   Color(0xFF1A73E8),
+  Color(0xFF6750A4),
+  Color(0xFF9C27B0),
+  Color(0xFFE91E63),
   Color(0xFFC2410C),
   Color(0xFF8D6E4C),
-  Color(0xFF3D5A4C),
+  Color(0xFF000000),
+  Color(0xFFFFFFFF),
 ];

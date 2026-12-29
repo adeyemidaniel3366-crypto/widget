@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/top_bar.dart';
 import '../../../core/theme/depth_button.dart';
 import '../domain/widget_catalog.dart';
 import 'widget_preview.dart';
@@ -30,34 +31,30 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         )
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Widgets')),
+      appBar: const AppTopBar(
+        title: 'Widgets',
+        subtitle: '22 expressive widgets — tap a face, it works',
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          Text(
-            '22 expressive widgets',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.6,
-            ),
-          ),
-          const SizedBox(height: 4),
           Text(
             kIsWeb
                 ? 'Each card is the home-screen face. Customise it here — '
                       'pinning works in the Android app. Battery Ring is live.'
                 : 'Each card is the home-screen face. Customise it, then pin it. '
                       'Battery Ring is live; the rest preview until their native phase.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
           SearchBar(
             hintText: 'Search widgets',
             leading: const Icon(Icons.search),
             elevation: const WidgetStatePropertyAll(0.0),
-            backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
+            backgroundColor: WidgetStatePropertyAll(
+              scheme.surfaceContainerHigh,
+            ),
             shape: WidgetStatePropertyAll(
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
             ),
@@ -113,13 +110,22 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
-                      child: WidgetPreview(
-                        design: design,
-                        config:
-                            configs[design.id] ??
-                            ref
-                                .read(widgetConfigsProvider.notifier)
-                                .configFor(design.id),
+                      child: Builder(
+                        builder: (context) {
+                          final config =
+                              configs[design.id] ??
+                              ref
+                                  .read(widgetConfigsProvider.notifier)
+                                  .configFor(design.id);
+                          return WidgetPreview(
+                            design: design,
+                            config: config,
+                            onContentChanged: saveContent(
+                              ref.read(widgetConfigsProvider.notifier).save,
+                              config,
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ),

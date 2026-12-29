@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/top_bar.dart';
 import '../../core/theme/appearance.dart';
+import '../../core/theme/color_picker.dart';
 import '../../core/theme/depth_button.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -16,7 +18,10 @@ class SettingsScreen extends ConsumerWidget {
     final notifier = ref.read(appearanceProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: const AppTopBar(
+        title: 'Settings',
+        subtitle: 'Appearance, accent and data',
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -31,18 +36,17 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 8),
           ],
           const SizedBox(height: 8),
-          Text('Accent colour', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            'Warm and cool accents only — purple is not used.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+          AnyColorPicker(
+            label: 'App accent colour',
+            color: settings.seedColor,
+            onChanged: (c) => notifier.update(settings.copyWith(seedColor: c)),
           ),
-          const SizedBox(height: 10),
-          AccentDots(
-            selectedArgb: settings.seedColor.toARGB32(),
-            onSelect: (c) => notifier.update(settings.copyWith(seedColor: c)),
+          Text(
+            'Pick any colour — swatches, sliders, or type a hex code. '
+            'Each widget can also have its own background and accent '
+            'colour in its editor.',
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -113,7 +117,7 @@ class SettingsScreen extends ConsumerWidget {
             'Download and set-wallpaper stay off until written permission is confirmed.\n\n'
             'Your widget settings, favourites and cache stay on this device. '
             'Permissions are requested only when a widget needs one. '
-            'Weather is shown as a sample face until a provider is chosen.',
+            'Weather shows values you type in its editor until a provider is chosen.',
           ),
         ],
       ),
@@ -173,11 +177,7 @@ class _ModeCard extends StatelessWidget {
                 ),
               ),
               if (selected)
-                DepthButton(
-                  label: 'On',
-                  compact: true,
-                  onPressed: onTap,
-                ),
+                DepthButton(label: 'On', compact: true, onPressed: onTap),
             ],
           ),
         ),

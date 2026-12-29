@@ -16,6 +16,7 @@ import '../features/widgets/presentation/editor_screen.dart';
 import '../features/widgets/presentation/gallery_screen.dart';
 import '../features/widgets/presentation/my_widgets_screen.dart';
 import 'providers.dart';
+import 'top_bar.dart';
 
 /// App shell: M3EMaterialApp (Material 3 Expressive) + go_router.
 /// M3EMaterialApp has no routerConfig constructor in 1.2.5, so the
@@ -85,7 +86,7 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(appearanceProvider);
-    final accent = sanitizeAccent(settings.seedColor);
+    final accent = settings.seedColor;
     final themed = settings.copyWith(seedColor: accent);
     final followsSystem = settings.mode == AppearanceMode.system;
     final m3eData = settings.isDarkMode
@@ -94,8 +95,8 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
     return M3EMaterialApp(
       title: 'Widget',
       data: m3eData,
-      // Colour comes from the neutral schemes below. Auto theming only
-      // follows light/dark in System mode — it no longer re-seeds purple.
+      // Auto theming only follows light/dark in System mode; the
+      // accent is exactly the colour the user picked.
       autoTheming: followsSystem,
       dynamicColoring: false,
       initialTheme: switch (settings.mode) {
@@ -146,9 +147,8 @@ class _Backdrop extends StatelessWidget {
               sigmaY: settings.translucentBlur,
             ),
             child: ColoredBox(
-              color: const Color(0xFF101114).withValues(
-                alpha: settings.translucentOpacity * 0.55,
-              ),
+              color: const Color(0xFF101114)
+                  .withValues(alpha: settings.translucentOpacity * 0.55),
             ),
           ),
         ),
@@ -165,33 +165,35 @@ class _Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: shell,
-      bottomNavigationBar: M3ENavigationBar(
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (i) =>
-            shell.goBranch(i, initialLocation: i == shell.currentIndex),
-        destinations: const [
-          M3ENavigationBarDestination(
-            icon: Icon(Icons.widgets_outlined),
-            selectedIcon: Icon(Icons.widgets),
-            label: 'Widgets',
-          ),
-          M3ENavigationBarDestination(
-            icon: Icon(Icons.wallpaper_outlined),
-            selectedIcon: Icon(Icons.wallpaper),
-            label: 'Wallpapers',
-          ),
-          M3ENavigationBarDestination(
-            icon: Icon(Icons.push_pin_outlined),
-            selectedIcon: Icon(Icons.push_pin),
-            label: 'My widgets',
-          ),
-          M3ENavigationBarDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
-          ),
-        ],
+      body: ContentWidth(child: shell),
+      bottomNavigationBar: ContentWidth(
+        child: M3ENavigationBar(
+          selectedIndex: shell.currentIndex,
+          onDestinationSelected: (i) =>
+              shell.goBranch(i, initialLocation: i == shell.currentIndex),
+          destinations: const [
+            M3ENavigationBarDestination(
+              icon: Icon(Icons.widgets_outlined),
+              selectedIcon: Icon(Icons.widgets),
+              label: 'Widgets',
+            ),
+            M3ENavigationBarDestination(
+              icon: Icon(Icons.wallpaper_outlined),
+              selectedIcon: Icon(Icons.wallpaper),
+              label: 'Wallpapers',
+            ),
+            M3ENavigationBarDestination(
+              icon: Icon(Icons.push_pin_outlined),
+              selectedIcon: Icon(Icons.push_pin),
+              label: 'My widgets',
+            ),
+            M3ENavigationBarDestination(
+              icon: Icon(Icons.settings_outlined),
+              selectedIcon: Icon(Icons.settings),
+              label: 'Settings',
+            ),
+          ],
+        ),
       ),
     );
   }

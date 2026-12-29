@@ -36,29 +36,33 @@ class _DepthButtonState extends State<DepthButton> {
     final enabled = widget.onPressed != null;
     final accent = scheme.primary;
     final dark = scheme.brightness == Brightness.dark;
-    final (Color bgTop, Color bgBottom, Color fg, Color shadow) =
-        switch (widget.tone) {
-          DepthTone.accent => (
-            Color.lerp(accent, Colors.white, 0.28)!,
-            Color.lerp(accent, Colors.black, 0.18)!,
-            accent.computeLuminance() > 0.45
-                ? const Color(0xFF1A1203)
-                : Colors.white,
-            accent.withValues(alpha: 0.38),
-          ),
-          DepthTone.raised => (
-            dark ? const Color(0xFF2C2E34) : const Color(0xFFFFFBF6),
-            dark ? const Color(0xFF1A1C21) : const Color(0xFFE7E0D4),
-            scheme.onSurface,
-            Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
-          ),
-          DepthTone.quiet => (
-            Colors.transparent,
-            Colors.transparent,
-            scheme.onSurface,
-            Colors.transparent,
-          ),
-        };
+    final (
+      Color bgTop,
+      Color bgBottom,
+      Color fg,
+      Color shadow,
+    ) = switch (widget.tone) {
+      DepthTone.accent => (
+        Color.lerp(accent, Colors.white, 0.28)!,
+        Color.lerp(accent, Colors.black, 0.18)!,
+        accent.computeLuminance() > 0.45
+            ? const Color(0xFF1A1203)
+            : Colors.white,
+        accent.withValues(alpha: 0.38),
+      ),
+      DepthTone.raised => (
+        dark ? const Color(0xFF2C2E34) : const Color(0xFFFFFBF6),
+        dark ? const Color(0xFF1A1C21) : const Color(0xFFE7E0D4),
+        scheme.onSurface,
+        Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
+      ),
+      DepthTone.quiet => (
+        Colors.transparent,
+        Colors.transparent,
+        scheme.onSurface,
+        Colors.transparent,
+      ),
+    };
 
     final radius = BorderRadius.circular(widget.compact ? 16 : 20);
     final child = AnimatedContainer(
@@ -126,14 +130,20 @@ class _DepthButtonState extends State<DepthButton> {
         onTapCancel: enabled ? () => setState(() => _down = false) : null,
         onTapUp: enabled ? (_) => setState(() => _down = false) : null,
         onTap: widget.onPressed,
-        child: widget.expand ? SizedBox(width: double.infinity, child: child) : child,
+        child: widget.expand
+            ? SizedBox(width: double.infinity, child: child)
+            : child,
       ),
     );
   }
 }
 
 class AccentDots extends StatelessWidget {
-  const AccentDots({super.key, required this.selectedArgb, required this.onSelect});
+  const AccentDots({
+    super.key,
+    required this.selectedArgb,
+    required this.onSelect,
+  });
 
   final int selectedArgb;
   final ValueChanged<Color> onSelect;
@@ -174,7 +184,9 @@ class AccentDots extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                  ),
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,

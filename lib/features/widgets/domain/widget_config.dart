@@ -11,6 +11,7 @@ class WidgetConfig {
     required this.widgetId,
     this.mode = AppearanceMode.oled,
     this.accentArgb = 0xFFF0A202,
+    this.backgroundArgb,
     this.opacity = 1.0,
     this.cornerRadius = 28,
     this.size = '4x2',
@@ -19,7 +20,13 @@ class WidgetConfig {
 
   final String widgetId;
   final AppearanceMode mode;
+
+  /// Any colour the user picks — never remapped.
   final int accentArgb;
+
+  /// Custom widget background colour, or null to use the appearance
+  /// mode's default surface.
+  final int? backgroundArgb;
 
   /// Background opacity 0.4–1.0 (translucent simulation on widgets).
   final double opacity;
@@ -30,12 +37,16 @@ class WidgetConfig {
   /// One of 2x2, 4x2, 4x4.
   final String size;
 
-  /// Widget-specific content options (e.g. showTimeLeft for battery).
+  /// Widget-specific content the user typed/chose in the editor
+  /// (to-do items, note text, countdown target, toggle states, …).
+  /// Values must stay JSON-encodable.
   final Map<String, Object?> content;
 
   WidgetConfig copyWith({
     AppearanceMode? mode,
     int? accentArgb,
+    int? backgroundArgb,
+    bool clearBackground = false,
     double? opacity,
     double? cornerRadius,
     String? size,
@@ -43,7 +54,10 @@ class WidgetConfig {
   }) => WidgetConfig(
     widgetId: widgetId,
     mode: mode ?? this.mode,
-    accentArgb: sanitizeAccentArgb(accentArgb ?? this.accentArgb),
+    accentArgb: accentArgb ?? this.accentArgb,
+    backgroundArgb: clearBackground
+        ? null
+        : (backgroundArgb ?? this.backgroundArgb),
     opacity: (opacity ?? this.opacity).clamp(0.4, 1.0),
     cornerRadius: (cornerRadius ?? this.cornerRadius).clamp(0, 40),
     size: size ?? this.size,
@@ -54,6 +68,7 @@ class WidgetConfig {
     'widgetId': widgetId,
     'mode': mode.name,
     'accent': accentArgb,
+    if (backgroundArgb != null) 'background': backgroundArgb,
     'opacity': opacity,
     'cornerRadius': cornerRadius,
     'size': size,
@@ -65,9 +80,8 @@ class WidgetConfig {
   factory WidgetConfig.fromJson(Map<String, Object?> json) => WidgetConfig(
     widgetId: json['widgetId'] as String? ?? 'unknown',
     mode: AppearanceMode.fromName(json['mode'] as String?),
-    accentArgb: sanitizeAccentArgb(
-      (json['accent'] as num?)?.toInt() ?? 0xFFF0A202,
-    ),
+    accentArgb: (json['accent'] as num?)?.toInt() ?? 0xFFF0A202,
+    backgroundArgb: (json['background'] as num?)?.toInt(),
     opacity: ((json['opacity'] as num?)?.toDouble() ?? 1.0).clamp(0.4, 1.0),
     cornerRadius: ((json['cornerRadius'] as num?)?.toDouble() ?? 28).clamp(
       0,
