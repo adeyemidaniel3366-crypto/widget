@@ -1,5 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:widget/core/device/device_info.dart';
+import 'package:widget/core/device/device_info_provider.dart';
 import 'package:widget/core/theme/appearance.dart';
 import 'package:widget/core/weather/weather_service.dart';
 import 'package:widget/features/battery/battery_state.dart';
@@ -355,15 +358,22 @@ void main() {
         for (final size in const ['2x2', '4x2', '4x4']) {
           for (final design in kWidgetCatalog) {
             await tester.pumpWidget(
-              MaterialApp(
-                home: Scaffold(
-                  body: Center(
-                    child: SizedBox(
-                      width: size == '2x2' ? 180 : 360,
-                      child: WidgetPreview(
-                        key: ValueKey('$size-${design.id}'),
-                        design: design,
-                        config: WidgetConfig(widgetId: design.id, size: size),
+              ProviderScope(
+                overrides: [
+                  deviceInfoServiceProvider.overrideWithValue(
+                    const _UnavailableDeviceInfo(),
+                  ),
+                ],
+                child: MaterialApp(
+                  home: Scaffold(
+                    body: Center(
+                      child: SizedBox(
+                        width: size == '2x2' ? 180 : 360,
+                        child: WidgetPreview(
+                          key: ValueKey('$size-${design.id}'),
+                          design: design,
+                          config: WidgetConfig(widgetId: design.id, size: size),
+                        ),
                       ),
                     ),
                   ),
@@ -381,4 +391,13 @@ void main() {
       },
     );
   });
+}
+
+/// Faces read device info through Riverpod; tests provide an
+/// unavailable source so they render the honest dash state.
+class _UnavailableDeviceInfo implements DeviceInfoService {
+  const _UnavailableDeviceInfo();
+
+  @override
+  Future<DeviceInfo> fetch() async => DeviceInfo.unavailable;
 }
