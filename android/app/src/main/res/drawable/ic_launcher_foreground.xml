@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 0 adaptive-icon foreground (108x108 canvas, artwork kept
+     inside the centre ~66% safe zone):
+       cream "0" oval ring (centre 54,54; radii 21x27; stroke 10),
+       amber arc over the top-right of the ring (-78deg to -14deg on
+       the same ellipse, round caps), an amber dot further round the
+       ring (10deg) and a small teal expressive dot (155deg).
+     Ellipse points: (54 + 21cos t, 54 + 27sin t), y down. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Cream 0 ring -->
+    <path
+        android:pathData="M33,54 A21,27 0 1,1 75,54 A21,27 0 1,1 33,54 Z"
+        android:fillColor="#00000000"
+        android:strokeWidth="10"
+        android:strokeColor="#F4F1EA" />
+    <!-- Amber arc, top-right -->
+    <path
+        android:pathData="M58.37,27.59 A21,27 0 0,1 74.38,47.47"
+        android:fillColor="#00000000"
+        android:strokeWidth="10"
+        android:strokeColor="#F0A202"
+        android:strokeLineCap="round" />
+    <!-- Amber dot at 10deg: centre (74.68,58.69), r 4.2 -->
+    <path
+        android:pathData="M70.48,58.69 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0 Z"
+        android:fillColor="#F0A202" />
+    <!-- Teal dot at 155deg: centre (34.97,65.41), r 3 -->
+    <path
+        android:pathData="M31.97,65.41 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z"
+        android:fillColor="#35B5A6" />
+</vector>

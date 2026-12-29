@@ -49,13 +49,10 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
       'high': '30',
       'low': '24',
     },
-    'battery_ring' => {
-      'level': 82,
-      'charging': true,
-      'minutes': 42,
-      'showRemaining': true,
-      'showCharging': true,
-    },
+    // Battery level/charging come from the device, not content;
+    // only display options are stored. Old saves with level /
+    // charging / minutes keys are ignored.
+    'battery_ring' => {'showRemaining': true, 'showCharging': true},
     'tasks' => {
       'items': [
         {'text': 'Reply to Ada', 'done': true},
@@ -73,17 +70,14 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
       'title': 'Trip to Accra',
       'target': today.add(const Duration(days: 36)).toIso8601String(),
     },
+    // Only toggle states are stored. Storage, battery, device
+    // model, Android version and chip are read from the device
+    // (see core/device); old saves carrying those keys are ignored.
     'quick_toggles' => {
       'wifi': false,
       'data': true,
       'bluetooth': false,
       'location': true,
-      'chip': 'MT6858V/ZA',
-      'storageFree': 34.01,
-      'storageTotal': 64.0,
-      'battery': 60,
-      'android': 'Android 16',
-      'device': 'NOTE Edge',
     },
     'habit_streak' => {
       'name': 'Read 10 pages',

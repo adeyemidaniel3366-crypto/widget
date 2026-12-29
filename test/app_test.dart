@@ -167,8 +167,11 @@ void main() {
     test('defaults merge under saved values', () {
       final merged = contentFor('quick_toggles', {'wifi': true});
       expect(cBool(merged, 'wifi'), isTrue);
-      expect(cStr(merged, 'chip'), 'MT6858V/ZA');
-      expect(cNum(merged, 'battery'), 60);
+      // Device fields are read from the device, never defaulted
+      // or stored as content.
+      expect(merged.containsKey('chip'), isFalse);
+      expect(merged.containsKey('battery'), isFalse);
+      expect(merged.containsKey('storageFree'), isFalse);
     });
 
     test('countdown remaining', () {

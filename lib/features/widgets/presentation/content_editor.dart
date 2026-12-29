@@ -1,11 +1,15 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/device/device_info.dart';
+import '../../../core/device/device_info_provider.dart';
 
 import '../domain/widget_content.dart';
 
 /// The editor's "Content" section: the inputs each widget needs for
 /// what it displays. Every change updates the live preview at once
 /// and is saved into WidgetConfig.content.
-class ContentEditor extends StatefulWidget {
+class ContentEditor extends ConsumerStatefulWidget {
   const ContentEditor({
     super.key,
     required this.widgetId,
@@ -20,10 +24,10 @@ class ContentEditor extends StatefulWidget {
   final void Function(ContentMap patch) onChanged;
 
   @override
-  State<ContentEditor> createState() => _ContentEditorState();
+  ConsumerState<ContentEditor> createState() => _ContentEditorState();
 }
 
-class _ContentEditorState extends State<ContentEditor> {
+class _ContentEditorState extends ConsumerState<ContentEditor> {
   final _expenseLabel = TextEditingController();
   final _expenseAmount = TextEditingController();
 
@@ -105,26 +109,7 @@ class _ContentEditorState extends State<ContentEditor> {
         ),
       ],
       'battery_ring' => [
-        const _Note(
-          'These drive the preview. The pinned Android widget reads '
-          'your real battery level and charging state.',
-        ),
-        _slider(
-          'Preview level',
-          cNum(c, 'level', 82),
-          0,
-          100,
-          (v) => set('level', v.round()),
-          suffix: '%',
-        ),
-        _switch('Charging', cBool(c, 'charging'), (v) => set('charging', v)),
-        _text(
-          'Minutes remaining',
-          '${cNum(c, 'minutes', 42).round()}',
-          (v) =>
-              set('minutes', int.tryParse(v) ?? cNum(c, 'minutes', 42).round()),
-          number: true,
-        ),
+        _deviceSection(batteryOnly: true),
         _switch(
           'Show time remaining',
           cBool(c, 'showRemaining', true),
@@ -167,46 +152,10 @@ class _ContentEditorState extends State<ContentEditor> {
       'quick_toggles' => [
         const _Note(
           'Tap the tiles on the preview to flip Wi-Fi, data, Bluetooth '
-          'and location. Type your device details below.',
+          'and location. Storage, battery, device, Android version and '
+          'chip are read from your device — there is nothing to type.',
         ),
-        _text('Chip / DevInfo', cStr(c, 'chip'), (v) => set('chip', v)),
-        Row(
-          children: [
-            Expanded(
-              child: _text(
-                'Storage free (GB)',
-                '${cNum(c, 'storageFree', 34.01)}',
-                (v) => set(
-                  'storageFree',
-                  double.tryParse(v) ?? cNum(c, 'storageFree', 34.01),
-                ),
-                number: true,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _text(
-                'Storage total (GB)',
-                '${cNum(c, 'storageTotal', 64)}',
-                (v) => set(
-                  'storageTotal',
-                  double.tryParse(v) ?? cNum(c, 'storageTotal', 64),
-                ),
-                number: true,
-              ),
-            ),
-          ],
-        ),
-        _slider(
-          'Battery',
-          cNum(c, 'battery', 60),
-          0,
-          100,
-          (v) => set('battery', v.round()),
-          suffix: '%',
-        ),
-        _text('Android version', cStr(c, 'android'), (v) => set('android', v)),
-        _text('Device model', cStr(c, 'device'), (v) => set('device', v)),
+        _deviceSection(),
       ],
       'habit_streak' => [
         _text('Habit name', cStr(c, 'name'), (v) => set('name', v)),
@@ -359,6 +308,88 @@ class _ContentEditorState extends State<ContentEditor> {
       ),
     ],
   );
+
+  /// Read-only live device values with a refresh button. These are
+  /// never typed in: Android reads them from the device; on the web
+  /// only battery may be available and the rest show as unavailable.
+  Widget _deviceSection({bool batteryOnly = false}) {
+    final async = ref.watch(deviceInfoProvider);
+    final info = async.value ?? DeviceInfo.unavailable;
+    final scheme = Theme.of(context).colorScheme;
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(label)),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.smartphone, size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'From your device',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Refresh device info',
+                onPressed: () => ref.invalidate(deviceInfoProvider),
+              ),
+            ],
+          ),
+          if (async.isLoading && async.value == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: LinearProgressIndicator(),
+            )
+          else ...[
+            row(
+              'Battery',
+              info.hasBattery
+                  ? '${info.batteryLabel}'
+                        '${info.isCharging == true ? ' · Charging' : ''}'
+                  : 'Unavailable here',
+            ),
+            if (!batteryOnly) ...[
+              row(
+                'Storage free',
+                info.hasStorage
+                    ? '${info.storageFreeLabel} of '
+                          '${formatGigabytes(info.storageTotalBytes!)}'
+                    : 'Unavailable here',
+              ),
+              row('Device', info.deviceLabel),
+              row('Android version', info.androidLabel),
+              row('Chip', info.chipLabel),
+            ],
+            if (info.source != DeviceInfoSource.android)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: _Note(
+                  'Device info shows in full in the Android app. '
+                  'The web preview can only read battery where the '
+                  'browser allows it.',
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _tasksEditor() {
     final items = cMaps(c, 'items');
