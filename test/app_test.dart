@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:widget/core/device/device_info.dart';
+import 'package:widget/core/device/device_info_provider.dart';
 import 'package:widget/core/theme/appearance.dart';
 import 'package:widget/core/weather/open_meteo_weather_service.dart';
 import 'package:widget/core/weather/weather_service.dart';
@@ -414,6 +416,11 @@ void main() {
           for (final design in kWidgetCatalog) {
             await tester.pumpWidget(
               ProviderScope(
+                overrides: [
+                  deviceInfoServiceProvider.overrideWithValue(
+                    const _UnavailableDeviceInfo(),
+                  ),
+                ],
                 child: MaterialApp(
                   home: Scaffold(
                     body: Center(
@@ -441,4 +448,13 @@ void main() {
       },
     );
   });
+}
+
+/// Faces read device info through Riverpod; tests provide an
+/// unavailable source so they render the honest dash state.
+class _UnavailableDeviceInfo implements DeviceInfoService {
+  const _UnavailableDeviceInfo();
+
+  @override
+  Future<DeviceInfo> fetch() async => DeviceInfo.unavailable;
 }

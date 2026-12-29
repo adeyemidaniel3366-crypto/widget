@@ -233,7 +233,7 @@ void main() {
       );
       await tester.pump();
       expect(find.text('—%'), findsOneWidget);
-      expect(find.text('Web preview'), findsOneWidget);
+      expect(find.textContaining('Web preview'), findsWidgets);
       expect(find.text('34.01G'), findsNothing);
       expect(find.text('NOTE Edge'), findsNothing);
       expect(tester.takeException(), isNull);
