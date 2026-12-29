@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/theme/appearance.dart';
+import '../../../core/theme/depth_button.dart';
 import '../../battery/battery_bridge.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_config.dart';
@@ -142,29 +143,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           Wrap(
             spacing: 10,
             children: [
-              for (final c in kAccentSeeds)
-                InkWell(
-                  onTap: () => setState(
-                    () => _config = _config.copyWith(accentArgb: c.toARGB32()),
-                  ),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: c,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: _config.accentArgb == c.toARGB32()
-                            ? Theme.of(context).colorScheme.onSurface
-                            : Colors.transparent,
-                        width: 3,
-                      ),
-                    ),
-                    child: _config.accentArgb == c.toARGB32()
-                        ? const Icon(Icons.check, color: Colors.white)
-                        : null,
-                  ),
+              AccentDots(
+                selectedArgb: _config.accentArgb,
+                onSelect: (c) => setState(
+                  () => _config = _config.copyWith(accentArgb: c.toARGB32()),
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -210,21 +194,22 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 24),
-          M3EButton.filled(
+          DepthButton(
+            expand: true,
+            icon: Icons.push_pin,
+            label: kIsWeb
+                ? 'Save (web preview)'
+                : design.nativeReady
+                ? 'Save and pin to home screen'
+                : 'Save to My widgets',
             onPressed: () => _save(pin: true),
-            icon: const Icon(Icons.push_pin),
-            label: Text(
-              kIsWeb
-                  ? 'Save (web preview)'
-                  : design.nativeReady
-                  ? 'Save and pin to home screen'
-                  : 'Save to My widgets',
-            ),
           ),
           const SizedBox(height: 10),
-          M3EButton.outlined(
+          DepthButton(
+            expand: true,
+            tone: DepthTone.raised,
+            label: 'Save only',
             onPressed: () => _save(pin: false),
-            label: const Text('Save only'),
           ),
         ],
       ),

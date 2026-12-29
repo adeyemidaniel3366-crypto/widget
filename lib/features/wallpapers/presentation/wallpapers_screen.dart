@@ -220,7 +220,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                   imageUrl: item.previewUrl,
                   fit: BoxFit.cover,
                   placeholder: (_, _) =>
-                      const ColoredBox(color: Color(0xFFE8E0F2)),
+                      const ColoredBox(color: Color(0xFFE7E1D6)),
                   errorWidget: (_, _, _) => const Icon(Icons.broken_image),
                 ),
                 Positioned(
@@ -273,7 +273,7 @@ class WallpaperDetailScreen extends ConsumerWidget {
             child: CachedNetworkImage(
               imageUrl: item.imageUrl,
               fit: BoxFit.cover,
-              placeholder: (_, _) => const ColoredBox(color: Color(0xFFE8E0F2)),
+              placeholder: (_, _) => const ColoredBox(color: Color(0xFFE7E1D6)),
               errorWidget: (_, _, _) =>
                   const Icon(Icons.broken_image, size: 48),
             ),

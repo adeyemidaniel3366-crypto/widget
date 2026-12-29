@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
 import '../core/theme/appearance.dart';
+import '../core/theme/expressive_theme.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/wallpapers/domain/wallpaper.dart';
@@ -84,37 +85,35 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(appearanceProvider);
-    final dark = settings.mode == AppearanceMode.oled;
-    final m3eData = dark
-        ? M3EThemeData.dark(seedColor: settings.seedColor)
-        : M3EThemeData.light(seedColor: settings.seedColor);
-    final scheme = ColorScheme.fromSeed(
-      seedColor: settings.seedColor,
-      brightness: dark ? Brightness.dark : Brightness.light,
-    );
-    final theme = ThemeData(
-      colorScheme: scheme,
-      scaffoldBackgroundColor: settings.scaffoldBackground,
-      useMaterial3: true,
-    );
+    final accent = sanitizeAccent(settings.seedColor);
+    final themed = settings.copyWith(seedColor: accent);
+    final followsSystem = settings.mode == AppearanceMode.system;
+    final m3eData = settings.isDarkMode
+        ? M3EThemeData.dark(seedColor: accent)
+        : M3EThemeData.light(seedColor: accent);
     return M3EMaterialApp(
       title: 'Widget',
       data: m3eData,
-      autoTheming: settings.mode == AppearanceMode.system,
-      dynamicColoring:
-          settings.mode == AppearanceMode.system && settings.dynamicColor,
+      // Colour comes from the neutral schemes below. Auto theming only
+      // follows light/dark in System mode — it no longer re-seeds purple.
+      autoTheming: followsSystem,
+      dynamicColoring: false,
+      initialTheme: switch (settings.mode) {
+        AppearanceMode.white => Brightness.light,
+        AppearanceMode.oled || AppearanceMode.translucent => Brightness.dark,
+        AppearanceMode.system => null,
+      },
       drawUnderSystemBars: true,
-      theme: theme,
-      darkTheme: theme,
+      theme: expressiveTheme(themed, dark: false),
+      darkTheme: expressiveTheme(themed, dark: true),
       appBuilder: (context, child) =>
-          _Backdrop(settings: settings, child: child!),
+          _Backdrop(settings: themed, child: child!),
       home: Router.withConfig(config: _router),
     );
   }
 }
 
-/// Translucent mode backdrop: gradient "wallpaper" + frosted blur
-/// in-app. Home-screen widgets simulate this without blur.
+/// Translucent mode backdrop: warm ink wash, not a purple gradient.
 class _Backdrop extends StatelessWidget {
   const _Backdrop({required this.settings, required this.child});
   final AppearanceSettings settings;
@@ -125,19 +124,16 @@ class _Backdrop extends StatelessWidget {
     if (settings.mode != AppearanceMode.translucent) return child;
     return Stack(
       children: [
-        Positioned.fill(
+        const Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  settings.seedColor,
-                  Color.alphaBlend(
-                    Colors.black.withValues(alpha: 0.35),
-                    settings.seedColor,
-                  ),
-                  const Color(0xFF101018),
+                  Color(0xFF2A241C),
+                  Color(0xFF1A2422),
+                  Color(0xFF101114),
                 ],
               ),
             ),
@@ -150,8 +146,8 @@ class _Backdrop extends StatelessWidget {
               sigmaY: settings.translucentBlur,
             ),
             child: ColoredBox(
-              color: Colors.white.withValues(
-                alpha: 1 - settings.translucentOpacity,
+              color: const Color(0xFF101114).withValues(
+                alpha: settings.translucentOpacity * 0.55,
               ),
             ),
           ),

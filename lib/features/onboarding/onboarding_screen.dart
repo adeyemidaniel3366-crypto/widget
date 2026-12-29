@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/theme/appearance.dart';
+import '../../core/theme/depth_button.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -135,16 +136,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 children: [
                   TextButton(onPressed: _finish, child: const Text('Skip')),
                   const Spacer(),
-                  FilledButton(
+                  DepthButton(
+                    label: _page == _pages.length - 1 ? 'Get started' : 'Next',
                     onPressed: _page == _pages.length - 1
                         ? _finish
                         : () => _controller.nextPage(
                             duration: const Duration(milliseconds: 350),
                             curve: Curves.easeOut,
                           ),
-                    child: Text(
-                      _page == _pages.length - 1 ? 'Get started' : 'Next',
-                    ),
                   ),
                 ],
               ),

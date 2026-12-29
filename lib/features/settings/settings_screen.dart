@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/theme/appearance.dart';
+import '../../core/theme/depth_button.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -13,6 +14,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appearanceProvider);
     final notifier = ref.read(appearanceProvider.notifier);
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -20,54 +22,35 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           Text('Appearance', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          RadioGroup<AppearanceMode>(
-            groupValue: settings.mode,
-            onChanged: (v) {
-              if (v != null) notifier.update(settings.copyWith(mode: v));
-            },
-            child: Column(
-              children: [
-                for (final mode in AppearanceMode.values)
-                  RadioListTile<AppearanceMode>(
-                    title: Text(mode.label),
-                    subtitle: Text(mode.description),
-                    value: mode,
-                  ),
-              ],
+          for (final mode in AppearanceMode.values) ...[
+            _ModeCard(
+              mode: mode,
+              selected: settings.mode == mode,
+              onTap: () => notifier.update(settings.copyWith(mode: mode)),
             ),
-          ),
+            const SizedBox(height: 8),
+          ],
           const SizedBox(height: 8),
           Text('Accent colour', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            children: [
-              for (final c in kAccentSeeds)
-                InkWell(
-                  onTap: () => notifier.update(settings.copyWith(seedColor: c)),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: c,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: settings.seedColor == c
-                            ? Theme.of(context).colorScheme.onSurface
-                            : Colors.transparent,
-                        width: 3,
-                      ),
-                    ),
-                    child: settings.seedColor == c
-                        ? const Icon(Icons.check, color: Colors.white)
-                        : null,
-                  ),
-                ),
-            ],
+          const SizedBox(height: 4),
+          Text(
+            'Warm and cool accents only — purple is not used.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          AccentDots(
+            selectedArgb: settings.seedColor.toARGB32(),
+            onSelect: (c) => notifier.update(settings.copyWith(seedColor: c)),
           ),
           SwitchListTile(
-            title: const Text('Dynamic colour'),
-            subtitle: const Text('Seed from your wallpaper in System mode'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Remember dynamic colour'),
+            subtitle: const Text(
+              'On Android, System mode can follow the wallpaper later. '
+              'The accent above is what this app paints now.',
+            ),
             value: settings.dynamicColor,
             onChanged: (v) =>
                 notifier.update(settings.copyWith(dynamicColor: v)),
@@ -99,6 +82,7 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(height: 40),
           Text('Data', style: Theme.of(context).textTheme.titleLarge),
           ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.cached),
             title: const Text('Clear wallpaper cache'),
             subtitle: const Text('Pixabay responses are cached for 24 hours'),
@@ -112,6 +96,7 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.favorite_border),
             title: const Text('Favourites & downloads'),
             onTap: () => context.push('/favourites'),
@@ -128,10 +113,74 @@ class SettingsScreen extends ConsumerWidget {
             'Download and set-wallpaper stay off until written permission is confirmed.\n\n'
             'Your widget settings, favourites and cache stay on this device. '
             'Permissions are requested only when a widget needs one. '
-            'Weather provider is not configured yet, so weather widgets show an '
-            'unavailable state instead of invented data.',
+            'Weather is shown as a sample face until a provider is chosen.',
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ModeCard extends StatelessWidget {
+  const _ModeCard({
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+  final AppearanceMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      elevation: selected ? 0 : 2,
+      shadowColor: const Color(0x55000000),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: selected ? scheme.primary : scheme.outlineVariant,
+          width: selected ? 1.6 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      mode.label,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      mode.description,
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                DepthButton(
+                  label: 'On',
+                  compact: true,
+                  onPressed: onTap,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

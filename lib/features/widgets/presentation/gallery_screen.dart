@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
+import '../../../core/theme/depth_button.dart';
 import '../domain/widget_catalog.dart';
 import 'widget_preview.dart';
 
@@ -20,6 +21,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   @override
   Widget build(BuildContext context) {
     final configs = ref.watch(widgetConfigsProvider);
+    final scheme = Theme.of(context).colorScheme;
     final designs = kWidgetCatalog
         .where(
           (d) =>
@@ -34,42 +36,55 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         children: [
           Text(
             '22 expressive widgets',
-            style: Theme.of(context).textTheme.headlineMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             kIsWeb
-                ? 'Web preview: customise any design here — pinning to a '
-                      'home screen works in the Android app. Battery Ring is '
-                      'live first; the rest are previews until their native phase.'
-                : 'Customise a design, then pin it to your home screen. '
-                      'Battery Ring is live first; the rest are previews until their native phase.',
-            style: Theme.of(context).textTheme.bodyMedium,
+                ? 'Each card is the home-screen face. Customise it here — '
+                      'pinning works in the Android app. Battery Ring is live.'
+                : 'Each card is the home-screen face. Customise it, then pin it. '
+                      'Battery Ring is live; the rest preview until their native phase.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           SearchBar(
             hintText: 'Search widgets',
             leading: const Icon(Icons.search),
+            elevation: const WidgetStatePropertyAll(0.0),
+            backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHigh),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+            ),
             onChanged: (v) => setState(() => _query = v),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ChoiceChip(
-                label: const Text('All'),
-                selected: _filter == null,
-                onSelected: (_) => setState(() => _filter = null),
-              ),
-              for (final c in WidgetCategory.values)
-                ChoiceChip(
-                  label: Text(c.label),
-                  selected: _filter == c,
-                  onSelected: (_) => setState(() => _filter = c),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                DepthButton(
+                  label: 'All',
+                  compact: true,
+                  tone: _filter == null ? DepthTone.accent : DepthTone.raised,
+                  onPressed: () => setState(() => _filter = null),
                 ),
-            ],
+                for (final c in WidgetCategory.values) ...[
+                  const SizedBox(width: 8),
+                  DepthButton(
+                    label: c.label,
+                    compact: true,
+                    tone: _filter == c ? DepthTone.accent : DepthTone.raised,
+                    onPressed: () => setState(() => _filter = c),
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           if (designs.isEmpty)
@@ -78,16 +93,27 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               child: Text('No widgets match that search.'),
             ),
           for (final design in designs) ...[
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => context.push('/editor/${design.id}'),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      WidgetPreview(
+            _GalleryTile(
+              onOpen: () => context.push('/editor/${design.id}'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(28),
+                      ),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: scheme.brightness == Brightness.dark
+                            ? const [Color(0xFF24211C), Color(0xFF14181A)]
+                            : const [Color(0xFFE7D7BE), Color(0xFFD5E2DC)],
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
+                      child: WidgetPreview(
                         design: design,
                         config:
                             configs[design.id] ??
@@ -95,38 +121,75 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                                 .read(widgetConfigsProvider.notifier)
                                 .configFor(design.id),
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              design.name,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                          if (design.nativeReady)
-                            const Chip(
-                              label: Text('Ready to pin'),
-                              avatar: Icon(Icons.push_pin, size: 16),
-                            )
-                          else
-                            const Chip(label: Text('Preview')),
-                        ],
-                      ),
-                      Text(
-                        '${design.tagline} · ${design.sizes.join(' · ')} · ${design.permissions}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                design.name,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${design.tagline} · ${design.sizes.join(' · ')}',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        DepthButton(
+                          label: design.nativeReady ? 'Pin' : 'Preview',
+                          icon: design.nativeReady
+                              ? Icons.push_pin
+                              : Icons.visibility_outlined,
+                          compact: true,
+                          tone: design.nativeReady
+                              ? DepthTone.accent
+                              : DepthTone.raised,
+                          onPressed: () => context.push('/editor/${design.id}'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 14),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _GalleryTile extends StatelessWidget {
+  const _GalleryTile({required this.child, required this.onOpen});
+  final Widget child;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onOpen, child: child),
     );
   }
 }
