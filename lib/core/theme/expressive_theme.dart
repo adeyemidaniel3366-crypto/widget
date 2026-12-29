@@ -54,7 +54,11 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
       ),
     ),
     cardTheme: CardThemeData(
-      color: scheme.surfaceContainerLow,
+      color: settings.mode == AppearanceMode.translucent
+          ? scheme.surfaceContainerLow.withValues(
+              alpha: (settings.translucentOpacity * 0.72).clamp(0.32, 0.78),
+            )
+          : scheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.zero,

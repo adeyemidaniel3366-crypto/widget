@@ -58,10 +58,17 @@ internal fun resolveGlancePalette(config: WidgetBaseConfig): GlancePalette {
     val dayFg = if (dayOnLight) Color(0xFF1C1B19) else Color(0xFFF4F1EA)
     val nightFg = if (nightOnLight) Color(0xFF1C1B19) else Color(0xFFF4F1EA)
 
+    val isTranslucent = config.background == null && config.mode == "translucent"
+    val effectiveOpacity = if (isTranslucent) {
+        (config.opacity * 0.62f).coerceIn(0.28f, 0.76f)
+    } else {
+        config.opacity
+    }
+
     return GlancePalette(
         frame = ColorProvider(
-            day = dayBg.copy(alpha = dayBg.alpha * config.opacity),
-            night = nightBg.copy(alpha = nightBg.alpha * config.opacity),
+            day = dayBg.copy(alpha = effectiveOpacity),
+            night = nightBg.copy(alpha = effectiveOpacity),
         ),
         fg = ColorProvider(day = dayFg, night = nightFg),
         muted = ColorProvider(

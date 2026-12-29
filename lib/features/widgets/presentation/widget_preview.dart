@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/appearance.dart';
@@ -76,32 +78,41 @@ class WidgetPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = Color(config.accentArgb);
     final (bg, fg, onLight) = _palette(context);
+    final isTranslucent = config.mode == AppearanceMode.translucent;
+    final fillAlpha = isTranslucent
+        ? (config.opacity * 0.52).clamp(0.24, 0.74)
+        : config.opacity;
     // Grow with accessibility text scaling (capped) so faces do not
     // overflow at 1.3-2x font sizes.
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     final noAnim = MediaQuery.disableAnimationsOf(context);
-    return AnimatedContainer(
+    final radius = BorderRadius.circular(config.cornerRadius);
+
+    final inner = AnimatedContainer(
       duration: noAnim ? Duration.zero : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       height: _baseHeight() * scale,
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: bg.withValues(alpha: config.opacity),
-        borderRadius: BorderRadius.circular(config.cornerRadius),
-        border: Border.all(color: fg.withValues(alpha: onLight ? 0.08 : 0.14)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.28),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: onLight ? 0.65 : 0.06),
-            blurRadius: 0,
-            offset: const Offset(0, 1),
-          ),
-        ],
+        color: isTranslucent ? null : bg.withValues(alpha: fillAlpha),
+        gradient: isTranslucent
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  bg.withValues(alpha: (fillAlpha + 0.10).clamp(0.24, 0.84)),
+                  bg.withValues(alpha: fillAlpha),
+                ],
+              )
+            : null,
+        borderRadius: radius,
+        border: Border.all(
+          width: isTranslucent ? 1.2 : 1.0,
+          color: isTranslucent
+              ? Colors.white.withValues(alpha: onLight ? 0.45 : 0.24)
+              : fg.withValues(alpha: onLight ? 0.08 : 0.14),
+        ),
       ),
       child: buildWidgetFace(
         design: design,
@@ -111,6 +122,34 @@ class WidgetPreview extends StatelessWidget {
         onLight: onLight,
         onContentChanged: onContentChanged,
       ),
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isTranslucent ? 0.22 : 0.28),
+            blurRadius: isTranslucent ? 20 : 16,
+            offset: const Offset(0, 8),
+          ),
+          if (!isTranslucent)
+            BoxShadow(
+              color: Colors.white.withValues(alpha: onLight ? 0.65 : 0.06),
+              blurRadius: 0,
+              offset: const Offset(0, 1),
+            ),
+        ],
+      ),
+      child: isTranslucent
+          ? ClipRRect(
+              borderRadius: radius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: inner,
+              ),
+            )
+          : inner,
     );
   }
 }

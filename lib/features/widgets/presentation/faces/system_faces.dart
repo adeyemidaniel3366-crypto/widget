@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/device/device_info.dart';
+import '../../../../core/platform/device_data.dart';
 import '../../domain/widget_catalog.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
@@ -114,8 +115,10 @@ Widget quickTogglesFace(
   String size,
   FaceUpdate update,
   DateTime now,
-  DeviceInfo device,
-) {
+  DeviceInfo device, {
+  DeviceSystemToggles systemToggles = const DeviceSystemToggles(),
+  VoidCallback? onSettingsChanged,
+}) {
   final tile = onLight
       ? Colors.white.withValues(alpha: 0.55)
       : Colors.black.withValues(alpha: 0.45);
@@ -142,15 +145,28 @@ Widget quickTogglesFace(
     child: child,
   );
 
-  Widget toggle(String key, IconData icon, String label) {
-    final on = cBool(c, key);
+  Widget toggle(String key, IconData icon, String label, {bool? liveState}) {
+    final on = liveState ?? cBool(c, key);
     return Expanded(
       child: Semantics(
         toggled: on,
         label: label,
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () => update({key: !on}),
+          onTap: () {
+            if (DeviceDataBridge.isAndroid &&
+                (key == 'wifi' ||
+                    key == 'bluetooth' ||
+                    key == 'location' ||
+                    key == 'data')) {
+              unawaited(
+                DeviceDataBridge.openSystemSettings(key)
+                    .then((_) => onSettingsChanged?.call()),
+              );
+            } else {
+              update({key: !on});
+            }
+          },
           child: box(
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -181,8 +197,18 @@ Widget quickTogglesFace(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              toggle('wifi', Icons.wifi, 'Wi-Fi'),
-              toggle('data', Icons.signal_cellular_alt, 'Data'),
+              toggle(
+                'wifi',
+                Icons.wifi,
+                'Wi-Fi',
+                liveState: systemToggles.wifi,
+              ),
+              toggle(
+                'data',
+                Icons.signal_cellular_alt,
+                'Data',
+                liveState: systemToggles.data,
+              ),
             ],
           ),
         ),
@@ -191,7 +217,12 @@ Widget quickTogglesFace(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               toggle('bluetooth', Icons.bluetooth, 'Bluetooth'),
-              toggle('location', Icons.location_on_outlined, 'Location'),
+              toggle(
+                'location',
+                Icons.location_on_outlined,
+                'Location',
+                liveState: systemToggles.location,
+              ),
             ],
           ),
         ),
@@ -206,8 +237,13 @@ Widget quickTogglesFace(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            toggle('wifi', Icons.wifi, 'Wi-Fi'),
-            toggle('data', Icons.signal_cellular_alt, 'Data'),
+            toggle('wifi', Icons.wifi, 'Wi-Fi', liveState: systemToggles.wifi),
+            toggle(
+              'data',
+              Icons.signal_cellular_alt,
+              'Data',
+              liveState: systemToggles.data,
+            ),
             Expanded(
               flex: 2,
               child: box(
@@ -266,7 +302,12 @@ Widget quickTogglesFace(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             toggle('bluetooth', Icons.bluetooth, 'Bluetooth'),
-            toggle('location', Icons.location_on_outlined, 'Location'),
+            toggle(
+              'location',
+              Icons.location_on_outlined,
+              'Location',
+              liveState: systemToggles.location,
+            ),
             Expanded(
               flex: 2,
               child: box(
@@ -434,6 +475,7 @@ Widget appShortcutsFace(
 ) {
   final apps = cStrings(c, 'apps');
   final icons = cStrings(c, 'icons');
+  final packages = cStrings(c, 'packages');
   final shown = apps.isEmpty ? ['Phone'] : apps;
   final fallbackIcons = kShortcutIconMap.values.toList();
 
@@ -441,15 +483,23 @@ Widget appShortcutsFace(
     final iconKey = i < icons.length ? icons[i] : '';
     final iconData =
         kShortcutIconMap[iconKey] ?? fallbackIcons[i % fallbackIcons.length];
+    final pkg = i < packages.length ? packages[i].trim() : '';
     return InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: () {
+      onTap: () async {
+        if (pkg.isNotEmpty) {
+          final launched = await DeviceDataBridge.launchApp(pkg);
+          if (launched) return;
+        }
+        if (!context.mounted) return;
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
               content: Text(
-                '“${shown[i]}” is a visual shortcut preview. App launching is not connected yet.',
+                pkg.isNotEmpty
+                    ? 'Could not launch ${shown[i]} ($pkg) on this platform.'
+                    : 'Pick an installed app for “${shown[i]}” in the editor.',
               ),
             ),
           );

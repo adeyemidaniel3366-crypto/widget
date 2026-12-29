@@ -114,6 +114,36 @@ class OpenMeteoWeatherService implements WeatherService {
       final place = first['name'] as String? ?? query;
       if (lat == null || lon == null) return null;
 
+      return fetchByCoordinates(lat, lon, placeName: place, cacheKey: cacheKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fetch live weather directly from device GPS/network coordinates.
+  Future<DetailedWeatherReading?> fetchByCoordinates(
+    double lat,
+    double lon, {
+    String? placeName,
+    String? cacheKey,
+  }) async {
+    final key =
+        cacheKey ??
+        'weather_${lat.toStringAsFixed(2)}_${lon.toStringAsFixed(2)}';
+    final cachedRaw = await _storage.readCache(key);
+    if (cachedRaw != null) {
+      try {
+        final decoded = DetailedWeatherReading.fromJson(
+          (jsonDecode(cachedRaw) as Map).cast<String, Object?>(),
+        );
+        if (decoded != null &&
+            DateTime.now().difference(decoded.fetchedAt).inMinutes < 30) {
+          return decoded;
+        }
+      } catch (_) {}
+    }
+
+    try {
       final forecast = await _dio.get<Map<String, Object?>>(
         'https://api.open-meteo.com/v1/forecast',
         queryParameters: {
@@ -138,8 +168,8 @@ class OpenMeteoWeatherService implements WeatherService {
       final code = (current['weather_code'] as num?)?.toInt() ?? 0;
       if (temp == null) return null;
 
-      double pickDaily(String key, double fallback) {
-        final list = daily?[key];
+      double pickDaily(String k, double fallback) {
+        final list = daily?[k];
         if (list is List && list.isNotEmpty && list.first is num) {
           return (list.first as num).toDouble();
         }
@@ -172,12 +202,12 @@ class OpenMeteoWeatherService implements WeatherService {
         temperatureC: temp,
         condition: wmoCondition(code),
         fetchedAt: DateTime.now(),
-        place: place,
+        place: placeName ?? 'Current location',
         highC: pickDaily('temperature_2m_max', temp),
         lowC: pickDaily('temperature_2m_min', temp),
         hourly: hourlySlots,
       );
-      await _storage.writeCache(cacheKey, jsonEncode(reading.toJson()));
+      await _storage.writeCache(key, jsonEncode(reading.toJson()));
       return reading;
     } catch (_) {
       return null;

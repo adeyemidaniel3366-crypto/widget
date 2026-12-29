@@ -174,15 +174,45 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   @override
   Widget build(BuildContext context) {
     final design = widgetById(_config.widgetId);
+    final scheme = Theme.of(context).colorScheme;
     final previewPane = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        WidgetPreview(
-          design: design,
-          config: _config,
-          onContentChanged: (content) =>
-              setState(() => _config = _config.copyWith(content: content)),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(32),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: scheme.brightness == Brightness.dark
+                  ? [
+                      Color.lerp(
+                        const Color(0xFF24211C),
+                        Color(_config.accentArgb),
+                        0.16,
+                      )!,
+                      const Color(0xFF14181A),
+                    ]
+                  : [
+                      Color.lerp(
+                        const Color(0xFFE7D7BE),
+                        Color(_config.accentArgb),
+                        0.18,
+                      )!,
+                      const Color(0xFFD5E2DC),
+                    ],
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: WidgetPreview(
+              design: design,
+              config: _config,
+              onContentChanged: (content) =>
+                  setState(() => _config = _config.copyWith(content: content)),
+            ),
+          ),
         ),
         const SizedBox(height: 8),
         Text(
