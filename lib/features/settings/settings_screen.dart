@@ -107,7 +107,8 @@ class SettingsScreen extends ConsumerWidget {
             'Download and set-wallpaper stay off until written permission is confirmed.\n\n'
             'Your widget settings, favourites and cache stay on this device. '
             'Permissions are requested only when a widget needs one. '
-            'Weather shows values you type in its editor until a provider is chosen.',
+            'Fetching live weather sends the city or location you choose to '
+            'Open-Meteo; you can type the values yourself instead.',
           ),
           const Divider(height: 40),
           Text('About', style: Theme.of(context).textTheme.titleLarge),
@@ -199,7 +200,8 @@ class _ModeCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (selected) Icon(Icons.check_circle, color: scheme.primary),
+                if (selected)
+                  Icon(Icons.check_circle, color: scheme.onPrimaryContainer),
               ],
             ),
           ),

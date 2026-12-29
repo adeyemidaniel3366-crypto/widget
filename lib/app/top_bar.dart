@@ -11,12 +11,16 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.subtitle,
     this.actions = const [],
     this.leading,
+    this.maxWidth = kContentMaxWidth,
   });
 
   final String title;
   final String? subtitle;
   final List<Widget> actions;
   final Widget? leading;
+
+  /// Match the width of the body below so their edges line up.
+  final double maxWidth;
 
   @override
   Size get preferredSize => Size.fromHeight(subtitle == null ? 64 : 78);
@@ -31,7 +35,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         bottom: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: Row(
@@ -110,15 +114,20 @@ const double kContentMaxWidth = 780;
 /// (heightFactor: 1), width is forced to the available width up to
 /// [kContentMaxWidth], centred horizontally.
 class ContentWidth extends StatelessWidget {
-  const ContentWidth({super.key, required this.child});
+  const ContentWidth({
+    super.key,
+    required this.child,
+    this.maxWidth = kContentMaxWidth,
+  });
   final Widget child;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.topCenter,
     heightFactor: 1,
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
+      constraints: BoxConstraints(maxWidth: maxWidth),
       child: SizedBox(width: double.infinity, child: child),
     ),
   );

@@ -23,7 +23,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     (
       Icons.widgets,
       'Welcome to Material 0',
-      '22 expressive widgets — clock, battery, tasks, photos, habits and more. Customise colours, content, opacity and corners. Battery Ring and Pinned Note pin to your home screen today; every face works in the app.',
+      '22 expressive widgets — clock, battery, tasks, photos, habits and more. Customise colours, content, opacity and corners. Battery, tasks, notes, quotes, countdowns and habits can go on your Android home screen today; every widget works in the app.',
     ),
     (
       Icons.wallpaper,
@@ -33,7 +33,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     (
       Icons.palette,
       'Four ways to look',
-      'Pure white, true OLED black, frosted translucent, or follow your phone with dynamic colour.',
+      'Pure white, true OLED black, frosted translucent, or follow your phone — with any accent colour you like.',
     ),
   ];
 
@@ -62,68 +62,72 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 onPageChanged: (i) => setState(() => _page = i),
                 itemBuilder: (context, i) {
                   final (icon, title, body) = _pages[i];
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.all(32),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 560),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (i == 0)
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 360),
-                              child: WidgetPreview(
-                                design: widgetById('battery_ring'),
-                                config: const WidgetConfig(
-                                  widgetId: 'battery_ring',
+                  return Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(32),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (i == 0)
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 360,
+                                ),
+                                child: WidgetPreview(
+                                  design: widgetById('battery_ring'),
+                                  config: const WidgetConfig(
+                                    widgetId: 'battery_ring',
+                                  ),
+                                ),
+                              )
+                            else
+                              Container(
+                                width: 120,
+                                height: 120,
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer,
+                                  borderRadius: BorderRadius.circular(40),
+                                ),
+                                child: Icon(
+                                  icon,
+                                  size: 56,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onPrimaryContainer,
                                 ),
                               ),
-                            )
-                          else
-                            Container(
-                              width: 120,
-                              height: 120,
-                              decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primaryContainer,
-                                borderRadius: BorderRadius.circular(40),
-                              ),
-                              child: Icon(
-                                icon,
-                                size: 56,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer,
-                              ),
+                            const SizedBox(height: 28),
+                            Text(
+                              title,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(fontWeight: FontWeight.w800),
                             ),
-                          const SizedBox(height: 28),
-                          Text(
-                            title,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.headlineMedium
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(body, textAlign: TextAlign.center),
-                          if (i == 2) ...[
-                            const SizedBox(height: 24),
-                            Wrap(
-                              spacing: 8,
-                              alignment: WrapAlignment.center,
-                              children: [
-                                for (final m in AppearanceMode.values)
-                                  ChoiceChip(
-                                    label: Text(m.label),
-                                    selected: settings.mode == m,
-                                    onSelected: (_) => ref
-                                        .read(appearanceProvider.notifier)
-                                        .update(settings.copyWith(mode: m)),
-                                  ),
-                              ],
-                            ),
+                            const SizedBox(height: 12),
+                            Text(body, textAlign: TextAlign.center),
+                            if (i == 2) ...[
+                              const SizedBox(height: 24),
+                              Wrap(
+                                spacing: 8,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  for (final m in AppearanceMode.values)
+                                    ChoiceChip(
+                                      label: Text(m.label),
+                                      selected: settings.mode == m,
+                                      onSelected: (_) => ref
+                                          .read(appearanceProvider.notifier)
+                                          .update(settings.copyWith(mode: m)),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   );

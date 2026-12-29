@@ -4,6 +4,31 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- Editor: the preview stays pinned while controls scroll on phones, the
+  colour sliders sit behind "Mix a colour", and the actions are now
+  "Save" and "Add to home screen" / "Add to My widgets".
+- Gallery: shorter header, standard filter chips, no blank space under
+  desktop cards. 2x2 widgets preview as squares.
+- My widgets: Duplicate and Reset moved to a menu; a duplicate appears
+  next to its original and Reset can be undone.
+- Wallpapers hides search and filters while no photo source is set up.
+
+### Fixed
+- The app now uses the exact accent colour picked in Settings; amber
+  used to appear as brown on buttons, sliders and navigation.
+- Text on accent and custom backgrounds picks the more readable of
+  dark ink and white (in-app and in native widgets).
+- Raised buttons no longer stay pressed in after a tap.
+- Messages with an action (such as Undo) dismiss themselves again.
+- The editor has a way back when opened from a link or refresh.
+- Saving a duplicated widget no longer replaces the original's content
+  on the home screen unless you choose to add it there.
+- Corrected outdated text about which widgets reach the home screen,
+  permissions and live weather.
+
 ## [1.3.0] - 2026-12-29
 
 ### Changed

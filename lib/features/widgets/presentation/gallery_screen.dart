@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +19,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   WidgetCategory? _filter;
   bool _nativeOnly = false;
   String _query = '';
+  static final _nativeCount = kWidgetCatalog.where((w) => w.nativeReady).length;
   final _searchController = TextEditingController();
 
   @override
@@ -46,9 +46,10 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         )
         .toList();
     return Scaffold(
-      appBar: const AppTopBar(
+      appBar: AppTopBar(
         title: 'Material 0',
-        subtitle: '22 expressive widgets — tap a face, it works',
+        subtitle:
+            '${kWidgetCatalog.length} widgets · $_nativeCount for your home screen',
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -68,16 +69,6 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        kIsWeb
-                            ? 'Each card is the home-screen face. Customise it here — '
-                                  'pinning works in the Android app. Battery Ring and Pinned Note are live.'
-                            : 'Each card is the home-screen face. Customise it, then pin it. '
-                                  'Battery Ring and Pinned Note are live; the rest preview until their native phase.',
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 16),
                       SearchBar(
                         controller: _searchController,
                         hintText: 'Search widgets',
@@ -106,52 +97,27 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         onChanged: (v) => setState(() => _query = v),
                       ),
                       const SizedBox(height: 12),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            DepthButton(
-                              label: 'All',
-                              compact: true,
-                              tone: (!_nativeOnly && _filter == null)
-                                  ? DepthTone.accent
-                                  : DepthTone.raised,
-                              onPressed: () => setState(() {
-                                _nativeOnly = false;
-                                _filter = null;
-                              }),
-                            ),
-                            const SizedBox(width: 8),
-                            DepthButton(
-                              label:
-                                  'Pins live (${kWidgetCatalog.where((w) => w.nativeReady).length})',
-                              compact: true,
-                              tone: _nativeOnly
-                                  ? DepthTone.accent
-                                  : DepthTone.raised,
-                              onPressed: () =>
-                                  setState(() => _nativeOnly = !_nativeOnly),
-                            ),
-                            for (final c in WidgetCategory.values) ...[
-                              const SizedBox(width: 8),
-                              DepthButton(
-                                label: c.label,
-                                compact: true,
-                                tone: _filter == c
-                                    ? DepthTone.accent
-                                    : DepthTone.raised,
-                                onPressed: () => setState(
-                                  () => _filter = _filter == c ? null : c,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
                     ],
                   ),
                 ),
+              ),
+              // Edge to edge, so chips scroll off the screen rather than
+              // being cut at the page margin.
+              SliverToBoxAdapter(
+                child: columns == 1
+                    ? SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                        child: Row(spacing: 8, children: _filterChips()),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: _filterChips(),
+                        ),
+                      ),
               ),
               if (designs.isEmpty)
                 SliverToBoxAdapter(
@@ -184,26 +150,28 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               else
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-                  sliver: columns == 1
-                      ? SliverList.builder(
-                          itemCount: designs.length,
-                          itemBuilder: (context, i) => Padding(
-                            padding: const EdgeInsets.only(bottom: 14),
-                            child: _tile(context, designs[i], configs),
-                          ),
-                        )
-                      : SliverGrid.builder(
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                mainAxisSpacing: 14,
-                                crossAxisSpacing: 14,
-                                mainAxisExtent: 340 + (60 * scale),
-                              ),
-                          itemCount: designs.length,
-                          itemBuilder: (context, i) =>
-                              _tile(context, designs[i], configs),
-                        ),
+                  // Rows size to their content; a fixed-height grid left
+                  // a large blank area under every card.
+                  sliver: SliverList.builder(
+                    itemCount: (designs.length / columns).ceil(),
+                    itemBuilder: (context, row) => Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: columns == 1
+                          ? _tile(context, designs[row], configs)
+                          : Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 14,
+                              children: [
+                                for (var i = row * 2; i < row * 2 + 2; i++)
+                                  Expanded(
+                                    child: i < designs.length
+                                        ? _tile(context, designs[i], configs)
+                                        : const SizedBox(),
+                                  ),
+                              ],
+                            ),
+                    ),
+                  ),
                 ),
             ],
           );
@@ -211,6 +179,28 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       ),
     );
   }
+
+  List<Widget> _filterChips() => [
+    ChoiceChip(
+      label: const Text('All'),
+      selected: !_nativeOnly && _filter == null,
+      onSelected: (_) => setState(() {
+        _nativeOnly = false;
+        _filter = null;
+      }),
+    ),
+    ChoiceChip(
+      label: Text('Home screen ($_nativeCount)'),
+      selected: _nativeOnly,
+      onSelected: (v) => setState(() => _nativeOnly = v),
+    ),
+    for (final c in WidgetCategory.values)
+      ChoiceChip(
+        label: Text(c.label),
+        selected: _filter == c,
+        onSelected: (v) => setState(() => _filter = v ? c : null),
+      ),
+  ];
 
   Widget _tile(
     BuildContext context,
@@ -285,10 +275,10 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
-                                  'Pins live',
+                                  'Home screen',
                                   style: TextStyle(
                                     color: scheme.onPrimaryContainer,
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
@@ -298,9 +288,14 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${design.tagline} · ${design.sizes.join(' · ')}',
+                          design.tagline,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                        Text(
+                          design.sizes.join('  ·  ').replaceAll('x', '×'),
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: scheme.onSurfaceVariant),
                         ),
@@ -309,10 +304,8 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   ),
                   const SizedBox(width: 8),
                   DepthButton(
-                    label: design.nativeReady ? 'Pin…' : 'Edit',
-                    icon: design.nativeReady
-                        ? Icons.push_pin
-                        : Icons.visibility_outlined,
+                    label: design.nativeReady ? 'Add' : 'Edit',
+                    icon: design.nativeReady ? Icons.add : Icons.edit_outlined,
                     compact: true,
                     tone: design.nativeReady
                         ? DepthTone.accent

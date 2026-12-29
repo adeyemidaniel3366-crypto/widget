@@ -53,8 +53,8 @@ internal fun resolveGlancePalette(config: WidgetBaseConfig): GlancePalette {
         else -> Color(0xFF0E0F12)
     }
 
-    val dayOnLight = dayBg.luminance() > 0.45f
-    val nightOnLight = nightBg.luminance() > 0.45f
+    val dayOnLight = dayBg.luminance() > 0.194f
+    val nightOnLight = nightBg.luminance() > 0.194f
     val dayFg = if (dayOnLight) Color(0xFF1C1B19) else Color(0xFFF4F1EA)
     val nightFg = if (nightOnLight) Color(0xFF1C1B19) else Color(0xFFF4F1EA)
 

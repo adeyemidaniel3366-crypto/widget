@@ -5,9 +5,7 @@ import 'appearance.dart';
 ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
   final accent = settings.seedColor;
   final scheme = dark ? _dark(accent) : _light(accent);
-  final onAccent = accent.computeLuminance() > 0.45
-      ? const Color(0xFF1A1203)
-      : Colors.white;
+  final onAccent = readableOn(accent);
   final radius = const RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(20)),
   );
@@ -74,7 +72,9 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
       checkmarkColor: onAccent,
       secondarySelectedColor: accent,
       labelStyle: TextStyle(
-        color: scheme.onSurface,
+        color: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? onAccent : scheme.onSurface,
+        ),
         fontWeight: FontWeight.w700,
       ),
       secondaryLabelStyle: TextStyle(
@@ -92,6 +92,20 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
       style: TextButton.styleFrom(
         foregroundColor: scheme.onSurface,
         textStyle: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    ),
+    // Focus uses ink, not the accent: a light accent (amber, white) is
+    // unreadable as label text on a light surface.
+    inputDecorationTheme: InputDecorationTheme(
+      floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+        (s) => TextStyle(
+          color: s.contains(WidgetState.error)
+              ? scheme.error
+              : scheme.onSurfaceVariant,
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderSide: BorderSide(color: scheme.onSurface, width: 2),
       ),
     ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant),
@@ -140,15 +154,16 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
 }
 
 ColorScheme _dark(Color accent) {
-  final onAccent = accent.computeLuminance() > 0.45
-      ? const Color(0xFF1A1203)
-      : Colors.white;
+  final onAccent = readableOn(accent);
   return ColorScheme(
     brightness: Brightness.dark,
     primary: accent,
     onPrimary: onAccent,
-    primaryContainer: const Color(0xFF3A2E14),
-    onPrimaryContainer: const Color(0xFFFFE7B8),
+    primaryContainer: Color.alphaBlend(
+      accent.withValues(alpha: 0.26),
+      const Color(0xFF1C1D22),
+    ),
+    onPrimaryContainer: const Color(0xFFF4F1EA),
     secondary: const Color(0xFFD7CBB8),
     onSecondary: const Color(0xFF241E16),
     secondaryContainer: const Color(0xFF3A342C),
@@ -181,15 +196,16 @@ ColorScheme _dark(Color accent) {
 }
 
 ColorScheme _light(Color accent) {
-  final onAccent = accent.computeLuminance() > 0.45
-      ? const Color(0xFF1A1203)
-      : Colors.white;
+  final onAccent = readableOn(accent);
   return ColorScheme(
     brightness: Brightness.light,
     primary: accent,
     onPrimary: onAccent,
-    primaryContainer: const Color(0xFFFFE7B8),
-    onPrimaryContainer: const Color(0xFF3A2A00),
+    primaryContainer: Color.alphaBlend(
+      accent.withValues(alpha: 0.26),
+      const Color(0xFFFFFBF6),
+    ),
+    onPrimaryContainer: const Color(0xFF1C1B19),
     secondary: const Color(0xFF5C5348),
     onSecondary: const Color(0xFFFFFBF6),
     secondaryContainer: const Color(0xFFEDE4D6),

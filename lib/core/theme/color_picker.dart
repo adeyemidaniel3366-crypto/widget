@@ -40,6 +40,7 @@ class _AnyColorPickerState extends State<AnyColorPicker> {
 
   String? _hexError;
   bool _hexFocused = false;
+  bool _showSliders = false;
 
   @override
   void didUpdateWidget(AnyColorPicker old) {
@@ -129,42 +130,48 @@ class _AnyColorPickerState extends State<AnyColorPicker> {
           selectedArgb: widget.color.toARGB32(),
           onSelect: widget.onChanged,
         ),
-        const SizedBox(height: 6),
-        _slider(
-          'Hue',
-          hsv.hue,
-          360,
-          (v) => _setHsv(hue: v),
-          gradient: const [
-            Color(0xFFFF0000),
-            Color(0xFFFFFF00),
-            Color(0xFF00FF00),
-            Color(0xFF00FFFF),
-            Color(0xFF0000FF),
-            Color(0xFFFF00FF),
-            Color(0xFFFF0000),
-          ],
+        TextButton.icon(
+          onPressed: () => setState(() => _showSliders = !_showSliders),
+          icon: Icon(_showSliders ? Icons.expand_less : Icons.tune, size: 18),
+          label: Text(_showSliders ? 'Hide colour mixer' : 'Mix a colour'),
         ),
-        _slider(
-          'Saturation',
-          hsv.saturation,
-          1,
-          (v) => _setHsv(saturation: v),
-          gradient: [
-            HSVColor.fromAHSV(1, hsv.hue, 0, hsv.value).toColor(),
-            HSVColor.fromAHSV(1, hsv.hue, 1, hsv.value).toColor(),
-          ],
-        ),
-        _slider(
-          'Brightness',
-          hsv.value,
-          1,
-          (v) => _setHsv(value: v),
-          gradient: [
-            Colors.black,
-            HSVColor.fromAHSV(1, hsv.hue, hsv.saturation, 1).toColor(),
-          ],
-        ),
+        if (_showSliders) ...[
+          _slider(
+            'Hue',
+            hsv.hue,
+            360,
+            (v) => _setHsv(hue: v),
+            gradient: const [
+              Color(0xFFFF0000),
+              Color(0xFFFFFF00),
+              Color(0xFF00FF00),
+              Color(0xFF00FFFF),
+              Color(0xFF0000FF),
+              Color(0xFFFF00FF),
+              Color(0xFFFF0000),
+            ],
+          ),
+          _slider(
+            'Saturation',
+            hsv.saturation,
+            1,
+            (v) => _setHsv(saturation: v),
+            gradient: [
+              HSVColor.fromAHSV(1, hsv.hue, 0, hsv.value).toColor(),
+              HSVColor.fromAHSV(1, hsv.hue, 1, hsv.value).toColor(),
+            ],
+          ),
+          _slider(
+            'Brightness',
+            hsv.value,
+            1,
+            (v) => _setHsv(value: v),
+            gradient: [
+              Colors.black,
+              HSVColor.fromAHSV(1, hsv.hue, hsv.saturation, 1).toColor(),
+            ],
+          ),
+        ],
         if (widget.contrastAgainst != null &&
             contrastRatio(
                   widget.color.toARGB32(),

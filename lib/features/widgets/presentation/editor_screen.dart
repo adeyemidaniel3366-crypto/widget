@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -89,7 +90,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final target = design.nativeReady
         ? nativeWidgetTarget(_config.widgetId)
         : null;
-    if (target != null) {
+    // Android widgets share one saved snapshot per design, so quietly
+    // saving a copy must not replace what is already on the home screen.
+    final isCopy = _config.instanceId != _config.widgetId;
+    if (target != null && (pin || !isCopy)) {
       final bridge = NativeWidgetBridge(target);
       await bridge.publishConfig(_config);
       if (!mounted) return;
@@ -107,9 +111,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           SnackBar(
             content: Text(
               kIsWeb
-                  ? 'Saved in this browser. Pin it from the Android app.'
+                  ? 'Saved in this browser.'
                   : 'Saved. Your home-screen widget will update.',
             ),
+            persist: false,
+            action: pin ? _viewAction() : null,
           ),
         );
     } else {
@@ -118,14 +124,19 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              pin
-                  ? '${design.name} saved to My widgets. '
-                        'Its native home-screen version lands in a later phase.'
-                  : '${design.name} configuration saved.',
+              pin ? '${design.name} added to My widgets.' : 'Changes saved.',
             ),
+            persist: false,
+            action: pin ? _viewAction() : null,
           ),
         );
     }
+  }
+
+  SnackBarAction? _viewAction() {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return null;
+    return SnackBarAction(label: 'View', onPressed: () => router.go('/my'));
   }
 
   Future<void> _manualInstructions(String name) => showDialog<void>(
@@ -214,20 +225,32 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          kIsWeb
-              ? 'Web preview — customise and save here; pinning to a '
-                    'home screen works in the Android app.'
-              : design.nativeReady
-              ? 'Live preview. Saving updates the pinned widget.'
-              : 'Preview only for now — native pinning for ${design.name} is a later phase.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
       ],
     );
+    final previewNote = Text(
+      kIsWeb
+          ? 'You are in the web preview. Adding widgets to a home '
+                'screen works in the Android app.'
+          : !design.nativeReady
+          ? '${design.name} works inside the app. It cannot be added to '
+                'the home screen yet.'
+          : _config.instanceId != _config.widgetId
+          ? 'This is a copy. Adding it to the home screen replaces the '
+                'content of any ${design.name} widget already there.'
+          : 'Saving also updates this widget on your home screen.',
+      style: Theme.of(context).textTheme.bodySmall,
+    );
+
+    final inMyWidgets = ref
+        .watch(myWidgetsProvider)
+        .contains(_config.instanceId);
+    final canPin = design.nativeReady && !kIsWeb;
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    final frameWidth = wide ? 1080.0 : kContentMaxWidth;
 
     final controlsList = <Widget>[
+      previewNote,
+      const SizedBox(height: 16),
       TextField(
         controller: _labelController,
         decoration: InputDecoration(
@@ -357,14 +380,27 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       },
       child: Scaffold(
         appBar: AppTopBar(
-          title: 'Edit ${design.name}',
+          title: _config.label ?? design.name,
           subtitle: design.nativeReady
-              ? 'Native widget — pins on Android'
-              : 'Functional preview — native pinning is a later phase',
+              ? 'Works on your Android home screen'
+              : 'In-app widget',
+          maxWidth: frameWidth,
+          // Opened by link or refresh there is nothing to pop, so offer
+          // a way home instead of a dead end.
+          leading: Navigator.of(context).canPop()
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: 'All widgets',
+                  onPressed: () async {
+                    if (_dirty && !await _confirmDiscard()) return;
+                    if (context.mounted) context.go('/');
+                  },
+                ),
         ),
         body: LayoutBuilder(
           builder: (context, constraints) {
-            if (constraints.maxWidth >= 760) {
+            if (wide) {
               return Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1080),
@@ -390,19 +426,57 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 ),
               );
             }
+            // Short windows (landscape) have no room to pin the preview.
+            // Uses the window, not the body, so opening the keyboard
+            // never restructures the page and drops text focus.
+            if (MediaQuery.sizeOf(context).height < 560) {
+              return ContentWidth(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  children: [
+                    previewPane,
+                    const SizedBox(height: 12),
+                    ...controlsList,
+                  ],
+                ),
+              );
+            }
+            // The preview stays put while the controls scroll, so every
+            // change is visible as it is made.
             return ContentWidth(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              child: Column(
                 children: [
-                  previewPane,
-                  const SizedBox(height: 20),
-                  ...controlsList,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * 0.42,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width:
+                              constraints.maxWidth.clamp(0, kContentMaxWidth) -
+                              32,
+                          child: previewPane,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                      children: controlsList,
+                    ),
+                  ),
                 ],
               ),
             );
           },
         ),
         bottomNavigationBar: ContentWidth(
+          maxWidth: frameWidth,
           child: SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -411,25 +485,32 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   Expanded(
                     child: DepthButton(
                       expand: true,
-                      tone: DepthTone.raised,
-                      label: _dirty ? 'Save only •' : 'Save only',
-                      onPressed: _saving ? null : () => _save(pin: false),
+                      // The only action left once it is in My widgets.
+                      tone: _dirty && inMyWidgets && !canPin
+                          ? DepthTone.accent
+                          : DepthTone.raised,
+                      label: _dirty ? 'Save' : 'Saved',
+                      onPressed: _saving || !_dirty
+                          ? null
+                          : () => _save(pin: false),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: DepthButton(
-                      expand: true,
-                      icon: Icons.push_pin,
-                      label: kIsWeb
-                          ? 'Save (web preview)'
-                          : design.nativeReady
-                          ? 'Save and pin'
-                          : 'Save to My widgets',
-                      onPressed: _saving ? null : () => _save(pin: true),
+                  if (canPin || !inMyWidgets) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: DepthButton(
+                        expand: true,
+                        icon: canPin
+                            ? Icons.add_to_home_screen
+                            : Icons.bookmark_add_outlined,
+                        label: canPin
+                            ? 'Add to home screen'
+                            : 'Add to My widgets',
+                        onPressed: _saving ? null : () => _save(pin: true),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

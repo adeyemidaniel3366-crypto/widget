@@ -98,70 +98,72 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SearchBar(
-                  hintText: 'Search wallpapers',
-                  leading: const Icon(Icons.search),
-                  onChanged: _onQuery,
-                ),
-                const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Popular'),
-                        selected: _order == WallpaperOrder.popular,
-                        onSelected: (_) {
-                          _order = WallpaperOrder.popular;
-                          unawaited(_load(reset: true));
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      ChoiceChip(
-                        label: const Text('Latest'),
-                        selected: _order == WallpaperOrder.latest,
-                        onSelected: (_) {
-                          _order = WallpaperOrder.latest;
-                          unawaited(_load(reset: true));
-                        },
-                      ),
-                      const SizedBox(width: 16),
-                      ChoiceChip(
-                        label: const Text('All categories'),
-                        selected: _category == null,
-                        onSelected: (_) {
-                          _category = null;
-                          unawaited(_load(reset: true));
-                        },
-                      ),
-                      for (final c in kWallpaperCategories) ...[
-                        const SizedBox(width: 8),
+          // Search and filters cannot do anything without a source.
+          if (_result is! WallpaperNotConfigured)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SearchBar(
+                    hintText: 'Search wallpapers',
+                    leading: const Icon(Icons.search),
+                    onChanged: _onQuery,
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
                         ChoiceChip(
-                          label: Text(c),
-                          selected: _category == c,
+                          label: const Text('Popular'),
+                          selected: _order == WallpaperOrder.popular,
                           onSelected: (_) {
-                            _category = c;
+                            _order = WallpaperOrder.popular;
                             unawaited(_load(reset: true));
                           },
                         ),
+                        const SizedBox(width: 8),
+                        ChoiceChip(
+                          label: const Text('Latest'),
+                          selected: _order == WallpaperOrder.latest,
+                          onSelected: (_) {
+                            _order = WallpaperOrder.latest;
+                            unawaited(_load(reset: true));
+                          },
+                        ),
+                        const SizedBox(width: 16),
+                        ChoiceChip(
+                          label: const Text('All categories'),
+                          selected: _category == null,
+                          onSelected: (_) {
+                            _category = null;
+                            unawaited(_load(reset: true));
+                          },
+                        ),
+                        for (final c in kWallpaperCategories) ...[
+                          const SizedBox(width: 8),
+                          ChoiceChip(
+                            label: Text(c),
+                            selected: _category == c,
+                            onSelected: (_) {
+                              _category = c;
+                              unawaited(_load(reset: true));
+                            },
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                // Visible credit wherever results appear (Pixabay rules).
-                Text(
-                  source.creditLabel,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  // Visible credit wherever results appear (Pixabay rules).
+                  Text(
+                    source.creditLabel,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
-          ),
           Expanded(child: _body()),
         ],
       ),

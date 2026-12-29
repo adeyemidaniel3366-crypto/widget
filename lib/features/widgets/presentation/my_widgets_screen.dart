@@ -26,7 +26,7 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
     return Scaffold(
       appBar: AppTopBar(
         title: 'My widgets',
-        subtitle: 'Your saved, functional widgets',
+        subtitle: 'Your saved widgets',
         actions: [
           if (ids.isNotEmpty)
             IconButton(
@@ -122,6 +122,13 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                                   tooltip: 'Remove $displayTitle',
                                   onPressed: () => _remove(context, index, id),
                                 ),
+                                _moreMenu(
+                                  context,
+                                  index,
+                                  id,
+                                  config,
+                                  displayTitle,
+                                ),
                               ],
                             )
                           : Column(
@@ -162,57 +169,6 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                                         ],
                                       ),
                                     ),
-                                    IconButton(
-                                      icon: const Icon(Icons.copy_all_outlined),
-                                      tooltip: 'Duplicate $displayTitle',
-                                      onPressed: () {
-                                        final copy = ref
-                                            .read(
-                                              widgetConfigsProvider.notifier,
-                                            )
-                                            .duplicate(
-                                              config,
-                                              label: '$displayTitle (copy)',
-                                            );
-                                        ref
-                                            .read(myWidgetsProvider.notifier)
-                                            .add(copy.instanceId);
-                                        ScaffoldMessenger.of(context)
-                                          ..hideCurrentSnackBar()
-                                          ..showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'Duplicated $displayTitle',
-                                              ),
-                                            ),
-                                          );
-                                      },
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.restart_alt),
-                                      tooltip: 'Reset $displayTitle',
-                                      onPressed: () {
-                                        ref
-                                            .read(
-                                              widgetConfigsProvider.notifier,
-                                            )
-                                            .save(
-                                              WidgetConfig(
-                                                widgetId: config.widgetId,
-                                                instanceId: config.instanceId,
-                                              ),
-                                            );
-                                        ScaffoldMessenger.of(context)
-                                          ..hideCurrentSnackBar()
-                                          ..showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                '$displayTitle reset to defaults',
-                                              ),
-                                            ),
-                                          );
-                                      },
-                                    ),
                                     TextButton(
                                       onPressed: () =>
                                           context.push('/editor/$id'),
@@ -220,9 +176,16 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                                     ),
                                     IconButton(
                                       icon: const Icon(Icons.delete_outline),
-                                      tooltip: 'Remove ${design.name}',
+                                      tooltip: 'Remove $displayTitle',
                                       onPressed: () =>
                                           _remove(context, index, id),
+                                    ),
+                                    _moreMenu(
+                                      context,
+                                      index,
+                                      id,
+                                      config,
+                                      displayTitle,
                                     ),
                                   ],
                                 ),
@@ -236,6 +199,69 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
     );
   }
 
+  Widget _moreMenu(
+    BuildContext context,
+    int index,
+    String id,
+    WidgetConfig config,
+    String title,
+  ) => PopupMenuButton<VoidCallback>(
+    tooltip: 'More for $title',
+    onSelected: (action) => action(),
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: () => _duplicate(index, config, title),
+        child: const ListTile(
+          leading: Icon(Icons.copy_all_outlined),
+          title: Text('Duplicate'),
+        ),
+      ),
+      PopupMenuItem(
+        value: () => _reset(config, title),
+        child: const ListTile(
+          leading: Icon(Icons.restart_alt),
+          title: Text('Reset to defaults'),
+        ),
+      ),
+    ],
+  );
+
+  void _duplicate(int index, WidgetConfig config, String title) {
+    // "Tasks (copy)" duplicates to "Tasks (copy)", not "(copy) (copy)".
+    final base = title.replaceFirst(RegExp(r'( \(copy\))+$'), '');
+    final copy = ref
+        .read(widgetConfigsProvider.notifier)
+        .duplicate(config, label: '$base (copy)');
+    // Next to the original, where the user is looking.
+    ref.read(myWidgetsProvider.notifier).restore(index + 1, copy.instanceId);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Duplicated $title')));
+  }
+
+  void _reset(WidgetConfig config, String title) {
+    final configs = ref.read(widgetConfigsProvider.notifier);
+    configs.save(
+      WidgetConfig(
+        widgetId: config.widgetId,
+        instanceId: config.instanceId,
+        label: config.label,
+      ),
+    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          content: Text('$title reset to defaults'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => configs.save(config),
+          ),
+        ),
+      );
+  }
+
   void _remove(BuildContext context, int index, String id) {
     final configs = ref.read(widgetConfigsProvider);
     final config = configs[id];
@@ -245,6 +271,7 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          persist: false,
           content: Text('$name removed'),
           action: SnackBarAction(
             label: 'Undo',

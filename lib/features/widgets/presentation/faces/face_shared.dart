@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/local_image.dart';
+import '../../../../core/theme/appearance.dart';
 import '../../domain/widget_content.dart';
 
 /// Called with the full updated content map whenever the user
@@ -25,8 +26,7 @@ TextStyle faceStyle(
   fontFeatures: features,
 );
 
-Color onColor(Color bg) =>
-    bg.computeLuminance() > 0.45 ? const Color(0xFF1A1203) : Colors.white;
+Color onColor(Color bg) => readableOn(bg);
 
 const dayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const dayLong = [
