@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'appearance.dart';
 
 ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
-  final accent = sanitizeAccent(settings.seedColor);
+  final accent = settings.seedColor;
   final scheme = dark ? _dark(accent) : _light(accent);
   final onAccent = accent.computeLuminance() > 0.45
       ? const Color(0xFF1A1203)
@@ -27,7 +27,9 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
       textStyle: const WidgetStatePropertyAll(
         TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.15),
       ),
-      foregroundColor: WidgetStatePropertyAll(filled ? onAccent : scheme.onSurface),
+      foregroundColor: WidgetStatePropertyAll(
+        filled ? onAccent : scheme.onSurface,
+      ),
       backgroundColor: WidgetStatePropertyAll(
         filled ? accent : scheme.surfaceContainerHigh,
       ),
@@ -37,8 +39,7 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
-    scaffoldBackgroundColor:
-        settings.scaffoldBackground ?? scheme.surface,
+    scaffoldBackgroundColor: settings.scaffoldBackground ?? scheme.surface,
     splashFactory: InkRipple.splashFactory,
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,

@@ -1,0 +1,791 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../domain/widget_content.dart';
+
+/// The editor's "Content" section: the inputs each widget needs for
+/// what it displays. Every change updates the live preview at once
+/// and is saved into WidgetConfig.content.
+class ContentEditor extends StatefulWidget {
+  const ContentEditor({
+    super.key,
+    required this.widgetId,
+    required this.content,
+    required this.onChanged,
+  });
+
+  final String widgetId;
+
+  /// Merged content (defaults + saved), so fields start filled.
+  final ContentMap content;
+  final void Function(ContentMap patch) onChanged;
+
+  @override
+  State<ContentEditor> createState() => _ContentEditorState();
+}
+
+class _ContentEditorState extends State<ContentEditor> {
+  final _expenseLabel = TextEditingController();
+  final _expenseAmount = TextEditingController();
+
+  @override
+  void dispose() {
+    _expenseLabel.dispose();
+    _expenseAmount.dispose();
+    super.dispose();
+  }
+
+  ContentMap get c => widget.content;
+  void set(String key, Object? value) => widget.onChanged({key: value});
+
+  @override
+  Widget build(BuildContext context) {
+    final children = switch (widget.widgetId) {
+      'stacked_clock' => [
+        _switch(
+          '24-hour clock',
+          cBool(c, 'hour24', true),
+          (v) => set('hour24', v),
+        ),
+        _switch(
+          'Show seconds',
+          cBool(c, 'showSeconds', true),
+          (v) => set('showSeconds', v),
+        ),
+      ],
+      'today_glance' => [
+        _text('Next event', cStr(c, 'event'), (v) => set('event', v)),
+        _text('Event time', cStr(c, 'eventTime'), (v) => set('eventTime', v)),
+        _text(
+          'Temperature °',
+          cStr(c, 'temp'),
+          (v) => set('temp', v),
+          number: true,
+        ),
+      ],
+      'month_calendar' => [
+        _text(
+          'Event / note under the month',
+          cStr(c, 'event'),
+          (v) => set('event', v),
+        ),
+      ],
+      'weather_now' => [
+        const _Note(
+          'No weather provider is connected yet, so type what the '
+          'widget should show. It is labelled “entered by you”.',
+        ),
+        _text('City', cStr(c, 'city'), (v) => set('city', v)),
+        _text(
+          'Temperature °',
+          cStr(c, 'temp'),
+          (v) => set('temp', v),
+          number: true,
+        ),
+        _text('Condition', cStr(c, 'condition'), (v) => set('condition', v)),
+        Row(
+          children: [
+            Expanded(
+              child: _text(
+                'High °',
+                cStr(c, 'high'),
+                (v) => set('high', v),
+                number: true,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _text(
+                'Low °',
+                cStr(c, 'low'),
+                (v) => set('low', v),
+                number: true,
+              ),
+            ),
+          ],
+        ),
+      ],
+      'battery_ring' => [
+        const _Note(
+          'These drive the preview. The pinned Android widget reads '
+          'your real battery level and charging state.',
+        ),
+        _slider(
+          'Preview level',
+          cNum(c, 'level', 82),
+          0,
+          100,
+          (v) => set('level', v.round()),
+          suffix: '%',
+        ),
+        _switch('Charging', cBool(c, 'charging'), (v) => set('charging', v)),
+        _text(
+          'Minutes remaining',
+          '${cNum(c, 'minutes', 42).round()}',
+          (v) => set('minutes', int.tryParse(v) ?? 0),
+          number: true,
+        ),
+        _switch(
+          'Show time remaining',
+          cBool(c, 'showRemaining', true),
+          (v) => set('showRemaining', v),
+        ),
+        _switch(
+          'Show charging state',
+          cBool(c, 'showCharging', true),
+          (v) => set('showCharging', v),
+        ),
+      ],
+      'tasks' => [_tasksEditor()],
+      'pinned_note' => [
+        _text('Title', cStr(c, 'title'), (v) => set('title', v)),
+        _text('Note text', cStr(c, 'body'), (v) => set('body', v), maxLines: 4),
+      ],
+      'daily_quote' => [
+        const _Note(
+          'Leave the quote empty to rotate through the bundled quotes '
+          'with the refresh button on the face.',
+        ),
+        _text(
+          'Your quote',
+          cStr(c, 'quote'),
+          (v) => set('quote', v),
+          maxLines: 3,
+        ),
+        _text('Author', cStr(c, 'author'), (v) => set('author', v)),
+      ],
+      'photo_frame' => [
+        _text('Image URL', cStr(c, 'url'), (v) => set('url', v)),
+        _text('Caption', cStr(c, 'caption'), (v) => set('caption', v)),
+      ],
+      'countdown' => [_countdownEditor()],
+      'quick_toggles' => [
+        const _Note(
+          'Tap the tiles on the preview to flip Wi-Fi, data, Bluetooth '
+          'and location. Type your device details below.',
+        ),
+        _text('Chip / DevInfo', cStr(c, 'chip'), (v) => set('chip', v)),
+        Row(
+          children: [
+            Expanded(
+              child: _text(
+                'Storage free (GB)',
+                '${cNum(c, 'storageFree', 34.01)}',
+                (v) => set('storageFree', double.tryParse(v) ?? 0),
+                number: true,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _text(
+                'Storage total (GB)',
+                '${cNum(c, 'storageTotal', 64)}',
+                (v) => set('storageTotal', double.tryParse(v) ?? 0),
+                number: true,
+              ),
+            ),
+          ],
+        ),
+        _slider(
+          'Battery',
+          cNum(c, 'battery', 60),
+          0,
+          100,
+          (v) => set('battery', v.round()),
+          suffix: '%',
+        ),
+        _text('Android version', cStr(c, 'android'), (v) => set('android', v)),
+        _text('Device model', cStr(c, 'device'), (v) => set('device', v)),
+      ],
+      'habit_streak' => [
+        _text('Habit name', cStr(c, 'name'), (v) => set('name', v)),
+        _slider(
+          'Weekly goal (days)',
+          cNum(c, 'goal', 5),
+          1,
+          7,
+          (v) => set('goal', v.round()),
+        ),
+        const _Note('Use “Check in” on the preview to mark today done.'),
+      ],
+      'world_clock' => [_citiesEditor()],
+      'pomodoro' => [
+        _slider(
+          'Focus minutes',
+          cNum(c, 'minutes', 25),
+          5,
+          90,
+          (v) => widget.onChanged({
+            'minutes': v.round(),
+            'remaining': v.round() * 60,
+            'running': false,
+            'endsAt': 0,
+          }),
+        ),
+        const _Note('Start, pause and reset from the preview itself.'),
+      ],
+      'now_playing' => [
+        const _Note(
+          'One track per line as “Title | Artist”. '
+          'Play, pause and skip on the preview.',
+        ),
+        _text(
+          'Tracks',
+          cStrings(c, 'tracks').join('\n'),
+          (v) => set(
+            'tracks',
+            v.split('\n').where((t) => t.trim().isNotEmpty).toList(),
+          ),
+          maxLines: 4,
+        ),
+      ],
+      'favourite_contacts' => [_contactsEditor()],
+      'app_shortcuts' => [_shortcutsEditor()],
+      'expense_snapshot' => [_expensesEditor()],
+      'steps_activity' => [
+        _text(
+          'Steps today',
+          '${cNum(c, 'steps').round()}',
+          (v) => set('steps', int.tryParse(v) ?? 0),
+          number: true,
+        ),
+        _text(
+          'Daily goal',
+          '${cNum(c, 'goal', 8000).round()}',
+          (v) => set('goal', int.tryParse(v) ?? 8000),
+          number: true,
+        ),
+        const _Note('The + / − buttons on the preview adjust by 100.'),
+      ],
+      'sun_moon' => [
+        Row(
+          children: [
+            Expanded(
+              child: _text(
+                'Sunrise (HH:MM)',
+                cStr(c, 'sunrise'),
+                (v) => set('sunrise', v),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _text(
+                'Sunset (HH:MM)',
+                cStr(c, 'sunset'),
+                (v) => set('sunset', v),
+              ),
+            ),
+          ],
+        ),
+        const _Note('Moon phase is worked out from today\'s date.'),
+      ],
+      'search_bar' => [
+        _text('Hint text', cStr(c, 'hint'), (v) => set('hint', v)),
+        const _Note(
+          'Typing on the preview and submitting searches this app\'s '
+          'widgets and opens the matching editor.',
+        ),
+      ],
+      'photo_slideshow' => [_slideshowEditor()],
+      _ => [const _Note('This widget has no content options.')],
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final child in children) ...[child, const SizedBox(height: 12)],
+      ],
+    );
+  }
+
+  Widget _text(
+    String label,
+    String initial,
+    ValueChanged<String> onChanged, {
+    bool number = false,
+    int maxLines = 1,
+  }) => _ContentField(
+    label: label,
+    initial: initial,
+    onChanged: onChanged,
+    number: number,
+    maxLines: maxLines,
+  );
+
+  Widget _switch(String label, bool value, ValueChanged<bool> onChanged) =>
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(label),
+        value: value,
+        onChanged: onChanged,
+      );
+
+  Widget _slider(
+    String label,
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> onChanged, {
+    String suffix = '',
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('$label  ${value.round()}$suffix'),
+      Slider(
+        value: value.clamp(min, max),
+        min: min,
+        max: max,
+        onChanged: onChanged,
+      ),
+    ],
+  );
+
+  Widget _tasksEditor() {
+    final items = cMaps(c, 'items');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Note('Write your to-dos. Tick them off on the preview or here.'),
+        const SizedBox(height: 8),
+        for (var i = 0; i < items.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Checkbox(
+                  value: items[i]['done'] == true,
+                  onChanged: (v) => set('items', [
+                    for (var j = 0; j < items.length; j++)
+                      j == i ? {...items[j], 'done': v ?? false} : items[j],
+                  ]),
+                ),
+                Expanded(
+                  child: _ContentField(
+                    key: ValueKey('task-$i'),
+                    label: 'Task ${i + 1}',
+                    initial: '${items[i]['text'] ?? ''}',
+                    onChanged: (v) => set('items', [
+                      for (var j = 0; j < items.length; j++)
+                        j == i ? {...items[j], 'text': v} : items[j],
+                    ]),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Remove task',
+                  onPressed: () => set('items', [
+                    for (var j = 0; j < items.length; j++)
+                      if (j != i) items[j],
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.add),
+          label: const Text('Add task'),
+          onPressed: () => set('items', [
+            ...items,
+            {'text': '', 'done': false},
+          ]),
+        ),
+      ],
+    );
+  }
+
+  Widget _countdownEditor() {
+    final target = DateTime.tryParse(cStr(c, 'target')) ?? DateTime.now();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _text(
+          'What are you counting down to?',
+          cStr(c, 'title'),
+          (v) => set('title', v),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Target: ${target.day}/${target.month}/${target.year}',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.calendar_month),
+              label: const Text('Pick date'),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: target,
+                  firstDate: DateTime.now().subtract(const Duration(days: 365)),
+                  lastDate: DateTime.now().add(const Duration(days: 3650)),
+                );
+                if (picked != null) {
+                  set('target', picked.toIso8601String());
+                }
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _citiesEditor() {
+    final selected = cStrings(c, 'cities');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Note('Pick up to 4 cities. Times update live.'),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final city in kWorldCities.keys)
+              FilterChip(
+                label: Text(city),
+                selected: selected.contains(city),
+                onSelected: (on) {
+                  final next = on
+                      ? [...selected, city].take(4).toList()
+                      : selected.where((e) => e != city).toList();
+                  if (next.isNotEmpty) set('cities', next);
+                },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _contactsEditor() {
+    final contacts = cMaps(c, 'contacts');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Note('Tap a contact on the preview to see their number.'),
+        const SizedBox(height: 8),
+        for (var i = 0; i < contacts.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _ContentField(
+                    key: ValueKey('contact-name-$i'),
+                    label: 'Name',
+                    initial: '${contacts[i]['name'] ?? ''}',
+                    onChanged: (v) => set('contacts', [
+                      for (var j = 0; j < contacts.length; j++)
+                        j == i ? {...contacts[j], 'name': v} : contacts[j],
+                    ]),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ContentField(
+                    key: ValueKey('contact-phone-$i'),
+                    label: 'Phone',
+                    initial: '${contacts[i]['phone'] ?? ''}',
+                    number: true,
+                    onChanged: (v) => set('contacts', [
+                      for (var j = 0; j < contacts.length; j++)
+                        j == i ? {...contacts[j], 'phone': v} : contacts[j],
+                    ]),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Remove contact',
+                  onPressed: () => set('contacts', [
+                    for (var j = 0; j < contacts.length; j++)
+                      if (j != i) contacts[j],
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        if (contacts.length < 4)
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Add contact'),
+            onPressed: () => set('contacts', [
+              ...contacts,
+              {'name': '', 'phone': ''},
+            ]),
+          ),
+      ],
+    );
+  }
+
+  Widget _shortcutsEditor() {
+    final apps = cStrings(c, 'apps');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < apps.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _ContentField(
+                    key: ValueKey('app-$i'),
+                    label: 'App ${i + 1} label',
+                    initial: apps[i],
+                    onChanged: (v) => set('apps', [
+                      for (var j = 0; j < apps.length; j++)
+                        j == i ? v : apps[j],
+                    ]),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Remove shortcut',
+                  onPressed: () => set('apps', [
+                    for (var j = 0; j < apps.length; j++)
+                      if (j != i) apps[j],
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        if (apps.length < 4)
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Add shortcut'),
+            onPressed: () => set('apps', [...apps, 'App']),
+          ),
+      ],
+    );
+  }
+
+  Widget _expensesEditor() {
+    final expenses = cMaps(c, 'expenses');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _text(
+          'Currency symbol',
+          cStr(c, 'currency', '₦'),
+          (v) => set('currency', v),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _expenseLabel,
+                decoration: const InputDecoration(
+                  labelText: 'Expense',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 110,
+              child: TextField(
+                controller: _expenseAmount,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Amount',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+            ),
+            IconButton.filled(
+              icon: const Icon(Icons.add),
+              tooltip: 'Add expense',
+              onPressed: () {
+                final value = double.tryParse(_expenseAmount.text.trim());
+                if (value == null || value <= 0) return;
+                set('expenses', [
+                  ...expenses,
+                  {
+                    'label': _expenseLabel.text.trim().isEmpty
+                        ? 'Expense'
+                        : _expenseLabel.text.trim(),
+                    'amount': value,
+                    'date': DateTime.now().toIso8601String(),
+                  },
+                ]);
+                _expenseLabel.clear();
+                _expenseAmount.clear();
+              },
+            ),
+          ],
+        ),
+        for (var i = expenses.length - 1; i >= 0; i--)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text('${expenses[i]['label'] ?? 'Expense'}'),
+            subtitle: Text('${expenses[i]['date'] ?? ''}'.split('T').first),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  formatMoney(
+                    (expenses[i]['amount'] as num?)?.toDouble() ?? 0,
+                    cStr(c, 'currency', '₦'),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Remove expense',
+                  onPressed: () => set('expenses', [
+                    for (var j = 0; j < expenses.length; j++)
+                      if (j != i) expenses[j],
+                  ]),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _slideshowEditor() {
+    final urls = cStrings(c, 'urls');
+    final captions = cStrings(c, 'captions');
+    List<String> withCaption(int i, String v) => [
+      for (var j = 0; j < urls.length; j++)
+        j == i ? v : (j < captions.length ? captions[j] : ''),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Note(
+          'Paste image URLs. The face rotates every few seconds; '
+          'tap it for the next photo. Empty slots show a gradient.',
+        ),
+        const SizedBox(height: 8),
+        for (var i = 0; i < urls.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: _ContentField(
+                    key: ValueKey('slide-url-$i'),
+                    label: 'Image URL ${i + 1}',
+                    initial: urls[i],
+                    onChanged: (v) => set('urls', [
+                      for (var j = 0; j < urls.length; j++)
+                        j == i ? v : urls[j],
+                    ]),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: _ContentField(
+                    key: ValueKey('slide-cap-$i'),
+                    label: 'Caption',
+                    initial: i < captions.length ? captions[i] : '',
+                    onChanged: (v) => set('captions', withCaption(i, v)),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Remove photo',
+                  onPressed: () {
+                    set('urls', [
+                      for (var j = 0; j < urls.length; j++)
+                        if (j != i) urls[j],
+                    ]);
+                  },
+                ),
+              ],
+            ),
+          ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.add),
+          label: const Text('Add photo'),
+          onPressed: () {
+            set('urls', [...urls, '']);
+            set('captions', [...captions, '']);
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+  );
+}
+
+/// Text field that keeps its own controller so typing is never
+/// fought by rebuilds, while still following external changes.
+class _ContentField extends StatefulWidget {
+  const _ContentField({
+    super.key,
+    required this.label,
+    required this.initial,
+    required this.onChanged,
+    this.number = false,
+    this.maxLines = 1,
+  });
+  final String label;
+  final String initial;
+  final ValueChanged<String> onChanged;
+  final bool number;
+  final int maxLines;
+
+  @override
+  State<_ContentField> createState() => _ContentFieldState();
+}
+
+class _ContentFieldState extends State<_ContentField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+  final _focus = FocusNode();
+
+  @override
+  void didUpdateWidget(_ContentField old) {
+    super.didUpdateWidget(old);
+    if (!_focus.hasFocus && _controller.text != widget.initial) {
+      _controller.text = widget.initial;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: _controller,
+    focusNode: _focus,
+    maxLines: widget.maxLines,
+    keyboardType: widget.number
+        ? const TextInputType.numberWithOptions(decimal: true, signed: true)
+        : TextInputType.text,
+    decoration: InputDecoration(
+      labelText: widget.label,
+      border: const OutlineInputBorder(),
+      isDense: true,
+    ),
+    onChanged: widget.onChanged,
+  );
+}

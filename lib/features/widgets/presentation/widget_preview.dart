@@ -3,42 +3,72 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/appearance.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_config.dart';
+import '../domain/widget_content.dart';
 import 'widget_faces.dart';
 
 /// In-app preview of a widget design. This is what the gallery and
 /// editor show; the live home-screen surface is native Glance and
 /// mirrors the same layout/tokens (Battery Ring ships first).
+/// Faces are interactive: taps call [onContentChanged] so the
+/// caller can persist the new content.
 class WidgetPreview extends StatelessWidget {
   const WidgetPreview({
     super.key,
     required this.design,
     required this.config,
-    this.height = 168,
+    this.height,
+    this.onContentChanged,
   });
 
   final WidgetDesign design;
   final WidgetConfig config;
-  final double height;
+
+  /// Defaults from the widget size so 4x4 faces get room to breathe.
+  final double? height;
+  final ContentChanged? onContentChanged;
+
+  double get _height =>
+      height ??
+      switch (config.size) {
+        '2x2' => 176,
+        '4x4' => 330,
+        _ => design.id == 'quick_toggles' ? 232 : 196,
+      };
 
   (Color bg, Color fg, bool onLight) _palette(BuildContext context) {
+    // A custom background colour wins over the mode default, and the
+    // text colour flips automatically to stay readable on it.
+    if (config.backgroundArgb != null) {
+      final bg = Color(config.backgroundArgb!);
+      final onLight = bg.computeLuminance() > 0.45;
+      return (
+        bg,
+        onLight ? const Color(0xFF1C1B19) : const Color(0xFFF4F1EA),
+        onLight,
+      );
+    }
     final scheme = Theme.of(context).colorScheme;
-    final platformDark =
-        Theme.of(context).brightness == Brightness.dark;
+    final platformDark = Theme.of(context).brightness == Brightness.dark;
     return switch (config.mode) {
       AppearanceMode.white => (
-        const Color(0xFFFFFBF6),
+        const Color(0xFFFFFFFF),
         const Color(0xFF1C1B19),
         true,
       ),
-      AppearanceMode.oled => (const Color(0xFF0E0F12), const Color(0xFFF4F1EA), false),
+      AppearanceMode.oled => (
+        const Color(0xFF0E0F12),
+        const Color(0xFFF4F1EA),
+        false,
+      ),
       AppearanceMode.translucent => (
         const Color(0xCC14161A),
         const Color(0xFFF4F1EA),
         false,
       ),
-      AppearanceMode.system => platformDark
-          ? (scheme.surfaceContainerHigh, scheme.onSurface, false)
-          : (const Color(0xFFFFFBF6), const Color(0xFF1C1B19), true),
+      AppearanceMode.system =>
+        platformDark
+            ? (scheme.surfaceContainerHigh, scheme.onSurface, false)
+            : (const Color(0xFFFFFFFF), const Color(0xFF1C1B19), true),
     };
   }
 
@@ -47,7 +77,7 @@ class WidgetPreview extends StatelessWidget {
     final accent = Color(config.accentArgb);
     final (bg, fg, onLight) = _palette(context);
     return Container(
-      height: height,
+      height: _height,
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -73,7 +103,15 @@ class WidgetPreview extends StatelessWidget {
         fg: fg,
         accent: accent,
         onLight: onLight,
+        onContentChanged: onContentChanged,
       ),
     );
   }
 }
+
+/// Convenience for callers that persist content changes immediately.
+ContentChanged saveContent(
+  void Function(WidgetConfig) save,
+  WidgetConfig config,
+) =>
+    (ContentMap content) => save(config.copyWith(content: content));

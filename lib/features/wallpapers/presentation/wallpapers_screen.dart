@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/top_bar.dart';
 import '../data/pixabay_source.dart';
 import '../domain/wallpaper.dart';
 
@@ -68,8 +69,9 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
   Widget build(BuildContext context) {
     final source = ref.watch(wallpaperSourceProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Wallpapers'),
+      appBar: AppTopBar(
+        title: 'Wallpapers',
+        subtitle: 'Photos by Pixabay contributors',
         actions: [
           IconButton(
             icon: const Icon(Icons.favorite_border),
@@ -256,8 +258,8 @@ class WallpaperDetailScreen extends ConsumerWidget {
     final favourites = ref.watch(favouritesProvider);
     final isFav = favourites.any((f) => f['id'] == item.id);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Wallpaper'),
+      appBar: AppTopBar(
+        title: 'Wallpaper',
         actions: [
           IconButton(
             icon: Icon(isFav ? Icons.favorite : Icons.favorite_border),
@@ -331,7 +333,7 @@ class FavouritesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final favourites = ref.watch(favouritesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Favourites & downloads')),
+      appBar: const AppTopBar(title: 'Favourites & downloads'),
       body: favourites.isEmpty
           ? const Center(
               child: Padding(

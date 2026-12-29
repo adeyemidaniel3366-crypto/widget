@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/top_bar.dart';
 import '../domain/widget_catalog.dart';
 import 'widget_preview.dart';
 
@@ -14,7 +15,10 @@ class MyWidgetsScreen extends ConsumerWidget {
     final ids = ref.watch(myWidgetsProvider);
     final configs = ref.watch(widgetConfigsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('My widgets')),
+      appBar: const AppTopBar(
+        title: 'My widgets',
+        subtitle: 'Your saved, functional widgets',
+      ),
       body: ids.isEmpty
           ? const Center(
               child: Padding(
@@ -35,13 +39,22 @@ class MyWidgetsScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          WidgetPreview(
-                            design: widgetById(id),
-                            config:
-                                configs[id] ??
-                                ref
-                                    .read(widgetConfigsProvider.notifier)
-                                    .configFor(id),
+                          Builder(
+                            builder: (context) {
+                              final config =
+                                  configs[id] ??
+                                  ref
+                                      .read(widgetConfigsProvider.notifier)
+                                      .configFor(id);
+                              return WidgetPreview(
+                                design: widgetById(id),
+                                config: config,
+                                onContentChanged: saveContent(
+                                  ref.read(widgetConfigsProvider.notifier).save,
+                                  config,
+                                ),
+                              );
+                            },
                           ),
                           const SizedBox(height: 10),
                           Row(
