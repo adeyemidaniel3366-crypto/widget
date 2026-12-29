@@ -16,18 +16,18 @@ Widget batteryRingFace(
   String size,
   DeviceInfo device,
 ) {
-  // Real battery from the device when available; typed preview
-  // values otherwise (never invented on platforms that cannot
-  // report it).
-  final level =
-      device.batteryLevel ?? cNum(c, 'level', 82).round().clamp(0, 100);
-  final charging = device.isCharging ?? cBool(c, 'charging');
-  final minutes =
-      device.chargeTimeRemainingMinutes ?? cNum(c, 'minutes', 42).round();
-  final ringColor = (!charging && level <= 15)
+  // Real battery from the device only. When the platform cannot
+  // report it (e.g. web without the Battery API) show an honest
+  // unavailable state instead of invented preview values.
+  final level = device.batteryLevel;
+  final charging = device.isCharging ?? false;
+  final minutes = device.chargeTimeRemainingMinutes ?? 0;
+  final ringColor = (level != null && !charging && level <= 15)
       ? const Color(0xFFE53935)
       : accent;
-  final statusText = level >= 100
+  final statusText = level == null
+      ? 'Battery unavailable'
+      : level >= 100
       ? 'Fully charged'
       : charging
       ? 'Charging'
@@ -40,10 +40,10 @@ Widget batteryRingFace(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Ring(
-          fraction: level / 100,
+          fraction: (level ?? 0) / 100,
           color: ringColor,
           track: fg.withValues(alpha: 0.12),
-          label: device.hasBattery ? device.batteryLabel : '$level%',
+          label: device.batteryLabel,
           fg: fg,
           size: 80,
         ),
@@ -62,10 +62,10 @@ Widget batteryRingFace(
   return Row(
     children: [
       Ring(
-        fraction: level / 100,
+        fraction: (level ?? 0) / 100,
         color: ringColor,
         track: fg.withValues(alpha: 0.12),
-        label: device.hasBattery ? device.batteryLabel : '$level%',
+        label: device.batteryLabel,
         fg: fg,
       ),
       const SizedBox(width: 16),
@@ -85,7 +85,7 @@ Widget batteryRingFace(
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
               child: LinearProgressIndicator(
-                value: level / 100,
+                value: (level ?? 0) / 100,
                 minHeight: 8,
                 backgroundColor: fg.withValues(alpha: 0.12),
                 color: ringColor,
@@ -93,7 +93,9 @@ Widget batteryRingFace(
             ),
             const SizedBox(height: 6),
             SampleFootnote(
-              device.hasBattery ? 'Live from your device.' : 'Preview values — the pinned Android widget reads the real battery.',
+              device.hasBattery
+                  ? 'Live from your device.'
+                  : 'Web preview · battery shows in the Android app',
               color: muted,
             ),
           ],
@@ -117,7 +119,9 @@ Widget quickTogglesFace(
   final tile = onLight
       ? Colors.white.withValues(alpha: 0.55)
       : Colors.black.withValues(alpha: 0.45);
-  final battery = device.batteryLevel ?? 0;
+  // Storage/battery/device/Android/chip come from the device only;
+  // unavailable platforms show dashes, never typed/sample values.
+  final battery = device.batteryLevel;
 
   Widget box(
     Widget child, {
@@ -345,7 +349,7 @@ Widget quickTogglesFace(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Ring(
-                        fraction: battery / 100,
+                        fraction: (battery ?? 0) / 100,
                         color: accent,
                         track: fg.withValues(alpha: 0.15),
                         label: '',
@@ -400,7 +404,7 @@ Widget quickTogglesFace(
       SampleFootnote(
         device.hasBattery || device.hasStorage
             ? 'Live from your device.'
-            : 'Sample device details — values you type',
+            : 'Web preview · device details show in the Android app',
         color: muted,
       ),
     ],
