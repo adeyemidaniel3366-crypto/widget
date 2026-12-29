@@ -29,12 +29,24 @@ jobs:
       - name: Test (failures become annotations)
         run: |
           flutter test -r expanded > test-out.txt 2>&1 || true
-          echo "=== FAILING TEST NAMES ==="
           grep '\[E\]' test-out.txt | while IFS= read -r line; do
             echo "::error::TESTNAME ${line}"
           done
-          echo "=== OVERFLOW DETAILS ==="
-          grep -E "overflowed by|RenderFlex|creator:|constraints:|size:|EXCEPTION CAUGHT" test-out.txt | head -40 | while IFS= read -r line; do
-            echo "::error::OVERFLOW ${line}"
-          done
+          cat > /tmp/dump.py <<'PYEOF'
+          blocks, cur = [], None
+          for l in open('test-out.txt'):
+              l = l.rstrip('\n')
+              if 'EXCEPTION CAUGHT' in l:
+                  if cur: blocks.append(cur)
+                  cur = [l]
+              elif cur is not None:
+                  cur.append(l)
+                  if len(cur) >= 24:
+                      blocks.append(cur); cur = None
+          if cur: blocks.append(cur)
+          for b in blocks[:2]:
+              for l in b:
+                  print(f"::error::EXC {l}")
+          PYEOF
+          python3 /tmp/dump.py
           tail -3 test-out.txt
