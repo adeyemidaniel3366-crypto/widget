@@ -65,9 +65,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                       Text(
                         kIsWeb
                             ? 'Each card is the home-screen face. Customise it here — '
-                                  'pinning works in the Android app. Battery Ring is live.'
+                                  'pinning works in the Android app. Battery Ring and Pinned Note are live.'
                             : 'Each card is the home-screen face. Customise it, then pin it. '
-                                  'Battery Ring is live; the rest preview until their native phase.',
+                                  'Battery Ring and Pinned Note are live; the rest preview until their native phase.',
                         style: Theme.of(context).textTheme.bodyMedium
                             ?.copyWith(color: scheme.onSurfaceVariant),
                       ),

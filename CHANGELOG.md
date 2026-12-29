@@ -4,6 +4,34 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-29
+
+Native-widget phases begin (ROADMAP.md Phase 3).
+
+### Added
+- **Pinned Note** is now a real home-screen widget: native
+  Kotlin/Jetpack Glance (2x2/4x2/4x4, resize, pin request with manual
+  fallback), cream-paper face matching the in-app preview, custom
+  background/opacity/corner radius honoured.
+- `NativeWidgetBridge`: generalized descriptor-based bridge
+  (`widgetId → receiver + prefs key`) replacing the battery-only
+  bridge; editor pinning and the daily background refresh now cover
+  every `nativeReady` widget. `BatteryWidgetBridge` remains as a
+  typed shortcut.
+- ROADMAP.md: phased plan for the remaining 20 native widgets, data
+  providers, and release readiness.
+
+### Fixed
+- Overlapping widget-config saves could lose a config (load-modify-
+  write race on the single JSON blob); writes are now serialized,
+  with a regression test.
+- Wallpaper detail route crashed on browser refresh/deep link
+  (missing in-memory `extra`); it now shows a recoverable fallback.
+- Battery Ring Glance widget: default accent corrected to the app
+  amber (was leftover purple), custom widget background now honoured
+  with luminance-flipped foreground, remaining-time wording matches
+  the Dart preview exactly ("1h", not "1h 0m").
+
 ## [1.1.0] - 2026-12-29
 
 Enterprise-quality pass.

@@ -113,7 +113,8 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.sticky_note_2,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None',
-    nativeReady: false,
+    nativeReady: true,
+    androidReceiver: 'com.example.widget.PinnedNoteWidgetReceiver',
   ),
   WidgetDesign(
     id: 'daily_quote',

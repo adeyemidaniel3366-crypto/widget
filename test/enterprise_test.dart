@@ -133,6 +133,24 @@ void main() {
       expect(prefs.getInt('schema_version'), SharedPrefsStorage.schemaVersion);
     });
 
+    test('overlapping config saves do not drop each other', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = await SharedPrefsStorage.create();
+      // Fire two saves without awaiting the first: saveWidgetConfig
+      // is load-modify-write on one JSON blob, so unserialized writes
+      // can read the same snapshot and the second write wins, losing
+      // the first widget's config.
+      final first = storage.saveWidgetConfig(
+        const WidgetConfig(widgetId: 'tasks'),
+      );
+      final second = storage.saveWidgetConfig(
+        const WidgetConfig(widgetId: 'countdown'),
+      );
+      await Future.wait([first, second]);
+      final configs = await storage.loadWidgetConfigs();
+      expect(configs.keys, containsAll(['tasks', 'countdown']));
+    });
+
     test('expense totals survive corrupt entries', () {
       final totals = expenseTotals([
         {'amount': 'lots', 'date': 5},

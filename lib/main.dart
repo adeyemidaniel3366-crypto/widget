@@ -6,23 +6,29 @@ import 'package:workmanager/workmanager.dart';
 import 'app/app.dart';
 import 'app/providers.dart';
 import 'core/storage/app_storage.dart';
-import 'features/battery/battery_bridge.dart';
+import 'features/native_widgets/native_widget_bridge.dart';
+import 'features/widgets/domain/widget_catalog.dart';
 import 'features/widgets/domain/widget_config.dart';
 
 /// Background refresh entry point (WorkManager). Kept tiny and
-/// battery-friendly: redraws the Battery Ring from fresh native state
-/// via its config snapshot. Daily widgets (quote/countdown) will join
-/// this task in their phases.
+/// battery-friendly: republishes every native-ready widget's saved
+/// config snapshot so Glance redraws with fresh state (Battery Ring
+/// reads the battery level itself; the others redraw their saved
+/// content). Daily widgets (quote/countdown) will join this task in
+/// their phases.
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     try {
       final storage = await SharedPrefsStorage.create();
       final configs = await storage.loadWidgetConfigs();
-      final config =
-          configs['battery_ring'] ??
-          const WidgetConfig(widgetId: 'battery_ring');
-      await BatteryWidgetBridge().publishConfig(config);
+      for (final design in kWidgetCatalog.where((w) => w.nativeReady)) {
+        final target = nativeWidgetTarget(design.id);
+        if (target == null) continue;
+        final config =
+            configs[design.id] ?? WidgetConfig(widgetId: design.id);
+        await NativeWidgetBridge(target).publishConfig(config);
+      }
     } catch (_) {
       // Background work must never crash the host process.
     }
