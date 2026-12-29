@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:widget/core/theme/appearance.dart';
 import 'package:widget/core/weather/weather_service.dart';
 import 'package:widget/features/battery/battery_state.dart';
+import 'package:widget/features/native_widgets/native_widget_bridge.dart';
 import 'package:widget/features/wallpapers/domain/wallpaper.dart';
 import 'package:widget/features/widgets/domain/widget_catalog.dart';
 import 'package:widget/features/widgets/domain/widget_config.dart';
@@ -52,10 +53,11 @@ void main() {
         // here means a widget claims to pin but cannot.
         final target = nativeWidgetTarget(design.id);
         expect(target, isNotNull, reason: design.id);
-        expect(target!.qualifiedReceiver, design.androidReceiver);
+        final resolved = target!;
+        expect(resolved.qualifiedReceiver, design.androidReceiver);
         expect(
-          target.qualifiedReceiver,
-          endsWith('.${target.receiverName}'),
+          resolved.qualifiedReceiver,
+          endsWith('.${resolved.receiverName}'),
         );
       }
       // Preview-only widgets must not claim a native target.
