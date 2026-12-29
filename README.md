@@ -30,19 +30,25 @@ https://adeyemidaniel3366-crypto.github.io/widget/**
 Every push to `main` (or a manual run of the
 *Deploy web preview to GitHub Pages* workflow) builds the app with
 `flutter build web --release --base-href /widget/` and deploys
-`build/web` via GitHub Actions
-([`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)).
-No build output is committed to the repository.
+`build/web` via GitHub Actions. No build output is committed to the
+repository.
+
+> **One-time activation (repo owner):** the Muse GitHub App does not
+> have permission to create workflow files, so the workflow ships as a
+> template at
+> [`docs/deploy-pages.workflow.yml`](docs/deploy-pages.workflow.yml).
+> Copy its contents into a new file at
+> `.github/workflows/deploy-pages.yml` on `main`
+> ([create it on GitHub](https://github.com/adeyemidaniel3366-crypto/widget/new/main?filename=.github/workflows/deploy-pages.yml)),
+> then set **Settings → Pages → Build and deployment → Source:
+> GitHub Actions**. The workflow then runs on that push and on every
+> later push to `main`.
 
 Web-preview limits: this is the real Flutter UI in a browser, but
 home-screen pinning, Glance widget updates and live battery state are
 Android-only — the app says so where relevant and saving a widget in
 the browser only stores its configuration locally. Wallpapers still
 need a Pixabay key/proxy (below); none is baked into the web build.
-
-One-time setup if the site is not live yet: repository
-**Settings → Pages → Build and deployment → Source: GitHub Actions**,
-then re-run the workflow.
 
 ## Setup
 
