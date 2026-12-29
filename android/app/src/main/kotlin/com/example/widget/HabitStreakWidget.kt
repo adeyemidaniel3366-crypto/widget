@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
+import androidx.glance.LocalContext
 import androidx.glance.GlanceModifier
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
@@ -114,6 +115,7 @@ class HabitStreakWidget : GlanceAppWidget() {
 
     @Composable
     private fun HabitContent(config: WidgetBaseConfig) {
+        val context = LocalContext.current
         val palette = resolveGlancePalette(config)
         val arr = config.content.optJSONArray("checkins") ?: JSONArray()
         val days = mutableSetOf<String>()
@@ -135,7 +137,13 @@ class HabitStreakWidget : GlanceAppWidget() {
                 .fillMaxSize()
                 .background(palette.frame)
                 .cornerRadius(config.cornerRadius.dp)
-                .clickable(actionStartActivity<MainActivity>())
+                .clickable(
+                    actionStartActivity(
+                        Intent(context, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        },
+                    ),
+                )
                 .padding(16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {

@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -77,6 +78,7 @@ class CountdownWidget : GlanceAppWidget() {
 
     @Composable
     private fun CountdownContent(config: WidgetBaseConfig) {
+        val context = LocalContext.current
         val palette = resolveGlancePalette(config)
         val today = LocalDate.now()
         val rawTarget = config.content.optString("target", "").take(10)
@@ -101,7 +103,13 @@ class CountdownWidget : GlanceAppWidget() {
                 .fillMaxSize()
                 .background(palette.frame)
                 .cornerRadius(config.cornerRadius.dp)
-                .clickable(actionStartActivity<MainActivity>())
+                .clickable(
+                    actionStartActivity(
+                        Intent(context, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        },
+                    ),
+                )
                 .padding(16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
