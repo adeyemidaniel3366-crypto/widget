@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/device/device_info.dart';
+import '../../../../core/device/device_info.dart';
 import '../../domain/widget_catalog.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
