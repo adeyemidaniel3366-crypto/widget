@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:workmanager/workmanager.dart';
@@ -38,17 +39,20 @@ Future<void> main() async {
   final myWidgets = await storage.loadMyWidgetIds();
   final favourites = await storage.loadFavourites();
 
-  try {
-    await Workmanager().initialize(callbackDispatcher);
-    await Workmanager().registerPeriodicTask(
-      'widget-daily-refresh',
-      'widgetDailyRefresh',
-      frequency: const Duration(hours: 12),
-      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
-    );
-  } catch (_) {
-    // WorkManager is unavailable on some platforms/test hosts; the app
-    // and widgets still work with system-scheduled updates.
+  // WorkManager is Android/iOS-only; the web preview skips it.
+  if (!kIsWeb) {
+    try {
+      await Workmanager().initialize(callbackDispatcher);
+      await Workmanager().registerPeriodicTask(
+        'widget-daily-refresh',
+        'widgetDailyRefresh',
+        frequency: const Duration(hours: 12),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+      );
+    } catch (_) {
+      // WorkManager is unavailable on some platforms/test hosts; the app
+      // and widgets still work with system-scheduled updates.
+    }
   }
 
   runApp(

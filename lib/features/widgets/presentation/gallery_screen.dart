@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,8 +39,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Customise a design, then pin it to your home screen. '
-            'Battery Ring is live first; the rest are previews until their native phase.',
+            kIsWeb
+                ? 'Web preview: customise any design here — pinning to a '
+                      'home screen works in the Android app. Battery Ring is '
+                      'live first; the rest are previews until their native phase.'
+                : 'Customise a design, then pin it to your home screen. '
+                      'Battery Ring is live first; the rest are previews until their native phase.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),

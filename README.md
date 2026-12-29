@@ -22,6 +22,28 @@ widget designs and a Pixabay wallpaper section, built with
 | Weather widgets | Provider undecided — interface + honest unavailable state |
 | Local storage | SharedPreferences behind an interface; drift is the planned DB |
 
+## Web preview (GitHub Pages)
+
+**Live development preview:
+https://adeyemidaniel3366-crypto.github.io/widget/**
+
+Every push to `main` (or a manual run of the
+*Deploy web preview to GitHub Pages* workflow) builds the app with
+`flutter build web --release --base-href /widget/` and deploys
+`build/web` via GitHub Actions
+([`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)).
+No build output is committed to the repository.
+
+Web-preview limits: this is the real Flutter UI in a browser, but
+home-screen pinning, Glance widget updates and live battery state are
+Android-only — the app says so where relevant and saving a widget in
+the browser only stores its configuration locally. Wallpapers still
+need a Pixabay key/proxy (below); none is baked into the web build.
+
+One-time setup if the site is not live yet: repository
+**Settings → Pages → Build and deployment → Source: GitHub Actions**,
+then re-run the workflow.
+
 ## Setup
 
 Requires Flutter ≥ 3.47 (Dart ^3.14.2 line; developed on Flutter 3.50.4).
