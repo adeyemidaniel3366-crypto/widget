@@ -52,10 +52,11 @@ void main() {
         // here means a widget claims to pin but cannot.
         final target = nativeWidgetTarget(design.id);
         expect(target, isNotNull, reason: design.id);
-        expect(target!.qualifiedReceiver, design.androidReceiver);
+        final resolved = target!;
+        expect(resolved.qualifiedReceiver, design.androidReceiver);
         expect(
-          target.qualifiedReceiver,
-          endsWith('.${target.receiverName}'),
+          resolved.qualifiedReceiver,
+          endsWith('.${resolved.receiverName}'),
         );
       }
       // Preview-only widgets must not claim a native target.
