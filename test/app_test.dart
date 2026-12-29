@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:widget/core/theme/appearance.dart';
 import 'package:widget/core/weather/weather_service.dart';
 import 'package:widget/features/battery/battery_state.dart';
+import 'package:widget/features/native_widgets/native_widget_bridge.dart';
 import 'package:widget/features/wallpapers/domain/wallpaper.dart';
 import 'package:widget/features/widgets/domain/widget_catalog.dart';
 import 'package:widget/features/widgets/domain/widget_config.dart';
 import 'package:widget/features/widgets/domain/widget_content.dart';
+import 'package:widget/features/widgets/presentation/widget_preview.dart';
 
 void main() {
   group('appearance', () {
@@ -53,10 +55,7 @@ void main() {
         final target = nativeWidgetTarget(design.id);
         expect(target, isNotNull, reason: design.id);
         expect(target!.qualifiedReceiver, design.androidReceiver);
-        expect(
-          target.qualifiedReceiver,
-          endsWith('.${target.receiverName}'),
-        );
+        expect(target.qualifiedReceiver, endsWith('.${target.receiverName}'));
       }
       // Preview-only widgets must not claim a native target.
       expect(nativeWidgetTarget('tasks'), isNull);
@@ -294,5 +293,84 @@ void main() {
       const early = WallpaperPage(items: [], total: 900, page: 2);
       expect(early.hasMore, isTrue);
     });
+  });
+
+  group('upgraded widget logic', () {
+    test('daily quote rotates by date', () {
+      final d1 = dailyQuoteFor({}, DateTime(2026, 12, 29));
+      final d2 = dailyQuoteFor({}, DateTime(2026, 12, 30));
+      expect(d1.$1, isNot(d2.$1));
+      final custom = dailyQuoteFor({
+        'quote': 'Hello',
+        'author': 'Me',
+      }, DateTime(2026, 12, 29));
+      expect(custom, ('Hello', 'Me'));
+    });
+
+    test('steps reset on a new day', () {
+      final today = DateTime(2026, 12, 29);
+      expect(
+        stepsForToday({'steps': 4500, 'stepsDate': '2026-12-28'}, today),
+        0,
+      );
+      expect(
+        stepsForToday({'steps': 4500, 'stepsDate': '2026-12-29'}, today),
+        4500,
+      );
+    });
+
+    test('parseTrackEntry reads optional duration', () {
+      final t1 = parseTrackEntry('Song | Artist | 2:30');
+      expect(t1.title, 'Song');
+      expect(t1.artist, 'Artist');
+      expect(t1.durationSeconds, 150);
+      final t2 = parseTrackEntry('Song | Artist');
+      expect(t2.durationSeconds, 210);
+    });
+
+    test('contrastRatio distinguishes low and high contrast', () {
+      expect(contrastRatio(0xFF000000, 0xFFFFFFFF), greaterThan(15));
+      expect(contrastRatio(0xFF222222, 0xFF111111), lessThan(2));
+    });
+
+    test('countdownProgress computes elapsed fraction', () {
+      final now = DateTime(2026, 6);
+      final start = DateTime(2026, 5);
+      final target = DateTime(2026, 7);
+      final p = countdownProgress(start, target, now);
+      expect(p, greaterThan(0.4));
+      expect(p, lessThan(0.6));
+    });
+
+    testWidgets(
+      'all 22 widget faces render in 2x2, 4x2, and 4x4 without overflow',
+      (tester) async {
+        for (final size in const ['2x2', '4x2', '4x4']) {
+          for (final design in kWidgetCatalog) {
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: Center(
+                    child: SizedBox(
+                      width: size == '2x2' ? 180 : 360,
+                      child: WidgetPreview(
+                        design: design,
+                        config: WidgetConfig(widgetId: design.id, size: size),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: '${design.id} at $size threw an exception',
+            );
+          }
+        }
+      },
+    );
   });
 }

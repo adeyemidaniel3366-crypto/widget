@@ -122,9 +122,7 @@ class SharedPrefsStorage implements AppStorage {
     final run = _configWriteQueue.then((_) => _writeWidgetConfig(config));
     // Keep the queue alive even if this write fails; the caller
     // still observes the failure through [run].
-    _configWriteQueue = run.catchError(
-      (Object _) => Future<void>.value(),
-    );
+    _configWriteQueue = run.catchError((Object _) => Future<void>.value());
     return run;
   }
 

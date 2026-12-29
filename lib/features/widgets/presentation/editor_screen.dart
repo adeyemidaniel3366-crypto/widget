@@ -148,9 +148,151 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     ),
   );
 
+  Color _effectiveBackground(BuildContext context) {
+    if (_config.backgroundArgb != null) return Color(_config.backgroundArgb!);
+    return switch (_config.mode) {
+      AppearanceMode.white => const Color(0xFFFFFFFF),
+      AppearanceMode.oled => const Color(0xFF0E0F12),
+      AppearanceMode.translucent => const Color(0xCC14161A),
+      AppearanceMode.system =>
+        Theme.of(context).brightness == Brightness.dark
+            ? Theme.of(context).colorScheme.surfaceContainerHigh
+            : const Color(0xFFFFFFFF),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final design = widgetById(widget.widgetId);
+    final previewPane = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        WidgetPreview(
+          design: design,
+          config: _config,
+          onContentChanged: (content) =>
+              setState(() => _config = _config.copyWith(content: content)),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          kIsWeb
+              ? 'Web preview — customise and save here; pinning to a '
+                    'home screen works in the Android app.'
+              : design.nativeReady
+              ? 'Live preview. Saving updates the pinned widget.'
+              : 'Preview only for now — native pinning for ${design.name} is a later phase.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+
+    final controlsList = <Widget>[
+      Text('Content', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 4),
+      Text(
+        'Type what this widget should show. The preview updates '
+        'as you type, and tapping the preview works too.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 12),
+      ContentEditor(
+        widgetId: design.id,
+        content: contentFor(design.id, _config.content),
+        onChanged: (patch) => setState(
+          () => _config = _config.copyWith(
+            content: {..._config.content, ...patch},
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text('Size', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final s in design.sizes)
+            ChoiceChip(
+              label: Text(s),
+              selected: _config.size == s,
+              onSelected: (_) =>
+                  setState(() => _config = _config.copyWith(size: s)),
+            ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      Text('Appearance', style: Theme.of(context).textTheme.titleMedium),
+      if (design.id == 'pinned_note') ...[
+        const SizedBox(height: 4),
+        Text(
+          'Pinned Note uses the paper tint above for its card; Appearance '
+          'controls the outer home-screen frame.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final m in AppearanceMode.values)
+            ChoiceChip(
+              label: Text(m.label),
+              selected: _config.mode == m,
+              onSelected: (_) =>
+                  setState(() => _config = _config.copyWith(mode: m)),
+            ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      AnyColorPicker(
+        label: 'Widget background colour',
+        color: Color(
+          _config.backgroundArgb ??
+              (_config.mode == AppearanceMode.white ? 0xFFFFFFFF : 0xFF0E0F12),
+        ),
+        onChanged: (c) => setState(
+          () => _config = _config.copyWith(backgroundArgb: c.toARGB32()),
+        ),
+        onClear: _config.backgroundArgb == null
+            ? null
+            : () => setState(
+                () => _config = _config.copyWith(clearBackground: true),
+              ),
+        clearLabel: 'Use appearance default',
+      ),
+      const SizedBox(height: 20),
+      AnyColorPicker(
+        label: 'Accent colour',
+        color: Color(_config.accentArgb),
+        contrastAgainst: _effectiveBackground(context),
+        onChanged: (c) => setState(
+          () => _config = _config.copyWith(accentArgb: c.toARGB32()),
+        ),
+      ),
+      const SizedBox(height: 20),
+      Text('Background opacity  ${(_config.opacity * 100).round()}%'),
+      M3ESlider(
+        value: _config.opacity,
+        min: 0.4,
+        onChanged: (v) =>
+            setState(() => _config = _config.copyWith(opacity: v)),
+      ),
+      Text('Corner radius  ${_config.cornerRadius.round()}dp'),
+      M3ESlider(
+        value: _config.cornerRadius,
+        min: 0,
+        max: 40,
+        onChanged: (v) =>
+            setState(() => _config = _config.copyWith(cornerRadius: v)),
+      ),
+      const SizedBox(height: 12),
+      Text(
+        'Permissions: ${design.permissions}. Requested only when a widget needs it.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ];
+
     return PopScope(
       canPop: !_dirty,
       onPopInvokedWithResult: (didPop, _) async {
@@ -165,130 +307,45 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
               ? 'Native widget — pins on Android'
               : 'Functional preview — native pinning is a later phase',
         ),
-        body: ContentWidth(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
-              WidgetPreview(
-                design: design,
-                config: _config,
-                onContentChanged: (content) => setState(
-                  () => _config = _config.copyWith(content: content),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                kIsWeb
-                    ? 'Web preview — customise and save here; pinning to a '
-                          'home screen works in the Android app.'
-                    : design.nativeReady
-                    ? 'Live preview. Saving updates the pinned widget.'
-                    : 'Preview only for now — native pinning for ${design.name} is a later phase.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 20),
-              Text('Content', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(
-                'Type what this widget should show. The preview updates '
-                'as you type, and tapping the preview works too.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              ContentEditor(
-                widgetId: design.id,
-                content: contentFor(design.id, _config.content),
-                onChanged: (patch) => setState(
-                  () => _config = _config.copyWith(
-                    content: {..._config.content, ...patch},
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 760) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1080),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 12, 24),
+                          child: previewPane,
+                        ),
+                      ),
+                      Expanded(
+                        flex: 6,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(12, 16, 20, 32),
+                          children: controlsList,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text('Size', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
+              );
+            }
+            return ContentWidth(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
-                  for (final s in design.sizes)
-                    ChoiceChip(
-                      label: Text(s),
-                      selected: _config.size == s,
-                      onSelected: (_) =>
-                          setState(() => _config = _config.copyWith(size: s)),
-                    ),
+                  previewPane,
+                  const SizedBox(height: 20),
+                  ...controlsList,
                 ],
               ),
-              const SizedBox(height: 20),
-              Text(
-                'Appearance',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final m in AppearanceMode.values)
-                    ChoiceChip(
-                      label: Text(m.label),
-                      selected: _config.mode == m,
-                      onSelected: (_) =>
-                          setState(() => _config = _config.copyWith(mode: m)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              AnyColorPicker(
-                label: 'Widget background colour',
-                color: Color(
-                  _config.backgroundArgb ??
-                      (_config.mode == AppearanceMode.white
-                          ? 0xFFFFFFFF
-                          : 0xFF0E0F12),
-                ),
-                onChanged: (c) => setState(
-                  () =>
-                      _config = _config.copyWith(backgroundArgb: c.toARGB32()),
-                ),
-                onClear: _config.backgroundArgb == null
-                    ? null
-                    : () => setState(
-                        () => _config = _config.copyWith(clearBackground: true),
-                      ),
-                clearLabel: 'Use appearance default',
-              ),
-              const SizedBox(height: 20),
-              AnyColorPicker(
-                label: 'Accent colour',
-                color: Color(_config.accentArgb),
-                onChanged: (c) => setState(
-                  () => _config = _config.copyWith(accentArgb: c.toARGB32()),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text('Background opacity  ${(_config.opacity * 100).round()}%'),
-              M3ESlider(
-                value: _config.opacity,
-                min: 0.4,
-                onChanged: (v) =>
-                    setState(() => _config = _config.copyWith(opacity: v)),
-              ),
-              Text('Corner radius  ${_config.cornerRadius.round()}dp'),
-              M3ESlider(
-                value: _config.cornerRadius,
-                min: 0,
-                max: 40,
-                onChanged: (v) =>
-                    setState(() => _config = _config.copyWith(cornerRadius: v)),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Permissions: ${design.permissions}. Requested only when a widget needs it.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
+            );
+          },
         ),
         bottomNavigationBar: ContentWidth(
           child: SafeArea(

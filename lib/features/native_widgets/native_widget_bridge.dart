@@ -64,10 +64,7 @@ class NativeWidgetBridge {
     // Home-screen widgets are Android-only; the web preview has no
     // native widget to update.
     if (kIsWeb) return;
-    await HomeWidget.saveWidgetData<String>(
-      target.configKey,
-      config.encode(),
-    );
+    await HomeWidget.saveWidgetData<String>(target.configKey, config.encode());
     await HomeWidget.updateWidget(
       name: target.receiverName,
       qualifiedAndroidName: target.qualifiedReceiver,

@@ -79,7 +79,10 @@ class WidgetPreview extends StatelessWidget {
     // Grow with accessibility text scaling (capped) so faces do not
     // overflow at 1.3-2x font sizes.
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
-    return Container(
+    final noAnim = MediaQuery.disableAnimationsOf(context);
+    return AnimatedContainer(
+      duration: noAnim ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       height: _baseHeight() * scale,
       width: double.infinity,
       padding: const EdgeInsets.all(14),

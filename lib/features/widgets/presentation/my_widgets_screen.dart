@@ -6,19 +6,39 @@ import '../../../app/providers.dart';
 import '../../../app/top_bar.dart';
 import '../../../core/theme/depth_button.dart';
 import '../domain/widget_catalog.dart';
+import '../domain/widget_config.dart';
 import 'widget_preview.dart';
 
-class MyWidgetsScreen extends ConsumerWidget {
+class MyWidgetsScreen extends ConsumerStatefulWidget {
   const MyWidgetsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyWidgetsScreen> createState() => _MyWidgetsScreenState();
+}
+
+class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
+  bool _compact = false;
+
+  @override
+  Widget build(BuildContext context) {
     final ids = ref.watch(myWidgetsProvider);
     final configs = ref.watch(widgetConfigsProvider);
     return Scaffold(
-      appBar: const AppTopBar(
+      appBar: AppTopBar(
         title: 'My widgets',
         subtitle: 'Your saved, functional widgets',
+        actions: [
+          if (ids.isNotEmpty)
+            IconButton(
+              icon: Icon(
+                _compact
+                    ? Icons.view_agenda_outlined
+                    : Icons.view_list_outlined,
+              ),
+              tooltip: _compact ? 'Full view' : 'Compact view',
+              onPressed: () => setState(() => _compact = !_compact),
+            ),
+        ],
       ),
       body: ids.isEmpty
           ? Center(
@@ -54,80 +74,137 @@ class MyWidgetsScreen extends ConsumerWidget {
               itemCount: ids.length,
               itemBuilder: (context, index) {
                 final id = ids[index];
+                final design = widgetById(id);
+                final config =
+                    configs[id] ??
+                    ref.read(widgetConfigsProvider.notifier).configFor(id);
                 return Padding(
                   key: ValueKey(id),
                   padding: const EdgeInsets.only(bottom: 14),
                   child: Card(
                     child: Padding(
                       padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Builder(
-                            builder: (context) {
-                              final config =
-                                  configs[id] ??
-                                  ref
-                                      .read(widgetConfigsProvider.notifier)
-                                      .configFor(id);
-                              return WidgetPreview(
-                                key: ValueKey('face-$id'),
-                                design: widgetById(id),
-                                config: config,
-                                onContentChanged: saveContent(
-                                  ref.read(widgetConfigsProvider.notifier).save,
-                                  config,
+                      child: _compact
+                          ? Row(
+                              children: [
+                                Icon(
+                                  design.icon,
+                                  color: Color(config.accentArgb),
                                 ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  widgetById(id).name,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium,
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () => context.push('/editor/$id'),
-                                child: const Text('Edit'),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline),
-                                tooltip: 'Remove ${widgetById(id).name}',
-                                onPressed: () {
-                                  final name = widgetById(id).name;
-                                  ref
-                                      .read(myWidgetsProvider.notifier)
-                                      .remove(id);
-                                  ScaffoldMessenger.of(context)
-                                    ..hideCurrentSnackBar()
-                                    ..showSnackBar(
-                                      SnackBar(
-                                        content: Text('$name removed'),
-                                        action: SnackBarAction(
-                                          label: 'Undo',
-                                          onPressed: () => ref
-                                              .read(myWidgetsProvider.notifier)
-                                              .restore(index, id),
-                                        ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        design.name,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
                                       ),
-                                    );
-                                },
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                                      Text(
+                                        '${config.size} · ${config.mode.label}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () => context.push('/editor/$id'),
+                                  child: const Text('Edit'),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline),
+                                  tooltip: 'Remove ${design.name}',
+                                  onPressed: () => _remove(context, index, id),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                WidgetPreview(
+                                  key: ValueKey('face-$id'),
+                                  design: design,
+                                  config: config,
+                                  onContentChanged: saveContent(
+                                    ref
+                                        .read(widgetConfigsProvider.notifier)
+                                        .save,
+                                    config,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        design.name,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.restart_alt),
+                                      tooltip: 'Reset ${design.name}',
+                                      onPressed: () {
+                                        ref
+                                            .read(
+                                              widgetConfigsProvider.notifier,
+                                            )
+                                            .save(WidgetConfig(widgetId: id));
+                                        ScaffoldMessenger.of(context)
+                                          ..hideCurrentSnackBar()
+                                          ..showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                '${design.name} reset to defaults',
+                                              ),
+                                            ),
+                                          );
+                                      },
+                                    ),
+                                    TextButton(
+                                      onPressed: () =>
+                                          context.push('/editor/$id'),
+                                      child: const Text('Edit'),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline),
+                                      tooltip: 'Remove ${design.name}',
+                                      onPressed: () =>
+                                          _remove(context, index, id),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                     ),
                   ),
                 );
               },
             ),
     );
+  }
+
+  void _remove(BuildContext context, int index, String id) {
+    final name = widgetById(id).name;
+    ref.read(myWidgetsProvider.notifier).remove(id);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('$name removed'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () =>
+                ref.read(myWidgetsProvider.notifier).restore(index, id),
+          ),
+        ),
+      );
   }
 }

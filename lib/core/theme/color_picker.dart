@@ -15,6 +15,7 @@ class AnyColorPicker extends StatefulWidget {
     required this.onChanged,
     this.onClear,
     this.clearLabel = 'Use default',
+    this.contrastAgainst,
   });
 
   final String label;
@@ -24,6 +25,9 @@ class AnyColorPicker extends StatefulWidget {
   /// When set, shows a button to clear back to the default colour.
   final VoidCallback? onClear;
   final String clearLabel;
+
+  /// Optional background colour to check WCAG 3:1 contrast against.
+  final Color? contrastAgainst;
 
   @override
   State<AnyColorPicker> createState() => _AnyColorPickerState();
@@ -161,6 +165,31 @@ class _AnyColorPickerState extends State<AnyColorPicker> {
             HSVColor.fromAHSV(1, hsv.hue, hsv.saturation, 1).toColor(),
           ],
         ),
+        if (widget.contrastAgainst != null &&
+            contrastRatio(
+                  widget.color.toARGB32(),
+                  widget.contrastAgainst!.toARGB32(),
+                ) <
+                3.0) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(
+                Icons.contrast,
+                size: 16,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Low contrast against the widget background — may be hard to read.',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ],
+          ),
+        ],
         if (widget.onClear != null)
           Align(
             alignment: Alignment.centerLeft,

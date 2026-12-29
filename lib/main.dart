@@ -25,8 +25,7 @@ void callbackDispatcher() {
       for (final design in kWidgetCatalog.where((w) => w.nativeReady)) {
         final target = nativeWidgetTarget(design.id);
         if (target == null) continue;
-        final config =
-            configs[design.id] ?? WidgetConfig(widgetId: design.id);
+        final config = configs[design.id] ?? WidgetConfig(widgetId: design.id);
         await NativeWidgetBridge(target).publishConfig(config);
       }
     } catch (_) {

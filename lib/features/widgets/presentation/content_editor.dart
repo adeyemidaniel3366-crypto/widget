@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/widget_content.dart';
+import 'widget_faces.dart';
 
 /// The editor's "Content" section: the inputs each widget needs for
 /// what it displays. Every change updates the live preview at once
@@ -51,6 +52,11 @@ class _ContentEditorState extends State<ContentEditor> {
           cBool(c, 'showSeconds', true),
           (v) => set('showSeconds', v),
         ),
+        _switch(
+          'Show week number',
+          cBool(c, 'showWeek'),
+          (v) => set('showWeek', v),
+        ),
       ],
       'today_glance' => [
         _text('Next event', cStr(c, 'event'), (v) => set('event', v)),
@@ -62,17 +68,17 @@ class _ContentEditorState extends State<ContentEditor> {
           number: true,
         ),
       ],
-      'month_calendar' => [
-        _text(
-          'Event / note under the month',
-          cStr(c, 'event'),
-          (v) => set('event', v),
-        ),
-      ],
+      'month_calendar' => [_calendarEditor()],
       'weather_now' => [
         const _Note(
           'No weather provider is connected yet, so type what the '
           'widget should show. It is labelled “entered by you”.',
+        ),
+        _choices(
+          'Unit',
+          const {'C': '°C', 'F': '°F'},
+          cStr(c, 'unit', 'C'),
+          (v) => set('unit', v),
         ),
         _text('City', cStr(c, 'city'), (v) => set('city', v)),
         _text(
@@ -102,6 +108,15 @@ class _ContentEditorState extends State<ContentEditor> {
               ),
             ),
           ],
+        ),
+        _text(
+          'Hourly strip (4x4, one per line as “14:00 | 29”)',
+          cStrings(c, 'hourly').join('\n'),
+          (v) => set(
+            'hourly',
+            v.split('\n').where((e) => e.trim().isNotEmpty).toList(),
+          ),
+          maxLines: 4,
         ),
       ],
       'battery_ring' => [
@@ -140,11 +155,38 @@ class _ContentEditorState extends State<ContentEditor> {
       'pinned_note' => [
         _text('Title', cStr(c, 'title'), (v) => set('title', v)),
         _text('Note text', cStr(c, 'body'), (v) => set('body', v), maxLines: 4),
+        _choices(
+          'Paper tint',
+          const {
+            'cream': 'Cream',
+            'white': 'White',
+            'kraft': 'Kraft',
+            'slate': 'Slate',
+          },
+          cStr(c, 'paper', 'cream'),
+          (v) => set('paper', v),
+        ),
+        _choices(
+          'Text size',
+          const {'small': 'Small', 'medium': 'Medium', 'large': 'Large'},
+          cStr(c, 'textSize', 'medium'),
+          (v) => set('textSize', v),
+        ),
       ],
       'daily_quote' => [
         const _Note(
-          'Leave the quote empty to rotate through the bundled quotes '
-          'with the refresh button on the face.',
+          'Rotates daily by default. Leave quote empty to use the daily '
+          'quote, or type your own below.',
+        ),
+        _choices(
+          'Quote typography',
+          const {
+            'serif': 'Editorial Serif',
+            'sans': 'Clean Sans',
+            'mono': 'Mono',
+          },
+          cStr(c, 'style', 'serif'),
+          (v) => set('style', v),
         ),
         _text(
           'Your quote',
@@ -155,6 +197,12 @@ class _ContentEditorState extends State<ContentEditor> {
         _text('Author', cStr(c, 'author'), (v) => set('author', v)),
       ],
       'photo_frame' => [
+        _choices(
+          'Crop shape',
+          {for (final s in PhotoShape.values) s.name: s.label},
+          cStr(c, 'shape', 'rounded'),
+          (v) => set('shape', v),
+        ),
         _text(
           'Image URL',
           cStr(c, 'url'),
@@ -219,8 +267,29 @@ class _ContentEditorState extends State<ContentEditor> {
         ),
         const _Note('Use “Check in” on the preview to mark today done.'),
       ],
-      'world_clock' => [_citiesEditor()],
+      'world_clock' => [
+        _switch(
+          '24-hour clock',
+          cBool(c, 'hour24', true),
+          (v) => set('hour24', v),
+        ),
+        _citiesEditor(),
+      ],
       'pomodoro' => [
+        _choices(
+          'Quick presets',
+          const {'15': '15 min', '25': '25 min', '50': '50 min'},
+          '${cNum(c, 'minutes', 25).round()}',
+          (v) {
+            final mins = int.tryParse(v) ?? 25;
+            widget.onChanged({
+              'minutes': mins,
+              'remaining': mins * 60,
+              'running': false,
+              'endsAt': 0,
+            });
+          },
+        ),
         _slider(
           'Focus minutes',
           cNum(c, 'minutes', 25),
@@ -237,7 +306,7 @@ class _ContentEditorState extends State<ContentEditor> {
       ],
       'now_playing' => [
         const _Note(
-          'One track per line as “Title | Artist”. '
+          'One track per line as “Title | Artist | 3:24” (duration optional). '
           'Play, pause and skip on the preview.',
         ),
         _text(
@@ -257,7 +326,10 @@ class _ContentEditorState extends State<ContentEditor> {
         _text(
           'Steps today',
           '${cNum(c, 'steps').round()}',
-          (v) => set('steps', int.tryParse(v) ?? cNum(c, 'steps').round()),
+          (v) => widget.onChanged({
+            'steps': int.tryParse(v) ?? cNum(c, 'steps').round(),
+            'stepsDate': todayKey(DateTime.now()),
+          }),
           number: true,
         ),
         _text(
@@ -266,7 +338,18 @@ class _ContentEditorState extends State<ContentEditor> {
           (v) => set('goal', int.tryParse(v) ?? cNum(c, 'goal', 8000).round()),
           number: true,
         ),
-        const _Note('The + / − buttons on the preview adjust by 100.'),
+        _text(
+          'Active minutes',
+          '${cNum(c, 'activeMinutes', 34).round()}',
+          (v) => set(
+            'activeMinutes',
+            int.tryParse(v) ?? cNum(c, 'activeMinutes', 34).round(),
+          ),
+          number: true,
+        ),
+        const _Note(
+          'The + / − buttons on the preview adjust by 100 and reset daily.',
+        ),
       ],
       'sun_moon' => [
         Row(
@@ -331,6 +414,98 @@ class _ContentEditorState extends State<ContentEditor> {
 
   static String? _phoneValidator(String v) =>
       isValidPhone(v) ? null : 'Enter a valid phone number';
+
+  Widget _choices(
+    String label,
+    Map<String, String> options,
+    String selected,
+    ValueChanged<String> onSelected,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: Theme.of(context).textTheme.labelLarge),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final entry in options.entries)
+            ChoiceChip(
+              label: Text(entry.value),
+              selected: selected == entry.key,
+              onSelected: (_) => onSelected(entry.key),
+            ),
+        ],
+      ),
+    ],
+  );
+
+  Widget _calendarEditor() {
+    final events = cMaps(c, 'events');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _text('Note under the month', cStr(c, 'event'), (v) => set('event', v)),
+        const SizedBox(height: 12),
+        const _Note(
+          'Add dated events to show dots on the calendar and agenda at 4x4.',
+        ),
+        const SizedBox(height: 8),
+        for (var i = 0; i < events.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 74,
+                  child: _ContentField(
+                    key: ValueKey('cal-day-$i'),
+                    label: 'Day',
+                    initial: '${events[i]['day'] ?? 1}',
+                    number: true,
+                    onChanged: (v) {
+                      final day = (int.tryParse(v) ?? 1).clamp(1, 31);
+                      set('events', [
+                        for (var j = 0; j < events.length; j++)
+                          j == i ? {...events[j], 'day': day} : events[j],
+                      ]);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ContentField(
+                    key: ValueKey('cal-title-$i'),
+                    label: 'Event',
+                    initial: '${events[i]['title'] ?? ''}',
+                    onChanged: (v) => set('events', [
+                      for (var j = 0; j < events.length; j++)
+                        j == i ? {...events[j], 'title': v} : events[j],
+                    ]),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Remove event',
+                  onPressed: () => set('events', [
+                    for (var j = 0; j < events.length; j++)
+                      if (j != i) events[j],
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.add),
+          label: const Text('Add event'),
+          onPressed: () => set('events', [
+            ...events,
+            {'day': DateTime.now().day, 'title': ''},
+          ]),
+        ),
+      ],
+    );
+  }
 
   Widget _switch(String label, bool value, ValueChanged<bool> onChanged) =>
       SwitchListTile(
@@ -415,6 +590,7 @@ class _ContentEditorState extends State<ContentEditor> {
 
   Widget _countdownEditor() {
     final target = DateTime.tryParse(cStr(c, 'target')) ?? DateTime.now();
+    final start = DateTime.tryParse(cStr(c, 'start')) ?? DateTime.now();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -434,12 +610,14 @@ class _ContentEditorState extends State<ContentEditor> {
             ),
             FilledButton.tonalIcon(
               icon: const Icon(Icons.calendar_month),
-              label: const Text('Pick date'),
+              label: const Text('Target date'),
               onPressed: () async {
                 final picked = await showDatePicker(
                   context: context,
                   initialDate: target,
-                  firstDate: DateTime.now().subtract(const Duration(days: 365)),
+                  firstDate: DateTime.now().subtract(
+                    const Duration(days: 3650),
+                  ),
                   lastDate: DateTime.now().add(const Duration(days: 3650)),
                 );
                 if (picked != null) {
@@ -448,6 +626,39 @@ class _ContentEditorState extends State<ContentEditor> {
               },
             ),
           ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Start: ${start.day}/${start.month}/${start.year}',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.flag_outlined, size: 18),
+              label: const Text('Start date'),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: start,
+                  firstDate: DateTime.now().subtract(
+                    const Duration(days: 3650),
+                  ),
+                  lastDate: target,
+                );
+                if (picked != null) {
+                  set('start', picked.toIso8601String());
+                }
+              },
+            ),
+          ],
+        ),
+        _switch(
+          'Repeat yearly (birthdays & anniversaries)',
+          cBool(c, 'repeatYearly'),
+          (v) => set('repeatYearly', v),
         ),
       ],
     );
@@ -458,7 +669,9 @@ class _ContentEditorState extends State<ContentEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _Note('Pick up to 4 cities. Times update live.'),
+        const _Note(
+          'Pick up to 6 cities (standard-time offsets). Times update live.',
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -470,7 +683,7 @@ class _ContentEditorState extends State<ContentEditor> {
                 selected: selected.contains(city),
                 onSelected: (on) {
                   final next = on
-                      ? [...selected, city].take(4).toList()
+                      ? [...selected, city].take(6).toList()
                       : selected.where((e) => e != city).toList();
                   if (next.isNotEmpty) set('cities', next);
                 },
@@ -543,6 +756,8 @@ class _ContentEditorState extends State<ContentEditor> {
 
   Widget _shortcutsEditor() {
     final apps = cStrings(c, 'apps');
+    final icons = cStrings(c, 'icons');
+    final iconKeys = kShortcutIconMap.keys.toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -551,6 +766,51 @@ class _ContentEditorState extends State<ContentEditor> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
+                PopupMenuButton<String>(
+                  tooltip: 'Choose icon',
+                  initialValue: i < icons.length
+                      ? icons[i]
+                      : iconKeys[i % iconKeys.length],
+                  onSelected: (key) {
+                    final next = [
+                      for (var j = 0; j < apps.length; j++)
+                        j == i
+                            ? key
+                            : (j < icons.length
+                                  ? icons[j]
+                                  : iconKeys[j % iconKeys.length]),
+                    ];
+                    set('icons', next);
+                  },
+                  itemBuilder: (_) => [
+                    for (final entry in kShortcutIconMap.entries)
+                      PopupMenuItem(
+                        value: entry.key,
+                        child: Row(
+                          children: [
+                            Icon(entry.value, size: 20),
+                            const SizedBox(width: 8),
+                            Text(entry.key),
+                          ],
+                        ),
+                      ),
+                  ],
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      kShortcutIconMap[i < icons.length ? icons[i] : ''] ??
+                          kShortcutIconMap.values.elementAt(
+                            i % kShortcutIconMap.length,
+                          ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _ContentField(
                     key: ValueKey('app-$i'),
@@ -588,10 +848,25 @@ class _ContentEditorState extends State<ContentEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _text(
-          'Currency symbol',
-          cStr(c, 'currency', '₦'),
-          (v) => set('currency', v),
+        Row(
+          children: [
+            Expanded(
+              child: _text(
+                'Currency symbol',
+                cStr(c, 'currency', '₦'),
+                (v) => set('currency', v),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _text(
+                'Weekly budget (0 = off)',
+                '${cNum(c, 'weeklyBudget', 0).round()}',
+                (v) => set('weeklyBudget', double.tryParse(v) ?? 0),
+                number: true,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         Row(
@@ -683,9 +958,24 @@ class _ContentEditorState extends State<ContentEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _choices(
+          'Crop shape',
+          {for (final s in PhotoShape.values) s.name: s.label},
+          cStr(c, 'shape', 'rounded'),
+          (v) => set('shape', v),
+        ),
+        const SizedBox(height: 12),
+        _slider(
+          'Slide interval',
+          cNum(c, 'interval', 4),
+          2,
+          30,
+          (v) => set('interval', v.round()),
+          suffix: 's',
+        ),
         const _Note(
-          'Paste image URLs. The face rotates every few seconds; '
-          'tap it for the next photo. Empty slots show a gradient.',
+          'Paste image URLs. Tap the face for the next photo. '
+          'Empty slots show a gradient.',
         ),
         const SizedBox(height: 8),
         for (var i = 0; i < urls.length; i++)

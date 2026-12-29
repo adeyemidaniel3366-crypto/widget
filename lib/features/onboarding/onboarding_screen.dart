@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../core/theme/appearance.dart';
 import '../../core/theme/depth_button.dart';
+import '../widgets/domain/widget_catalog.dart';
+import '../widgets/domain/widget_config.dart';
+import '../widgets/presentation/widget_preview.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -20,7 +23,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     (
       Icons.widgets,
       '22 expressive widgets',
-      'Clock, battery, tasks, photos, habits and more — customise colours, content, opacity and corners. Battery Ring pins to your home screen today; every face works in the app.',
+      'Clock, battery, tasks, photos, habits and more — customise colours, content, opacity and corners. Battery Ring and Pinned Note pin to your home screen today; every face works in the app.',
     ),
     (
       Icons.wallpaper,
@@ -66,23 +69,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Container(
-                            width: 120,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer,
-                              borderRadius: BorderRadius.circular(40),
+                          if (i == 0)
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 360),
+                              child: WidgetPreview(
+                                design: widgetById('battery_ring'),
+                                config: const WidgetConfig(
+                                  widgetId: 'battery_ring',
+                                ),
+                              ),
+                            )
+                          else
+                            Container(
+                              width: 120,
+                              height: 120,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer,
+                                borderRadius: BorderRadius.circular(40),
+                              ),
+                              child: Icon(
+                                icon,
+                                size: 56,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer,
+                              ),
                             ),
-                            child: Icon(
-                              icon,
-                              size: 56,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onPrimaryContainer,
-                            ),
-                          ),
                           const SizedBox(height: 28),
                           Text(
                             title,

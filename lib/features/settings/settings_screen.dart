@@ -91,6 +91,7 @@ class SettingsScreen extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.favorite_border),
             title: const Text('Favourites & downloads'),
+            subtitle: Text('${ref.watch(favouritesProvider).length} saved'),
             onTap: () => context.push('/favourites'),
           ),
           const Divider(height: 40),

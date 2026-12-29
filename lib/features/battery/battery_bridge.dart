@@ -7,8 +7,7 @@ export '../native_widgets/native_widget_bridge.dart'
 /// [NativeWidgetBridge] so existing callers/imports keep working.
 /// New native widgets should use `NativeWidgetBridge` directly.
 class BatteryWidgetBridge extends NativeWidgetBridge {
-  BatteryWidgetBridge()
-    : super(nativeWidgetTarget('battery_ring')!);
+  BatteryWidgetBridge() : super(nativeWidgetTarget('battery_ring')!);
 
   static const receiverName = 'BatteryRingWidgetReceiver';
   static const qualifiedReceiver =

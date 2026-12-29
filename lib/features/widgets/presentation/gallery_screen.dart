@@ -18,6 +18,7 @@ class GalleryScreen extends ConsumerStatefulWidget {
 
 class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   WidgetCategory? _filter;
+  bool _nativeOnly = false;
   String _query = '';
   final _searchController = TextEditingController();
 
@@ -34,6 +35,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     final designs = kWidgetCatalog
         .where(
           (d) =>
+              (!_nativeOnly || d.nativeReady) &&
               (_filter == null || d.category == _filter) &&
               (_query.isEmpty ||
                   d.name.toLowerCase().contains(_query.toLowerCase()) ||
@@ -50,10 +52,14 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          // Two columns once there is room; one column on phones.
-          // Sliver builders keep off-screen faces (and their tickers)
-          // unbuilt instead of constructing all 22 up front.
-          final columns = constraints.maxWidth >= 640 ? 2 : 1;
+          final scale = MediaQuery.textScalerOf(context)
+              .scale(1)
+              .clamp(1.0, 1.6);
+          // Two columns once there is room and text scale isn't huge;
+          // one column on phones or large accessibility text sizes.
+          final columns = (constraints.maxWidth >= 640 && scale <= 1.35)
+              ? 2
+              : 1;
           return CustomScrollView(
             slivers: [
               SliverPadding(
@@ -107,10 +113,23 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                             DepthButton(
                               label: 'All',
                               compact: true,
-                              tone: _filter == null
+                              tone: (!_nativeOnly && _filter == null)
                                   ? DepthTone.accent
                                   : DepthTone.raised,
-                              onPressed: () => setState(() => _filter = null),
+                              onPressed: () => setState(() {
+                                _nativeOnly = false;
+                                _filter = null;
+                              }),
+                            ),
+                            const SizedBox(width: 8),
+                            DepthButton(
+                              label: 'Pins live (2)',
+                              compact: true,
+                              tone: _nativeOnly
+                                  ? DepthTone.accent
+                                  : DepthTone.raised,
+                              onPressed: () =>
+                                  setState(() => _nativeOnly = !_nativeOnly),
                             ),
                             for (final c in WidgetCategory.values) ...[
                               const SizedBox(width: 8),
@@ -120,7 +139,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                                 tone: _filter == c
                                     ? DepthTone.accent
                                     : DepthTone.raised,
-                                onPressed: () => setState(() => _filter = c),
+                                onPressed: () => setState(
+                                  () => _filter = _filter == c ? null : c,
+                                ),
                               ),
                             ],
                           ],
@@ -152,6 +173,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                             _query = '';
                             _searchController.clear();
                             _filter = null;
+                            _nativeOnly = false;
                           }),
                         ),
                       ],
@@ -171,11 +193,11 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         )
                       : SliverGrid.builder(
                           gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
+                              SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: 2,
                                 mainAxisSpacing: 14,
                                 crossAxisSpacing: 14,
-                                mainAxisExtent: 372,
+                                mainAxisExtent: 340 + (60 * scale),
                               ),
                           itemCount: designs.length,
                           itemBuilder: (context, i) =>
@@ -239,12 +261,39 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          design.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w800),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                design.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                            if (design.nativeReady) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primaryContainer,
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  'Pins live',
+                                  style: TextStyle(
+                                    color: scheme.onPrimaryContainer,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                         const SizedBox(height: 2),
                         Text(

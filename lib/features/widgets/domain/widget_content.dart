@@ -35,19 +35,26 @@ List<ContentMap> cMaps(ContentMap c, String key) => [
 ContentMap defaultContent(String widgetId, {DateTime? now}) {
   final today = now ?? DateTime.now();
   return switch (widgetId) {
-    'stacked_clock' => {'hour24': true, 'showSeconds': true},
+    'stacked_clock' => {'hour24': true, 'showSeconds': true, 'showWeek': false},
     'today_glance' => {
       'event': 'Design review',
       'eventTime': '16:30',
       'temp': '27',
     },
-    'month_calendar' => {'event': 'Payday · Friday'},
+    'month_calendar' => {
+      'event': 'Payday · Friday',
+      'events': <Object?>[
+        {'day': today.day, 'title': 'Today'},
+      ],
+    },
     'weather_now' => {
       'city': 'Lagos',
       'temp': '27',
       'condition': 'Partly cloudy',
       'high': '30',
       'low': '24',
+      'unit': 'C',
+      'hourly': ['Now|27', '14:00|29', '16:00|28', '18:00|26', '20:00|24'],
     },
     'battery_ring' => {
       'level': 82,
@@ -66,12 +73,16 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
     'pinned_note' => {
       'title': 'NOTE',
       'body': 'Buy plant milk\nand a new notebook.',
+      'paper': 'cream',
+      'textSize': 'medium',
     },
-    'daily_quote' => {'quote': '', 'author': '', 'index': 0},
-    'photo_frame' => {'url': '', 'caption': 'Lagos dusk'},
+    'daily_quote' => {'quote': '', 'author': '', 'index': 0, 'style': 'serif'},
+    'photo_frame' => {'url': '', 'caption': 'Lagos dusk', 'shape': 'rounded'},
     'countdown' => {
       'title': 'Trip to Accra',
       'target': today.add(const Duration(days: 36)).toIso8601String(),
+      'start': today.toIso8601String(),
+      'repeatYearly': false,
     },
     'quick_toggles' => {
       'wifi': false,
@@ -92,18 +103,20 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
     },
     'world_clock' => {
       'cities': ['Lagos', 'London', 'Tokyo'],
+      'hour24': true,
     },
     'pomodoro' => {
       'minutes': 25,
       'remaining': 25 * 60,
       'running': false,
       'endsAt': 0,
+      'sessions': 0,
     },
     'now_playing' => {
       'tracks': [
-        'Golden Hour|Kofi & The Tide',
-        'Night Drive|Amara',
-        'Slow Sunday|The Tide',
+        'Golden Hour|Kofi & The Tide|3:30',
+        'Night Drive|Amara|3:48',
+        'Slow Sunday|The Tide|4:05',
       ],
       'index': 0,
       'playing': false,
@@ -120,15 +133,27 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
     },
     'app_shortcuts' => {
       'apps': ['Phone', 'Maps', 'Camera', 'Notes'],
+      'icons': ['phone', 'map', 'camera', 'notes'],
     },
-    'expense_snapshot' => {'expenses': <Object?>[], 'currency': '₦'},
-    'steps_activity' => {'steps': 7248, 'goal': 8000},
+    'expense_snapshot' => {
+      'expenses': <Object?>[],
+      'currency': '₦',
+      'weeklyBudget': 0,
+    },
+    'steps_activity' => {
+      'steps': 7248,
+      'goal': 8000,
+      'stepsDate': _dayKey(today),
+      'activeMinutes': 34,
+    },
     'sun_moon' => {'sunrise': '06:24', 'sunset': '18:41'},
-    'search_bar' => {'hint': 'Search apps, widgets, web'},
+    'search_bar' => {'hint': 'Search widgets…'},
     'photo_slideshow' => {
       'urls': ['', ''],
       'captions': ['Harbour', 'Dusk'],
       'index': 0,
+      'interval': 4,
+      'shape': 'rounded',
     },
     _ => const {},
   };
@@ -320,4 +345,158 @@ bool isValidPhone(String text) {
   final t = text.trim();
   if (t.isEmpty) return true; // optional field
   return RegExp(r'^[+]?[0-9][0-9 \-()]{5,}$').hasMatch(t);
+}
+
+/// Date-seeded daily quote index, offset by manual refreshes.
+(String quote, String author) dailyQuoteFor(ContentMap c, DateTime now) {
+  final custom = cStr(c, 'quote').trim();
+  if (custom.isNotEmpty) {
+    return (custom, cStr(c, 'author', 'You'));
+  }
+  final daySeed = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime.utc(2020)).inDays;
+  final offset = cNum(c, 'index').toInt();
+  final idx =
+      ((daySeed + offset) % kBundledQuotes.length + kBundledQuotes.length) %
+      kBundledQuotes.length;
+  return kBundledQuotes[idx];
+}
+
+/// Next occurrence of [target] when [repeatYearly] is enabled.
+DateTime effectiveCountdownTarget(
+  DateTime target,
+  DateTime now, {
+  bool repeatYearly = false,
+}) {
+  if (!repeatYearly || !target.isBefore(now)) return target;
+  var next = DateTime(
+    now.year,
+    target.month,
+    target.day,
+    target.hour,
+    target.minute,
+  );
+  if (next.isBefore(now)) {
+    next = DateTime(
+      now.year + 1,
+      target.month,
+      target.day,
+      target.hour,
+      target.minute,
+    );
+  }
+  return next;
+}
+
+/// Real elapsed/total progress (0..1) when [start] is before [target].
+double countdownProgress(DateTime? start, DateTime target, DateTime now) {
+  if (!target.isAfter(now)) return 1.0;
+  if (start != null && start.isBefore(target)) {
+    final total = target.difference(start).inMinutes;
+    if (total > 0) {
+      final elapsed = now.difference(start).inMinutes.clamp(0, total);
+      return (elapsed / total).clamp(0.04, 1.0);
+    }
+  }
+  final days = target.difference(now).inDays;
+  return (1 - (days / 60)).clamp(0.05, 1.0);
+}
+
+/// Steps for today — resets to 0 if the stored date is from a previous day.
+int stepsForToday(ContentMap c, DateTime now) {
+  final storedDate = cStr(c, 'stepsDate');
+  if (storedDate.isNotEmpty && storedDate != _dayKey(now)) {
+    return 0;
+  }
+  return cNum(c, 'steps').round().clamp(0, 1000000);
+}
+
+/// Parse `"Title | Artist | 3:24"` (duration optional, defaults to 210s).
+({String title, String artist, int durationSeconds}) parseTrackEntry(
+  String raw,
+) {
+  final parts = raw.split('|');
+  final title = parts.first.trim();
+  final artist = parts.length > 1 ? parts[1].trim() : '';
+  var duration = 210;
+  if (parts.length > 2) {
+    final timeParts = parts[2].trim().split(':');
+    if (timeParts.length == 2) {
+      final m = int.tryParse(timeParts[0]);
+      final s = int.tryParse(timeParts[1]);
+      if (m != null && s != null && m >= 0 && s >= 0 && s < 60) {
+        final total = m * 60 + s;
+        if (total > 0) duration = total;
+      }
+    }
+  }
+  return (
+    title: title.isEmpty ? 'Untitled' : title,
+    artist: artist.isEmpty ? 'Unknown artist' : artist,
+    durationSeconds: duration,
+  );
+}
+
+/// Format UTC offset for a world clock city, e.g. `UTC+1` or `UTC+5:30`.
+String cityOffsetLabel(String city) {
+  final offset = kWorldCities[city] ?? 0;
+  final sign = offset >= 0 ? '+' : '-';
+  final abs = offset.abs();
+  final hours = abs.truncate();
+  final mins = ((abs - hours) * 60).round();
+  return mins == 0 ? 'UTC$sign$hours' : 'UTC$sign$hours:${two(mins)}';
+}
+
+/// Human-friendly next solar event relative to [now].
+String nextSolarEvent(String sunrise, String sunset, DateTime now) {
+  DateTime? parseToday(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length != 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+    return DateTime(now.year, now.month, now.day, h, m);
+  }
+
+  final rise =
+      parseToday(sunrise) ?? DateTime(now.year, now.month, now.day, 6, 24);
+  final set =
+      parseToday(sunset) ?? DateTime(now.year, now.month, now.day, 18, 41);
+  if (now.isBefore(rise)) {
+    final d = rise.difference(now);
+    return 'Sunrise in ${d.inHours}h ${d.inMinutes % 60}m';
+  }
+  if (now.isBefore(set)) {
+    final d = set.difference(now);
+    return 'Sunset in ${d.inHours}h ${d.inMinutes % 60}m';
+  }
+  final tomorrowRise = rise.add(const Duration(days: 1));
+  final d = tomorrowRise.difference(now);
+  return 'Sunrise in ${d.inHours}h ${d.inMinutes % 60}m';
+}
+
+/// WCAG relative contrast ratio between two colours (1..21).
+double contrastRatio(int argbA, int argbB) {
+  double lum(int argb) {
+    double ch(int c) {
+      final s = c / 255.0;
+      return s <= 0.03928
+          ? s / 12.92
+          : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
+    }
+
+    final r = ch((argb >> 16) & 0xFF);
+    final g = ch((argb >> 8) & 0xFF);
+    final b = ch(argb & 0xFF);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  final l1 = lum(argbA);
+  final l2 = lum(argbB);
+  final hi = math.max(l1, l2);
+  final lo = math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
 }
