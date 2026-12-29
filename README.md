@@ -13,6 +13,9 @@ functional widget designs and a Pixabay wallpaper section, built with
 - **22 functional widget faces** — live and interactive in the gallery,
   editor and My Widgets (tick tasks, flip Quick Toggles dashboard
   tiles, check in habits, run the Pomodoro, rotate the slideshow…).
+- **Preview-only system actions are labelled:** Quick Toggles change
+  saved preview state, and App Shortcuts do not launch apps yet. The
+  other 20 widget designs are not pinnable to Android home screens yet.
 - **Content inputs** for everything a widget displays (to-do items,
   note text, countdown target, contacts, expenses, photo URLs,
   and more), with inline validation and immediate preview.

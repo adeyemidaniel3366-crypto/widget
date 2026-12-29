@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/device/device_info.dart';
 import '../../domain/widget_catalog.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
@@ -13,10 +14,16 @@ Widget batteryRingFace(
   Color accent,
   Color muted,
   String size,
+  DeviceInfo device,
 ) {
-  final level = cNum(c, 'level', 82).round().clamp(0, 100);
-  final charging = cBool(c, 'charging');
-  final minutes = cNum(c, 'minutes', 42).round();
+  // Real battery from the device when available; typed preview
+  // values otherwise (never invented on platforms that cannot
+  // report it).
+  final level =
+      device.batteryLevel ?? cNum(c, 'level', 82).round().clamp(0, 100);
+  final charging = device.isCharging ?? cBool(c, 'charging');
+  final minutes =
+      device.chargeTimeRemainingMinutes ?? cNum(c, 'minutes', 42).round();
   final ringColor = (!charging && level <= 15)
       ? const Color(0xFFE53935)
       : accent;
@@ -36,7 +43,7 @@ Widget batteryRingFace(
           fraction: level / 100,
           color: ringColor,
           track: fg.withValues(alpha: 0.12),
-          label: '$level%',
+          label: device.hasBattery ? device.batteryLabel : '$level%',
           fg: fg,
           size: 80,
         ),
@@ -58,7 +65,7 @@ Widget batteryRingFace(
         fraction: level / 100,
         color: ringColor,
         track: fg.withValues(alpha: 0.12),
-        label: '$level%',
+        label: device.hasBattery ? device.batteryLabel : '$level%',
         fg: fg,
       ),
       const SizedBox(width: 16),
@@ -86,7 +93,7 @@ Widget batteryRingFace(
             ),
             const SizedBox(height: 6),
             SampleFootnote(
-              'Preview values — the pinned Android widget reads the real battery.',
+              device.hasBattery ? 'Live from your device.' : 'Preview values — the pinned Android widget reads the real battery.',
               color: muted,
             ),
           ],
@@ -105,13 +112,15 @@ Widget quickTogglesFace(
   String size,
   FaceUpdate update,
   DateTime now,
+  DeviceInfo device,
 ) {
   final tile = onLight
       ? Colors.white.withValues(alpha: 0.55)
       : Colors.black.withValues(alpha: 0.45);
   final free = cNum(c, 'storageFree', 34.01);
   final total = cNum(c, 'storageTotal', 64);
-  final battery = cNum(c, 'battery', 60).round().clamp(0, 100);
+  final battery =
+      device.batteryLevel ?? cNum(c, 'battery', 60).round().clamp(0, 100);
 
   Widget box(
     Widget child, {
@@ -226,7 +235,9 @@ Widget quickTogglesFace(
                       children: [
                         Text('Storage Free', style: faceStyle(fg, 11)),
                         Text(
-                          '${free.toStringAsFixed(2)}G',
+                          device.hasStorage
+                              ? device.storageFreeLabel
+                              : '${free.toStringAsFixed(2)}G',
                           style: faceStyle(fg, 18, FontWeight.w900, const [
                             FontFeature.tabularFigures(),
                           ]),
@@ -235,7 +246,9 @@ Widget quickTogglesFace(
                         ClipRRect(
                           borderRadius: BorderRadius.circular(99),
                           child: LinearProgressIndicator(
-                            value: total > 0 ? (free / total).clamp(0, 1) : 0,
+                            value: device.hasStorage
+                                ? device.storageFreeFraction
+                                : (total > 0 ? (free / total).clamp(0, 1) : 0),
                             minHeight: 7,
                             backgroundColor: fg.withValues(alpha: 0.18),
                             color: accent,
@@ -281,7 +294,9 @@ Widget quickTogglesFace(
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            cStr(c, 'chip', '—'),
+                            (device.chip != null
+                                ? device.chipLabel
+                                : cStr(c, 'chip', '—')),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: faceStyle(fg, 15, FontWeight.w900),
@@ -312,7 +327,9 @@ Widget quickTogglesFace(
                       Icon(Icons.smartphone, color: muted, size: 20),
                       const SizedBox(height: 2),
                       Text(
-                        cStr(c, 'device', '—'),
+                        (device.deviceModel != null
+                            ? device.deviceLabel
+                            : cStr(c, 'device', '—')),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: faceStyle(fg, 13, FontWeight.w800),
@@ -364,7 +381,9 @@ Widget quickTogglesFace(
               child: box(
                 Center(
                   child: Text(
-                    cStr(c, 'android', 'Android'),
+                    (device.androidVersion != null
+                        ? device.androidLabel
+                        : cStr(c, 'android', 'Android')),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: faceStyle(fg, 14),
@@ -389,7 +408,12 @@ Widget quickTogglesFace(
         ),
       ),
       const SizedBox(height: 2),
-      SampleFootnote('Sample device details — values you type', color: muted),
+      SampleFootnote(
+        device.hasBattery || device.hasStorage
+            ? 'Live from your device.'
+            : 'Sample device details — values you type',
+        color: muted,
+      ),
     ],
   );
 }
@@ -432,7 +456,7 @@ Widget appShortcutsFace(
           ..showSnackBar(
             SnackBar(
               content: Text(
-                '“${shown[i]}” shortcut — app launching works from the Android home screen.',
+                '“${shown[i]}” is a visual shortcut preview. App launching is not connected yet.',
               ),
             ),
           );

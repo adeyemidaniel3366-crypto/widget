@@ -199,9 +199,10 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
       'countdown' => [_countdownEditor()],
       'quick_toggles' => [
         const _Note(
-          'Tap the tiles on the preview to flip Wi-Fi, data, Bluetooth '
-          'and location. Storage, battery, device, Android version and '
-          'chip are read from your device — there is nothing to type.',
+          'Tap the tiles to change their saved preview state. They do not '
+          'turn Android Wi-Fi, mobile data, Bluetooth or location on or off. '
+          'Storage, battery, device, Android version and chip are read from '
+          'your device when available.',
         ),
         _deviceSection(),
       ],
@@ -217,6 +218,10 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
         const _Note('Use “Check in” on the preview to mark today done.'),
       ],
       'world_clock' => [
+        const _Note(
+          'City times use fixed standard UTC offsets. Daylight-saving changes '
+          'are not applied.',
+        ),
         _switch(
           '24-hour clock',
           cBool(c, 'hour24', true),
@@ -256,7 +261,8 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
       'now_playing' => [
         const _Note(
           'One track per line as “Title | Artist | 3:24” (duration optional). '
-          'Play, pause and skip on the preview.',
+          'Play, pause and skip update the preview timer. This does not play '
+          'audio or connect to a media app.',
         ),
         _text(
           'Tracks',
@@ -268,7 +274,13 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
           maxLines: 4,
         ),
       ],
-      'favourite_contacts' => [_contactsEditor()],
+      'favourite_contacts' => [
+        const _Note(
+          'Contact details stay in this app. Tapping a card lets you copy '
+          'its phone number; calling and messaging are not connected.',
+        ),
+        _contactsEditor(),
+      ],
       'app_shortcuts' => [_shortcutsEditor()],
       'expense_snapshot' => [_expensesEditor()],
       'steps_activity' => [
