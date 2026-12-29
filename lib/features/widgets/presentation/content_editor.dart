@@ -1061,7 +1061,7 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
                 label: const Text('Pick from phone'),
                 onPressed: () async {
                   final picked = await DeviceDataBridge.pickContact();
-                  if (!context.mounted) return;
+                  if (!mounted) return;
                   if (picked != null) {
                     set('contacts', [
                       ...contacts,
@@ -1193,7 +1193,7 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
                 label: const Text('Pick installed app'),
                 onPressed: () async {
                   final installed = await DeviceDataBridge.getInstalledApps();
-                  if (!context.mounted) return;
+                  if (!mounted) return;
                   if (installed.isEmpty) {
                     ScaffoldMessenger.of(context)
                       ..hideCurrentSnackBar()

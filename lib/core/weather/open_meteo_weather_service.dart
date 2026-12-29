@@ -114,7 +114,12 @@ class OpenMeteoWeatherService implements WeatherService {
       final place = first['name'] as String? ?? query;
       if (lat == null || lon == null) return null;
 
-      return fetchByCoordinates(lat, lon, placeName: place, cacheKey: cacheKey);
+      return await fetchByCoordinates(
+        lat,
+        lon,
+        placeName: place,
+        cacheKey: cacheKey,
+      );
     } catch (_) {
       return null;
     }

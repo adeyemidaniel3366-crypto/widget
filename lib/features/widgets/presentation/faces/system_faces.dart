@@ -154,7 +154,10 @@ Widget quickTogglesFace(
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: () {
+            final hasLiveToggles =
+                systemToggles.wifi != null || systemToggles.location != null;
             if (DeviceDataBridge.isAndroid &&
+                hasLiveToggles &&
                 (key == 'wifi' ||
                     key == 'bluetooth' ||
                     key == 'location' ||
