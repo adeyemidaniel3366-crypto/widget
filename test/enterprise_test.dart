@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:widget/app/app.dart';
 import 'package:widget/app/providers.dart';
+import 'package:widget/core/device/device_info.dart';
+import 'package:widget/core/device/device_info_provider.dart';
 import 'package:widget/core/storage/app_storage.dart';
 import 'package:widget/core/theme/appearance.dart';
 import 'package:widget/core/theme/depth_button.dart';
@@ -57,6 +59,20 @@ Widget _app(_FakeStorage storage, {List<String> myIds = const []}) {
       initialMyWidgetsProvider.overrideWithValue(myIds),
     ],
     child: const WidgetApp(),
+  );
+}
+
+class _FakeDeviceInfo implements DeviceInfoService {
+  @override
+  Future<DeviceInfo> fetch() async => const DeviceInfo(
+    source: DeviceInfoSource.android,
+    batteryLevel: 60,
+    isCharging: false,
+    storageFreeBytes: 34010000000,
+    storageTotalBytes: 64000000000,
+    deviceModel: 'NOTE Edge',
+    androidVersion: '16',
+    chip: 'MT6858V/ZA',
   );
 }
 
@@ -307,12 +323,17 @@ void main() {
     ContentMap? latest;
     final design = widgetById('tasks');
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: WidgetPreview(
-            design: design,
-            config: const WidgetConfig(widgetId: 'tasks'),
-            onContentChanged: (c) => latest = c,
+      ProviderScope(
+        overrides: [
+          deviceInfoServiceProvider.overrideWithValue(_FakeDeviceInfo()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: WidgetPreview(
+              design: design,
+              config: const WidgetConfig(widgetId: 'tasks'),
+              onContentChanged: (c) => latest = c,
+            ),
           ),
         ),
       ),
@@ -324,12 +345,17 @@ void main() {
     expect(items[1]['done'], isTrue);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: WidgetPreview(
-            design: widgetById('quick_toggles'),
-            config: const WidgetConfig(widgetId: 'quick_toggles'),
-            onContentChanged: (c) => latest = c,
+      ProviderScope(
+        overrides: [
+          deviceInfoServiceProvider.overrideWithValue(_FakeDeviceInfo()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: WidgetPreview(
+              design: widgetById('quick_toggles'),
+              config: const WidgetConfig(widgetId: 'quick_toggles'),
+              onContentChanged: (c) => latest = c,
+            ),
           ),
         ),
       ),

@@ -1,7 +1,7 @@
-# Widget — expressive Android widgets & wallpapers
+# Material 0 — expressive Android widgets & wallpapers
 
-A Flutter app with a gallery of 22 customisable, functional
-widget designs and a Pixabay wallpaper section, built with
+Material 0 is a Flutter app with a gallery of 22 customisable,
+functional widget designs and a Pixabay wallpaper section, built with
 [material_3_expressive](https://pub.dev/packages/material_3_expressive)
 (`^1.2.5`). Design background: [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md).
 
@@ -15,7 +15,7 @@ widget designs and a Pixabay wallpaper section, built with
   tiles, check in habits, run the Pomodoro, rotate the slideshow…).
 - **Content inputs** for everything a widget displays (to-do items,
   note text, countdown target, contacts, expenses, photo URLs,
-  device details), with inline validation and immediate preview.
+  and more), with inline validation and immediate preview.
 - **Any colour** — full picker (swatches, HSV sliders, hex) for widget
   background, widget accent and app accent; nothing is remapped.
 - **Four appearance modes** — White (exact `#FFFFFF`), OLED black
@@ -130,7 +130,7 @@ home screen with a tinted translucent fill, border and scrim.
 ## Widgets
 
 Stacked Clock · Today Glance · Month Calendar · Weather Now ·
-**Battery Ring (live)** · Tasks · Pinned Note · Daily Quote ·
+**Battery Ring (live)** · Tasks · **Pinned Note (live)** · Daily Quote ·
 Photo Frame · Countdown · Quick Toggles · Habit Streak ·
 World Clock · Pomodoro · Now Playing · Favourite Contacts ·
 App Shortcuts · Expense Snapshot · Steps & Activity · Sun & Moon ·
@@ -155,7 +155,8 @@ to defaults instead of crashing or wiping other widgets.
 
 ## Release checklist
 
-- [ ] Choose final app name + application ID; update Android config
+- [ ] Choose final application ID; update Android config (app name is
+      Material 0; the Dart package name stays `widget` for now)
 - [ ] Configure release signing with a real keystore (never commit it)
 - [ ] Build debug APK, install on a real device/launcher
 - [ ] Verify Battery Ring + Pinned Note pin / resize / reboot / editor updates

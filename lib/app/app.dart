@@ -104,7 +104,7 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
         ? M3EThemeData.dark(seedColor: accent)
         : M3EThemeData.light(seedColor: accent);
     return M3EMaterialApp(
-      title: 'Widget',
+      title: 'Material 0',
       data: m3eData,
       // Auto theming only follows light/dark in System mode; the
       // accent is exactly the colour the user picked.

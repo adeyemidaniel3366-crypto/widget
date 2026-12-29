@@ -1,14 +1,20 @@
 {
-    "name": "Widget — Expressive Widgets & Wallpapers",
-    "short_name": "Widget",
+    "name": "Material 0 — Expressive Widgets & Wallpapers",
+    "short_name": "Material 0",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FFFFFF",
-    "theme_color": "#6750A4",
-    "description": "Expressive Android home-screen widgets and wallpapers — development web preview.",
+    "background_color": "#101114",
+    "theme_color": "#101114",
+    "description": "Material 0 — expressive Android home-screen widgets and wallpapers, development web preview.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        },
         {
             "src": "icons/Icon-192.png",
             "sizes": "192x192",

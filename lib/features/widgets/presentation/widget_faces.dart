@@ -3,9 +3,12 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/device/device_info.dart';
+import '../../../core/device/device_info_provider.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_config.dart';
 import '../domain/widget_content.dart';
@@ -49,7 +52,7 @@ const _ticking = {
   'sun_moon',
 };
 
-class _FaceHost extends StatefulWidget {
+class _FaceHost extends ConsumerStatefulWidget {
   const _FaceHost({
     required this.design,
     required this.config,
@@ -66,10 +69,16 @@ class _FaceHost extends StatefulWidget {
   final ContentChanged? onContentChanged;
 
   @override
-  State<_FaceHost> createState() => _FaceHostState();
+  ConsumerState<_FaceHost> createState() => _FaceHostState();
 }
 
-class _FaceHostState extends State<_FaceHost> {
+class _FaceHostState extends ConsumerState<_FaceHost>
+    with WidgetsBindingObserver {
+  /// Faces that display real device information.
+  bool get _usesDeviceInfo =>
+      widget.design.id == 'quick_toggles' || widget.design.id == 'battery_ring';
+
+  Timer? _deviceTimer;
   late ContentMap _content;
   Timer? _timer;
 
@@ -102,8 +111,30 @@ class _FaceHostState extends State<_FaceHost> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _content = contentFor(widget.design.id, widget.config.content);
     _restartTimer();
+    _restartDeviceTimer();
+  }
+
+  /// Battery/storage change slowly; re-read every 30s while a
+  /// device-info face is visible, and immediately on app resume.
+  void _restartDeviceTimer() {
+    _deviceTimer?.cancel();
+    _deviceTimer = null;
+    if (_usesDeviceInfo) {
+      _deviceTimer = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => ref.invalidate(deviceInfoProvider),
+      );
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _usesDeviceInfo) {
+      ref.invalidate(deviceInfoProvider);
+    }
   }
 
   @override
@@ -114,6 +145,7 @@ class _FaceHostState extends State<_FaceHost> {
     if (old.design.id != widget.design.id) {
       _content = contentFor(widget.design.id, widget.config.content);
       _restartTimer();
+      _restartDeviceTimer();
       return;
     }
     final incoming = contentFor(widget.design.id, widget.config.content);
@@ -125,7 +157,9 @@ class _FaceHostState extends State<_FaceHost> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
+    _deviceTimer?.cancel();
     super.dispose();
   }
 
@@ -185,6 +219,9 @@ class _FaceHostState extends State<_FaceHost> {
     final accent = widget.accent;
     final muted = fg.withValues(alpha: 0.68);
     final wide = widget.config.size != '2x2';
+    final device = _usesDeviceInfo
+        ? ref.watch(deviceInfoProvider).value ?? DeviceInfo.unavailable
+        : DeviceInfo.unavailable;
     final c = _content;
     final now = DateTime.now();
     return switch (widget.design.id) {
@@ -192,7 +229,7 @@ class _FaceHostState extends State<_FaceHost> {
       'today_glance' => _todayGlance(c, fg, accent, muted, now),
       'month_calendar' => _monthCalendar(c, fg, accent, muted, now),
       'weather_now' => _weatherNow(c, fg, accent, muted, wide),
-      'battery_ring' => _batteryFace(c, fg, accent, muted, wide),
+      'battery_ring' => _batteryFace(c, fg, accent, muted, wide, device),
       'tasks' => _tasks(c, fg, accent, muted, _update),
       'pinned_note' => _pinnedNote(c),
       'daily_quote' => _quote(c, fg, accent, muted, _update),
@@ -206,6 +243,7 @@ class _FaceHostState extends State<_FaceHost> {
         widget.onLight,
         _update,
         now,
+        device,
       ),
       'habit_streak' => _habit(c, fg, accent, muted, _update, now),
       'world_clock' => _worldClock(c, fg, accent, muted, now),
@@ -581,17 +619,20 @@ Widget _batteryFace(
   Color accent,
   Color muted,
   bool wide,
+  DeviceInfo device,
 ) {
-  final level = cNum(c, 'level', 82).round().clamp(0, 100);
-  final charging = cBool(c, 'charging');
-  final minutes = cNum(c, 'minutes', 42).round();
+  // Real battery from the device; null on platforms that cannot
+  // report it (shown as unavailable, never invented).
+  final level = device.batteryLevel;
+  final charging = device.isCharging ?? false;
+  final minutes = device.chargeTimeRemainingMinutes ?? 0;
   return Row(
     children: [
       _Ring(
-        fraction: level / 100,
+        fraction: (level ?? 0) / 100,
         color: accent,
         track: fg.withValues(alpha: 0.12),
-        label: '$level%',
+        label: device.batteryLabel,
         fg: fg,
       ),
       if (wide) ...[
@@ -603,7 +644,9 @@ Widget _batteryFace(
             children: [
               if (cBool(c, 'showCharging', true))
                 Text(
-                  level >= 100
+                  level == null
+                      ? 'Battery unavailable'
+                      : level >= 100
                       ? 'Fully charged'
                       : charging
                       ? 'Charging'
@@ -621,7 +664,7 @@ Widget _batteryFace(
               ClipRRect(
                 borderRadius: BorderRadius.circular(99),
                 child: LinearProgressIndicator(
-                  value: level / 100,
+                  value: (level ?? 0) / 100,
                   minHeight: 8,
                   backgroundColor: fg.withValues(alpha: 0.12),
                   color: accent,
@@ -629,7 +672,9 @@ Widget _batteryFace(
               ),
               const SizedBox(height: 6),
               Text(
-                'Preview values — the pinned Android widget reads the real battery.',
+                device.hasBattery
+                    ? 'Live from your device.'
+                    : 'Battery level shows in the Android app.',
                 style: _style(muted, 10),
               ),
             ],
@@ -975,13 +1020,14 @@ Widget _quickToggles(
   bool onLight,
   _Update update,
   DateTime now,
+  DeviceInfo device,
 ) {
   final tile = onLight
       ? Colors.white.withValues(alpha: 0.55)
       : Colors.black.withValues(alpha: 0.45);
-  final free = cNum(c, 'storageFree', 34.01);
-  final total = cNum(c, 'storageTotal', 64);
-  final battery = cNum(c, 'battery', 60).round().clamp(0, 100);
+  // Storage, battery, chip, model and Android version are read
+  // from the device; unavailable fields render as "—".
+  final battery = device.batteryLevel;
 
   Widget box(Widget child, {Color? color, Gradient? gradient}) => Container(
     margin: const EdgeInsets.all(3),
@@ -1054,14 +1100,14 @@ Widget _quickToggles(
                   children: [
                     Text('Storage Free', style: _style(fg, 12)),
                     Text(
-                      '${free.toStringAsFixed(2)}G',
+                      device.storageFreeLabel,
                       style: _style(fg, 20, FontWeight.w900),
                     ),
                     const SizedBox(height: 4),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(99),
                       child: LinearProgressIndicator(
-                        value: total > 0 ? (free / total).clamp(0, 1) : 0,
+                        value: device.storageFreeFraction,
                         minHeight: 10,
                         backgroundColor: fg.withValues(alpha: 0.18),
                         color: accent,
@@ -1104,7 +1150,7 @@ Widget _quickToggles(
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            cStr(c, 'chip', '—'),
+                            device.chipLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: _style(fg, 17, FontWeight.w900),
@@ -1133,7 +1179,7 @@ Widget _quickToggles(
                     Icon(Icons.smartphone, color: muted, size: 24),
                     const SizedBox(height: 4),
                     Text(
-                      cStr(c, 'device', '—'),
+                      device.deviceLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: _style(fg, 14, FontWeight.w800),
@@ -1157,7 +1203,7 @@ Widget _quickToggles(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     _Ring(
-                      fraction: battery / 100,
+                      fraction: (battery ?? 0) / 100,
                       color: accent,
                       track: fg.withValues(alpha: 0.15),
                       label: '',
@@ -1166,7 +1212,10 @@ Widget _quickToggles(
                       icon: Icons.battery_std,
                     ),
                     const SizedBox(width: 8),
-                    Text('$battery%', style: _style(fg, 20, FontWeight.w800)),
+                    Text(
+                      device.batteryLabel,
+                      style: _style(fg, 20, FontWeight.w800),
+                    ),
                   ],
                 ),
               ),
@@ -1176,7 +1225,9 @@ Widget _quickToggles(
               child: box(
                 Center(
                   child: Text(
-                    cStr(c, 'android', 'Android'),
+                    device.source == DeviceInfoSource.web
+                        ? 'Web preview'
+                        : device.androidLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: _style(fg, 15),

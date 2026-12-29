@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../core/theme/appearance.dart';
 import '../../core/theme/depth_button.dart';
+import '../../core/theme/material0_icon.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -19,8 +20,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const _pages = [
     (
       Icons.widgets,
-      '22 expressive widgets',
-      'Clock, battery, tasks, photos, habits and more — customise colours, content, opacity and corners. Battery Ring pins to your home screen today; every face works in the app.',
+      'Welcome to Material 0',
+      '22 expressive widgets — clock, battery, tasks, photos, habits and more. Customise colours, content, opacity and corners. Battery Ring and Pinned Note pin to your home screen today; every face works in the app.',
     ),
     (
       Icons.wallpaper,
@@ -66,23 +67,26 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Container(
-                            width: 120,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primaryContainer,
-                              borderRadius: BorderRadius.circular(40),
+                          if (i == 0)
+                            const Material0Icon(size: 120)
+                          else
+                            Container(
+                              width: 120,
+                              height: 120,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer,
+                                borderRadius: BorderRadius.circular(40),
+                              ),
+                              child: Icon(
+                                icon,
+                                size: 56,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer,
+                              ),
                             ),
-                            child: Icon(
-                              icon,
-                              size: 56,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onPrimaryContainer,
-                            ),
-                          ),
                           const SizedBox(height: 28),
                           Text(
                             title,
