@@ -100,12 +100,12 @@ Widget todayGlanceFace(
             Expanded(
               child: Text(
                 '${dayShort[now.weekday - 1].toUpperCase()} ${now.day}',
-                style: faceStyle(accent, 13, FontWeight.w800),
+                style: faceStyle(accentInk(accent, fg), 13, FontWeight.w800),
               ),
             ),
             if (weather != null) ...[
               Icon(
-                weatherConditionIcon(weather.condition),
+                weatherConditionIcon(weather.condition, isDay: weather.isDay),
                 color: accent,
                 size: 16,
               ),
@@ -124,22 +124,28 @@ Widget todayGlanceFace(
 
   return Row(
     children: [
-      Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            dayShort[now.weekday - 1].toUpperCase(),
-            style: faceStyle(accent, 13, FontWeight.w800),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 104),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                dayShort[now.weekday - 1].toUpperCase(),
+                style: faceStyle(accentInk(accent, fg), 13, FontWeight.w800),
+              ),
+              Text(
+                '${now.day}',
+                style: faceStyle(fg, 56, FontWeight.w800, const [
+                  FontFeature.tabularFigures(),
+                ]),
+              ),
+              Text(monthLong[now.month - 1], style: faceStyle(muted, 12)),
+            ],
           ),
-          Text(
-            '${now.day}',
-            style: faceStyle(fg, 40, FontWeight.w800, const [
-              FontFeature.tabularFigures(),
-            ]),
-          ),
-          Text(monthLong[now.month - 1], style: faceStyle(muted, 12)),
-        ],
+        ),
       ),
       const SizedBox(width: 16),
       Expanded(
@@ -147,22 +153,29 @@ Widget todayGlanceFace(
       ),
       const SizedBox(width: 8),
       if (weather != null)
-        Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              weatherConditionIcon(weather.condition),
-              color: accent,
-              size: 22,
+        Container(
+          width: 88,
+          height: 88,
+          padding: const EdgeInsets.all(16),
+          decoration: cookieShape(accent.withValues(alpha: 0.24)),
+          child: FittedBox(
+            child: Column(
+              children: [
+                Icon(
+                  weatherConditionIcon(weather.condition, isDay: weather.isDay),
+                  color: fg,
+                  size: 20,
+                  semanticLabel: weather.condition,
+                ),
+                Text(
+                  '${_degrees(weather.temperatureC, fahrenheit)}°',
+                  style: faceStyle(fg, 24, FontWeight.w800, const [
+                    FontFeature.tabularFigures(),
+                  ]),
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              '${_degrees(weather.temperatureC, fahrenheit)}°',
-              style: faceStyle(fg, 22, FontWeight.w800, const [
-                FontFeature.tabularFigures(),
-              ]),
-            ),
-          ],
+          ),
         )
       else if (!locationOn)
         IconButton(
@@ -248,7 +261,8 @@ Widget weatherNowFace(
   final temp = deg(reading.temperatureC);
   final condition = reading.condition;
   final city = reading.place ?? 'Current location';
-  final icon = weatherConditionIcon(condition);
+  final icon = weatherConditionIcon(condition, isDay: reading.isDay);
+  final range = 'H ${deg(reading.highC)}  L ${deg(reading.lowC)}';
 
   if (size == '2x2') {
     return Column(
@@ -281,6 +295,12 @@ Widget weatherNowFace(
           overflow: TextOverflow.ellipsis,
           style: faceStyle(fg, 13, FontWeight.w800),
         ),
+        Text(
+          range,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: faceStyle(muted, 12),
+        ),
       ],
     );
   }
@@ -292,14 +312,20 @@ Widget weatherNowFace(
       Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(
-            temp,
-            style: TextStyle(
-              color: fg,
-              fontWeight: FontWeight.w800,
-              fontSize: 48,
-              height: 0.9,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: size == '4x4' ? 170 : 130),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                temp,
+                style: TextStyle(
+                  color: fg,
+                  fontWeight: FontWeight.w800,
+                  fontSize: size == '4x4' ? 80 : 56,
+                  height: 0.9,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ),
           ),
           Padding(
@@ -320,7 +346,7 @@ Widget weatherNowFace(
                     style: faceStyle(fg, 14, FontWeight.w800),
                   ),
                   Text(
-                    city,
+                    '$city  $range',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: faceStyle(muted, 12),
@@ -329,69 +355,53 @@ Widget weatherNowFace(
               ),
             ),
           ),
-          Icon(icon, color: accent, size: 28),
+          Icon(icon, color: accent, size: 40),
         ],
       ),
-      const SizedBox(height: 14),
-      Row(
-        children: [
-          _weatherStat('High', deg(reading.highC), fg, muted),
-          _weatherStat('Low', deg(reading.lowC), fg, muted),
-          _weatherStat(
-            'Updated',
-            '${two(reading.fetchedAt.hour)}:${two(reading.fetchedAt.minute)}',
-            fg,
-            muted,
-          ),
-        ],
-      ),
-      if (size == '4x4' && reading.hourly.isNotEmpty) ...[
+      if (reading.hourly.isNotEmpty) ...[
         const SizedBox(height: 14),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: fg.withValues(alpha: 0.06),
+            color: fg.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (final slot in reading.hourly.take(5))
-                Column(
-                  children: [
-                    Text(slot.split('|').first, style: faceStyle(muted, 11)),
-                    const SizedBox(height: 6),
-                    Text(
-                      deg(double.tryParse(slot.split('|').last) ?? 0),
-                      style: faceStyle(fg, 14, FontWeight.w800),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      children: [
+                        Text(slot.split('|').first, style: faceStyle(fg, 11)),
+                        const SizedBox(height: 5),
+                        Text(
+                          deg(double.tryParse(slot.split('|').last) ?? 0),
+                          style: faceStyle(fg, 15, FontWeight.w800, const [
+                            FontFeature.tabularFigures(),
+                          ]),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        SampleFootnote('Forecast by Open-Meteo', color: muted),
+      ],
+      if (size == '4x4') ...[
+        const SizedBox(height: 12),
+        SampleFootnote(
+          'Open-Meteo, updated '
+          '${two(reading.fetchedAt.hour)}:${two(reading.fetchedAt.minute)}',
+          color: muted,
+        ),
       ],
     ],
   );
 }
-
-Widget _weatherStat(String label, String value, Color fg, Color muted) =>
-    Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: faceStyle(muted, 11)),
-          Text(
-            value,
-            style: faceStyle(fg, 16, FontWeight.w800, const [
-              FontFeature.tabularFigures(),
-            ]),
-          ),
-        ],
-      ),
-    );
 
 Widget dailyQuoteFace(
   ContentMap c,
@@ -427,6 +437,7 @@ Widget dailyQuoteFace(
       fontWeight: FontWeight.w700,
       height: 1.15,
       fontStyle: FontStyle.italic,
+      fontFamily: 'serif',
     ),
   };
 
@@ -442,8 +453,8 @@ Widget dailyQuoteFace(
             Text(
               '“',
               style: TextStyle(
-                color: accent.withValues(alpha: 0.65),
-                fontSize: 32,
+                color: accentInk(accent, fg),
+                fontSize: 48,
                 height: 0.6,
                 fontWeight: FontWeight.w800,
               ),
@@ -467,7 +478,7 @@ Widget dailyQuoteFace(
           children: [
             Expanded(child: SampleFootnote('Quote of the day', color: muted)),
             IconButton(
-              icon: Icon(Icons.refresh, color: accent, size: 20),
+              icon: Icon(Icons.refresh, color: muted, size: 20),
               tooltip: 'Next quote',
               visualDensity: VisualDensity.compact,
               onPressed: () => update({'index': offset + 1}),
@@ -553,7 +564,7 @@ Widget sunMoonFace(
                   overflow: TextOverflow.ellipsis,
                   style: faceStyle(fg, 13, FontWeight.w800),
                 ),
-                Text(nextEvent, style: faceStyle(accent, 11)),
+                Text(nextEvent, style: faceStyle(muted, 12)),
               ],
             ),
           ),
@@ -561,10 +572,15 @@ Widget sunMoonFace(
       ),
       const SizedBox(height: 6),
       SizedBox(
-        height: size == '4x4' ? 84 : 48,
+        height: size == '4x4' ? 130 : 58,
         width: double.infinity,
         child: CustomPaint(
-          painter: _ArcPainter(accent, fg.withValues(alpha: 0.2), progress),
+          painter: _ArcPainter(
+            accent,
+            fg.withValues(alpha: 0.25),
+            progress,
+            up: hour >= rise && hour <= set,
+          ),
         ),
       ),
       Row(
@@ -665,33 +681,41 @@ class _MoonPainter extends CustomPainter {
 }
 
 class _ArcPainter extends CustomPainter {
-  _ArcPainter(this.accent, this.track, this.progress);
+  _ArcPainter(this.accent, this.track, this.progress, {required this.up});
   final Color accent;
   final Color track;
   final double progress;
 
+  /// After dark there is no sun to draw on the arc.
+  final bool up;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(0, 8, size.width, size.height * 2);
+    // Room for the sun at both ends; it rides the arc itself, which is
+    // an ellipse, so each axis has its own radius.
+    final rect = Rect.fromLTWH(10, 10, size.width - 20, (size.height - 10) * 2);
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
+      ..strokeWidth = 5
       ..strokeCap = StrokeCap.round
       ..color = track;
     canvas.drawArc(rect, math.pi, math.pi, false, paint);
     paint.color = accent;
-    canvas.drawArc(rect, math.pi, math.pi * progress, false, paint);
+    if (up) canvas.drawArc(rect, math.pi, math.pi * progress, false, paint);
     final angle = math.pi + math.pi * progress;
     final center = rect.center;
-    final radius = rect.width / 2;
     final dot = Offset(
-      center.dx + radius * math.cos(angle),
-      center.dy + radius * math.sin(angle),
+      center.dx + rect.width / 2 * math.cos(angle),
+      center.dy + rect.height / 2 * math.sin(angle),
     );
-    canvas.drawCircle(dot, 6, Paint()..color = accent);
+    if (!up) return;
+    canvas.drawCircle(dot, 9, Paint()..color = accent);
   }
 
   @override
   bool shouldRepaint(covariant _ArcPainter old) =>
-      old.accent != accent || old.progress != progress;
+      old.accent != accent ||
+      old.track != track ||
+      old.progress != progress ||
+      old.up != up;
 }

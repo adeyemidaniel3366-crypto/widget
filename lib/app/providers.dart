@@ -88,10 +88,8 @@ class WidgetConfigsNotifier extends Notifier<Map<String, WidgetConfig>> {
       WidgetConfig(
         widgetId: id,
         instanceId: id,
-        // Untouched widgets match a translucent app.
-        mode: ref.read(appearanceProvider).mode == AppearanceMode.translucent
-            ? AppearanceMode.translucent
-            : AppearanceMode.oled,
+        // Untouched widgets match the app: no black cards on white.
+        mode: ref.read(appearanceProvider).mode,
       );
 
   void save(WidgetConfig config) {

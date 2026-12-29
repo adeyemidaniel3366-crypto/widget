@@ -12,6 +12,14 @@ import '../../domain/widget_content.dart';
 import '../device_sources.dart';
 import 'face_shared.dart';
 
+/// "45 min", "2 h" or "2 h 5 min".
+String durationLabel(int minutes) {
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  if (h == 0) return '$m min';
+  return m == 0 ? '$h h' : '$h h $m min';
+}
+
 Widget batteryRingFace(
   ContentMap c,
   Color fg,
@@ -49,7 +57,8 @@ Widget batteryRingFace(
           track: fg.withValues(alpha: 0.12),
           label: device.batteryLabel,
           fg: fg,
-          size: 80,
+          labelSize: 24,
+          size: 108,
         ),
         const SizedBox(height: 8),
         if (cBool(c, 'showCharging', true))
@@ -71,8 +80,10 @@ Widget batteryRingFace(
         track: fg.withValues(alpha: 0.12),
         label: device.batteryLabel,
         fg: fg,
+        labelSize: 26,
+        size: size == '4x4' ? 150 : 124,
       ),
-      const SizedBox(width: 16),
+      const SizedBox(width: 18),
       Expanded(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -80,28 +91,22 @@ Widget batteryRingFace(
           children: [
             if (cBool(c, 'showCharging', true))
               Text(statusText, style: faceStyle(fg, 22, FontWeight.w800)),
-            if (cBool(c, 'showRemaining', true) && minutes > 0)
+            if (cBool(c, 'showRemaining', true) && minutes > 0) ...[
+              const SizedBox(height: 4),
               Text(
-                charging ? '${minutes}m to full' : '${minutes}m left',
-                style: faceStyle(muted, 14),
+                '${durationLabel(minutes)} ${charging ? 'to full' : 'left'}',
+                style: faceStyle(muted, 15),
               ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: (level ?? 0) / 100,
-                minHeight: 8,
-                backgroundColor: fg.withValues(alpha: 0.12),
-                color: ringColor,
+            ],
+            if (!device.hasBattery) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Shows in the Android app',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: faceStyle(muted, 12),
               ),
-            ),
-            const SizedBox(height: 6),
-            SampleFootnote(
-              device.hasBattery
-                  ? 'Live from your device.'
-                  : 'Web preview · battery shows in the Android app',
-              color: muted,
-            ),
+            ],
           ],
         ),
       ),
@@ -122,20 +127,26 @@ Widget quickTogglesFace(
   required void Function(String panel) onOpenSettings,
 }) {
   final tile = onLight
-      ? Colors.white.withValues(alpha: 0.55)
+      ? fg.withValues(alpha: 0.06)
       : Colors.black.withValues(alpha: 0.45);
   // Storage/battery/device/Android/chip come from the device only;
   // unavailable platforms show dashes, never typed/sample values.
   final battery = device.batteryLevel;
+  // Nothing known about the phone: say so once, not in four dashes.
+  final noDetails =
+      device.chipLabel == '—' &&
+      device.deviceLabel == '—' &&
+      !device.hasStorage;
 
   Widget box(
     Widget child, {
     Color? color,
     Gradient? gradient,
     bool active = false,
+    double side = 8,
   }) => Container(
     margin: const EdgeInsets.all(2.5),
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    padding: EdgeInsets.symmetric(horizontal: side, vertical: 4),
     decoration: BoxDecoration(
       color: gradient == null
           ? (active ? accent.withValues(alpha: 0.18) : (color ?? tile))
@@ -178,6 +189,7 @@ Widget quickTogglesFace(
               ),
             ),
             active: on,
+            side: 3,
           ),
         ),
       ),
@@ -244,7 +256,7 @@ Widget quickTogglesFace(
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${dayLong[now.weekday - 1]}, ${monthLong[now.month - 1]} ${now.day}',
+                    '${dayLong[now.weekday - 1]}\n${now.day} ${monthLong[now.month - 1].substring(0, 3)}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: faceStyle(fg, 14),
@@ -252,41 +264,42 @@ Widget quickTogglesFace(
                 ),
               ),
             ),
-            Expanded(
-              flex: 2,
-              child: box(
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: SizedBox(
-                    width: 90,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('Storage Free', style: faceStyle(fg, 11)),
-                        Text(
-                          device.storageFreeLabel,
-                          style: faceStyle(fg, 18, FontWeight.w900, const [
-                            FontFeature.tabularFigures(),
-                          ]),
-                        ),
-                        const SizedBox(height: 3),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(99),
-                          child: LinearProgressIndicator(
-                            value: device.storageFreeFraction,
-                            minHeight: 7,
-                            backgroundColor: fg.withValues(alpha: 0.18),
-                            color: accent,
+            if (!noDetails)
+              Expanded(
+                flex: 2,
+                child: box(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 90,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('Storage free', style: faceStyle(muted, 11)),
+                          Text(
+                            device.storageFreeLabel,
+                            style: faceStyle(fg, 18, FontWeight.w900, const [
+                              FontFeature.tabularFigures(),
+                            ]),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 3),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                              value: device.storageFreeFraction,
+                              minHeight: 7,
+                              backgroundColor: fg.withValues(alpha: 0.18),
+                              color: accent,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -307,71 +320,96 @@ Widget quickTogglesFace(
               'Location',
               systemToggles.location,
             ),
-            Expanded(
-              flex: 2,
-              child: box(
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('DevInfo', style: faceStyle(fg, 14)),
-                      const SizedBox(height: 2),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 22,
-                            height: 22,
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.25),
-                              shape: BoxShape.circle,
+            if (noDetails)
+              Expanded(
+                flex: 4,
+                child: box(
+                  Center(
+                    child: Text(
+                      'Storage, chip and model show in the Android app',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: faceStyle(muted, 12),
+                    ),
+                  ),
+                ),
+              ),
+            if (!noDetails)
+              Expanded(
+                flex: 2,
+                child: box(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('Chip', style: faceStyle(Colors.white, 12)),
+                        const SizedBox(height: 2),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.25),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.memory,
+                                size: 14,
+                                color: Colors.white,
+                              ),
                             ),
-                            child: Icon(Icons.memory, size: 14, color: accent),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            device.chipLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: faceStyle(fg, 15, FontWeight.w900),
-                          ),
-                        ],
-                      ),
-                    ],
+                            const SizedBox(width: 6),
+                            Text(
+                              device.chipLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: faceStyle(
+                                Colors.white,
+                                15,
+                                FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.lerp(accent, Colors.black, 0.45)!,
-                    Color.lerp(accent, Colors.black, 0.8)!,
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: box(
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.smartphone, color: muted, size: 20),
-                      const SizedBox(height: 2),
-                      Text(
-                        device.deviceLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: faceStyle(fg, 13, FontWeight.w800),
-                      ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(accent, Colors.black, 0.45)!,
+                      Color.lerp(accent, Colors.black, 0.8)!,
                     ],
                   ),
                 ),
               ),
-            ),
+            if (!noDetails)
+              Expanded(
+                flex: 2,
+                child: box(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.smartphone, color: muted, size: 20),
+                        const SizedBox(height: 2),
+                        Text(
+                          device.deviceLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: faceStyle(fg, 13, FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -439,13 +477,6 @@ Widget quickTogglesFace(
             ),
           ],
         ),
-      ),
-      const SizedBox(height: 2),
-      SampleFootnote(
-        device.hasBattery || device.hasStorage
-            ? 'Live from your device.'
-            : 'Web preview · device details show in the Android app',
-        color: muted,
       ),
     ],
   );

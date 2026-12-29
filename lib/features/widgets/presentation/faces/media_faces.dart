@@ -15,8 +15,13 @@ const _photoGradients = [
 
 /// Shown until photos are chosen; the whole face opens the gallery.
 class _ChoosePhotos extends StatelessWidget {
-  const _ChoosePhotos({required this.label, required this.onTap});
+  const _ChoosePhotos({
+    required this.label,
+    required this.fg,
+    required this.onTap,
+  });
   final String label;
+  final Color fg;
   final VoidCallback onTap;
 
   @override
@@ -25,56 +30,50 @@ class _ChoosePhotos extends StatelessWidget {
     child: InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: onTap,
-      child: Stack(
-        alignment: Alignment.center,
-        fit: StackFit.expand,
-        children: [
-          PhotoBox(url: '', caption: '', gradient: _photoGradients.first),
-          Center(
-            child: Container(
-              margin: const EdgeInsets.all(8),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xB3101114),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.add_photo_alternate_outlined,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: faceStyle(Colors.white, 14, FontWeight.w800),
-                    ),
-                  ),
-                ],
-              ),
+      child: Ink(
+        decoration: BoxDecoration(
+          color: fg.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(
+              Icons.add_photo_alternate_outlined,
+              color: fg.withValues(alpha: 0.7),
+              size: 38,
             ),
-          ),
-        ],
+            const SizedBox(height: 10),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: faceStyle(fg, 15, FontWeight.w800),
+            ),
+          ],
+        ),
       ),
     ),
   );
 }
 
-Widget photoFrameFace(ContentMap c, {required VoidCallback onChoose}) {
+Widget photoFrameFace(
+  ContentMap c,
+  Color fg, {
+  required VoidCallback onChoose,
+}) {
   final url = cStr(c, 'url');
   if (url.trim().isEmpty) {
-    return _ChoosePhotos(label: 'Choose a photo', onTap: onChoose);
+    return _ChoosePhotos(label: 'Choose a photo', fg: fg, onTap: onChoose);
   }
   return PhotoBox(
     url: url,
     caption: cStr(c, 'caption'),
     shape: PhotoShape.fromName(cStr(c, 'shape', 'rounded')),
     gradient: _photoGradients.first,
+    edgeToEdge: true,
   );
 }
 
@@ -92,13 +91,13 @@ List<({String url, String caption})> slideshowPhotos(ContentMap c) {
 
 Widget photoSlideshowFace(
   ContentMap c,
-  Color accent,
+  Color fg,
   FaceUpdate update, {
   required VoidCallback onChoose,
 }) {
   final photos = slideshowPhotos(c);
   if (photos.isEmpty) {
-    return _ChoosePhotos(label: 'Choose photos', onTap: onChoose);
+    return _ChoosePhotos(label: 'Choose photos', fg: fg, onTap: onChoose);
   }
   final count = photos.length;
   final index = cNum(c, 'index').toInt() % count;
@@ -113,6 +112,7 @@ Widget photoSlideshowFace(
           caption: photos[index].caption,
           shape: PhotoShape.fromName(cStr(c, 'shape', 'rounded')),
           gradient: _photoGradients[index % _photoGradients.length],
+          edgeToEdge: true,
         ),
         if (count > 1)
           Positioned(
@@ -189,16 +189,10 @@ Widget nowPlayingFace(
         : Container(
             width: side,
             height: side,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color.lerp(accent, Colors.black, 0.4)!, accent],
-              ),
-            ),
+            color: fg.withValues(alpha: 0.12),
             child: Icon(
               Icons.music_note,
-              color: onColor(accent),
+              color: fg.withValues(alpha: 0.7),
               size: side * 0.42,
             ),
           ),

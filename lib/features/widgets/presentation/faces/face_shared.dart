@@ -28,6 +28,77 @@ TextStyle faceStyle(
 
 Color onColor(Color bg) => readableOn(bg);
 
+/// [accent] as text: darkened on light cards until it is readable, so
+/// amber on white is not a faint smudge. [fg] says which kind it is.
+Color accentInk(Color accent, Color fg) {
+  if (fg.computeLuminance() > 0.5) return accent;
+  var ink = accent;
+  for (var i = 0; i < 12 && 1.05 / (ink.computeLuminance() + 0.05) < 4.6; i++) {
+    ink = Color.lerp(ink, Colors.black, 0.12)!;
+  }
+  return ink;
+}
+
+/// Small rounded label, e.g. the date above the clock.
+class FacePill extends StatelessWidget {
+  const FacePill(this.text, {super.key, required this.fg, required this.tint});
+  final String text;
+  final Color fg;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: tint.withValues(alpha: 0.2),
+      borderRadius: BorderRadius.circular(99),
+    ),
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: faceStyle(fg, 12, FontWeight.w800),
+    ),
+  );
+}
+
+/// The scalloped shape around one highlighted value.
+ShapeDecoration cookieShape(Color color) => ShapeDecoration(
+  color: color,
+  shape: const StarBorder(
+    points: 9,
+    innerRadiusRatio: 0.84,
+    pointRounding: 0.5,
+    valleyRounding: 0.5,
+  ),
+);
+
+/// Thick rounded progress line used by several faces.
+class FaceBar extends StatelessWidget {
+  const FaceBar({
+    super.key,
+    required this.value,
+    required this.color,
+    required this.fg,
+    this.height = 8,
+  });
+  final double value;
+  final Color color;
+  final Color fg;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(99),
+    child: LinearProgressIndicator(
+      value: value.clamp(0.0, 1.0),
+      minHeight: height,
+      backgroundColor: fg.withValues(alpha: 0.12),
+      color: color,
+    ),
+  );
+}
+
 const dayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const dayLong = [
   'Monday',
@@ -171,8 +242,12 @@ class ConnectFace extends StatelessWidget {
   }
 }
 
-IconData weatherConditionIcon(String condition) {
+IconData weatherConditionIcon(String condition, {bool isDay = true}) {
   final c = condition.toLowerCase();
+  // No sun after dark.
+  if (!isDay && (c.contains('clear') || c.contains('partly'))) {
+    return Icons.nights_stay_outlined;
+  }
   if (c.contains('thunder') || c.contains('storm')) {
     return Icons.thunderstorm_outlined;
   }
@@ -226,12 +301,16 @@ class PhotoBox extends StatelessWidget {
     required this.caption,
     required this.gradient,
     this.shape = PhotoShape.rounded,
+    this.edgeToEdge = false,
   });
 
   final String url;
   final String caption;
   final List<Color> gradient;
   final PhotoShape shape;
+
+  /// Fill the card and take its corners instead of rounding again.
+  final bool edgeToEdge;
 
   @override
   Widget build(BuildContext context) {
@@ -313,7 +392,7 @@ class PhotoBox extends StatelessWidget {
         child: content,
       ),
       PhotoShape.rounded => ClipRRect(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(edgeToEdge ? 0 : 18),
         child: content,
       ),
     };

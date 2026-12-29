@@ -16,6 +16,7 @@ class DetailedWeatherReading extends WeatherReading {
     required this.highC,
     required this.lowC,
     required this.hourly,
+    this.isDay = true,
   });
 
   final double highC;
@@ -23,6 +24,9 @@ class DetailedWeatherReading extends WeatherReading {
 
   /// Up to 5 `"HH:MM|tempC"` entries.
   final List<String> hourly;
+
+  /// Whether the sun is up at the place itself.
+  final bool isDay;
 
   Map<String, Object?> toJson() => {
     'tempC': temperatureC,
@@ -32,6 +36,7 @@ class DetailedWeatherReading extends WeatherReading {
     'highC': highC,
     'lowC': lowC,
     'hourly': hourly,
+    'isDay': isDay,
   };
 
   static DetailedWeatherReading? fromJson(Map<String, Object?> json) {
@@ -57,6 +62,7 @@ class DetailedWeatherReading extends WeatherReading {
           for (final e in json['hourly'] as List)
             if (e is String) e,
       ],
+      isDay: json['isDay'] != false,
     );
   }
 }
@@ -154,7 +160,7 @@ class OpenMeteoWeatherService implements WeatherService {
         queryParameters: {
           'latitude': lat,
           'longitude': lon,
-          'current': 'temperature_2m,weather_code',
+          'current': 'temperature_2m,weather_code,is_day',
           'daily': 'temperature_2m_max,temperature_2m_min',
           'hourly': 'temperature_2m',
           'forecast_days': 2,
@@ -214,6 +220,7 @@ class OpenMeteoWeatherService implements WeatherService {
         highC: pickDaily('temperature_2m_max', temp),
         lowC: pickDaily('temperature_2m_min', temp),
         hourly: hourlySlots,
+        isDay: current['is_day'] != 0,
       );
       await _storage.writeCache(key, jsonEncode(reading.toJson()));
       return reading;

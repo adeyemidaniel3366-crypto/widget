@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
@@ -18,6 +19,7 @@ import 'faces/face_shared.dart';
 import 'faces/glance_faces.dart';
 import 'faces/media_faces.dart';
 import 'faces/productivity_faces.dart';
+import 'faces/sky.dart';
 import 'faces/system_faces.dart';
 import 'faces/wellbeing_faces.dart';
 
@@ -31,6 +33,7 @@ Widget buildWidgetFace({
   required Color fg,
   required Color accent,
   required bool onLight,
+  bool contentColour = false,
   ContentChanged? onContentChanged,
 }) => _FaceHost(
   design: design,
@@ -38,8 +41,20 @@ Widget buildWidgetFace({
   fg: fg,
   accent: accent,
   onLight: onLight,
+  contentColour: contentColour,
   onContentChanged: onContentChanged,
 );
+
+/// Faces that own the whole card, edge to edge. [WidgetPreview] gives
+/// these no padding; [_FaceHostState._card] puts it back.
+const kEdgeToEdge = {
+  'weather_now',
+  'sun_moon',
+  'now_playing',
+  'photo_frame',
+  'photo_slideshow',
+  'pinned_note',
+};
 
 const _ticking = {
   'stacked_clock',
@@ -60,6 +75,7 @@ class _FaceHost extends ConsumerStatefulWidget {
     required this.fg,
     required this.accent,
     required this.onLight,
+    required this.contentColour,
     this.onContentChanged,
   });
   final WidgetDesign design;
@@ -67,6 +83,10 @@ class _FaceHost extends ConsumerStatefulWidget {
   final Color fg;
   final Color accent;
   final bool onLight;
+
+  /// Whether the face may paint the card itself (a sky, an album
+  /// cover). Off when the user picked a colour or wants glass.
+  final bool contentColour;
   final ContentChanged? onContentChanged;
 
   @override
@@ -313,13 +333,7 @@ class _FaceHostState extends ConsumerState<_FaceHost>
     if (id == 'pomodoro' && cBool(_content, 'running')) {
       final endsAt = cNum(_content, 'endsAt').toInt();
       if (endsAt > 0 && DateTime.now().millisecondsSinceEpoch >= endsAt) {
-        final sessions = cNum(_content, 'sessions', 0).round();
-        _update({
-          'running': false,
-          'remaining': 0,
-          'endsAt': 0,
-          'sessions': sessions + 1,
-        });
+        _update(pomodoroFinished(_content));
         return;
       }
     }
@@ -358,22 +372,147 @@ class _FaceHostState extends ConsumerState<_FaceHost>
 
   Widget _nowPlaying(Color fg, Color accent, Color muted, String size) {
     final media = _live(deviceMediaProvider) ?? const DeviceMediaState();
-    return nowPlayingFace(
-      fg,
-      accent,
-      muted,
-      size,
-      media: media,
-      art: media.hasSession
-          ? _live(
-              deviceMediaArtProvider(
-                '${media.app}|${media.title}|${media.artist}',
+    final art = media.hasSession
+        ? _live(
+            deviceMediaArtProvider(
+              '${media.app}|${media.title}|${media.artist}',
+            ),
+          )
+        : null;
+    // The cover, blurred and darkened, colours the whole card.
+    final cover = widget.contentColour ? art : null;
+    return _card(
+      nowPlayingFace(
+        cover == null ? fg : Sky.ink,
+        accent,
+        cover == null ? muted : Sky.inkMuted,
+        size,
+        media: media,
+        art: art,
+        onConnect: () => _connect(DeviceAccess.media),
+        onOpenMusic: () => unawaited(_openMusic()),
+        onCommand: (command) => unawaited(_mediaCommand(command)),
+      ),
+      cover == null
+          ? null
+          : RepaintBoundary(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Oversized, so the blur's soft edge falls outside.
+                  Transform.scale(
+                    scale: 1.4,
+                    child: ImageFiltered(
+                      imageFilter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      child: Image.memory(
+                        cover,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                  ),
+                  const ColoredBox(color: Color(0xA8000000)),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _card(Widget child, [Widget? background]) => Stack(
+    fit: StackFit.expand,
+    children: [
+      ?background,
+      Padding(padding: const EdgeInsets.all(14), child: child),
+    ],
+  );
+
+  /// Chosen photos fill the card; other crops and the empty state sit
+  /// inside it.
+  Widget _photo(Widget face, {required bool chosen}) =>
+      chosen && cStr(_content, 'shape', 'rounded') == 'rounded'
+      ? face
+      : _card(face);
+
+  Widget _weather(Color fg, Color accent, Color muted, String size) {
+    final place = cStr(_content, 'place');
+    final reading = _live(weatherProvider(place));
+    final sky = widget.contentColour && reading != null;
+    return _card(
+      weatherNowFace(
+        _content,
+        sky ? Sky.ink : fg,
+        sky ? Sky.sun : accent,
+        sky ? Sky.inkMuted : muted,
+        size,
+        reading: reading,
+        loading: _loading(weatherProvider(place)),
+        locationOn: _has(DeviceAccess.location),
+        onConnectLocation: () => _connect(DeviceAccess.location),
+        onRetry: _refresh,
+      ),
+      sky
+          ? DecoratedBox(
+              decoration: skyDecoration(
+                Sky.forWeather(reading.condition, isDay: reading.isDay),
               ),
             )
           : null,
-      onConnect: () => _connect(DeviceAccess.media),
-      onOpenMusic: () => unawaited(_openMusic()),
-      onCommand: (command) => unawaited(_mediaCommand(command)),
+    );
+  }
+
+  Widget _sunMoon(
+    Color fg,
+    Color accent,
+    Color muted,
+    String size,
+    DateTime now,
+  ) {
+    final place = _solarPlace();
+    final sky = widget.contentColour && place != null;
+    final there = place == null
+        ? now
+        : now.toUtc().add(Duration(minutes: (place.tz * 60).round()));
+    return _card(
+      sunMoonFace(
+        sky ? Sky.ink : fg,
+        sky ? Sky.sun : accent,
+        sky ? Sky.inkMuted : muted,
+        size,
+        now,
+        place: place,
+        locationOn: _has(DeviceAccess.location),
+        onConnectLocation: () => _connect(DeviceAccess.location),
+        onRetry: _refresh,
+      ),
+      sky
+          ? DecoratedBox(
+              decoration: skyDecoration(Sky.at(there.hour + there.minute / 60)),
+            )
+          : null,
+    );
+  }
+
+  /// Buttons on a face follow the widget's own colours, not the app's:
+  /// a dark card in a light app still gets light outlines.
+  Widget _buttons(Widget face) {
+    final fg = widget.fg;
+    final accent = widget.accent;
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(
+          primary: accent,
+          onPrimary: onColor(accent),
+          secondaryContainer: accent,
+          onSecondaryContainer: onColor(accent),
+          onSurface: fg,
+          onSurfaceVariant: fg,
+          outline: fg.withValues(alpha: 0.4),
+          outlineVariant: fg.withValues(alpha: 0.4),
+        ),
+      ),
+      child: face,
     );
   }
 
@@ -410,18 +549,7 @@ class _FaceHostState extends ConsumerState<_FaceHost>
         events: _live(deviceCalendarProvider),
         onConnectCalendar: () => _connect(DeviceAccess.calendar),
       ),
-      'weather_now' => weatherNowFace(
-        c,
-        fg,
-        accent,
-        muted,
-        size,
-        reading: _live(weatherProvider(cStr(c, 'place'))),
-        loading: _loading(weatherProvider(cStr(c, 'place'))),
-        locationOn: _has(DeviceAccess.location),
-        onConnectLocation: () => _connect(DeviceAccess.location),
-        onRetry: _refresh,
-      ),
+      'weather_now' => _weather(fg, accent, muted, size),
       'battery_ring' => batteryRingFace(
         c,
         fg,
@@ -433,9 +561,9 @@ class _FaceHostState extends ConsumerState<_FaceHost>
       'tasks' => tasksFace(c, fg, accent, muted, size, _update),
       'pinned_note' => pinnedNoteFace(c, size),
       'daily_quote' => dailyQuoteFace(c, fg, accent, muted, size, _update, now),
-      'photo_frame' => photoFrameFace(
-        c,
-        onChoose: () => unawaited(_choosePhotos()),
+      'photo_frame' => _photo(
+        photoFrameFace(c, fg, onChoose: () => unawaited(_choosePhotos())),
+        chosen: cStr(c, 'url').trim().isNotEmpty,
       ),
       'countdown' => countdownFace(c, fg, accent, muted, size, now),
       'quick_toggles' => quickTogglesFace(
@@ -451,14 +579,8 @@ class _FaceHostState extends ConsumerState<_FaceHost>
             _live(deviceSystemTogglesProvider) ?? const DeviceSystemToggles(),
         onOpenSettings: (panel) => unawaited(_openSettings(panel)),
       ),
-      'habit_streak' => habitStreakFace(
-        c,
-        fg,
-        accent,
-        muted,
-        size,
-        _update,
-        now,
+      'habit_streak' => _buttons(
+        habitStreakFace(c, fg, accent, muted, size, _update, now),
       ),
       'world_clock' => worldClockFace(
         c,
@@ -468,8 +590,9 @@ class _FaceHostState extends ConsumerState<_FaceHost>
         size,
         now,
         zoneOffsets: _live(zoneOffsetsProvider) ?? const {},
+        sky: widget.contentColour,
       ),
-      'pomodoro' => pomodoroFace(c, fg, accent, muted, size, _update),
+      'pomodoro' => _buttons(pomodoroFace(c, fg, accent, muted, size, _update)),
       'now_playing' => _nowPlaying(fg, accent, muted, size),
       'favourite_contacts' => favouriteContactsFace(
         context,
@@ -489,14 +612,8 @@ class _FaceHostState extends ConsumerState<_FaceHost>
         shown: _shortcuts(),
         onChoose: () => unawaited(_chooseApps()),
       ),
-      'expense_snapshot' => expenseSnapshotFace(
-        context,
-        c,
-        fg,
-        accent,
-        muted,
-        size,
-        _update,
+      'expense_snapshot' => _buttons(
+        expenseSnapshotFace(context, c, fg, accent, muted, size, _update),
       ),
       'steps_activity' => stepsActivityFace(
         c,
@@ -510,17 +627,7 @@ class _FaceHostState extends ConsumerState<_FaceHost>
         onConnect: () => _connect(DeviceAccess.activity),
         onRetry: _refresh,
       ),
-      'sun_moon' => sunMoonFace(
-        fg,
-        accent,
-        muted,
-        size,
-        now,
-        place: _solarPlace(),
-        locationOn: _has(DeviceAccess.location),
-        onConnectLocation: () => _connect(DeviceAccess.location),
-        onRetry: _refresh,
-      ),
+      'sun_moon' => _sunMoon(fg, accent, muted, size, now),
       'search_bar' => SearchFace(
         hint: _searchHint(),
         fg: fg,
@@ -528,11 +635,14 @@ class _FaceHostState extends ConsumerState<_FaceHost>
         onLight: widget.onLight,
         size: size,
       ),
-      'photo_slideshow' => photoSlideshowFace(
-        c,
-        accent,
-        _update,
-        onChoose: () => unawaited(_choosePhotos(max: kMaxSlides)),
+      'photo_slideshow' => _photo(
+        photoSlideshowFace(
+          c,
+          fg,
+          _update,
+          onChoose: () => unawaited(_choosePhotos(max: kMaxSlides)),
+        ),
+        chosen: slideshowPhotos(c).isNotEmpty,
       ),
       _ => _fallback(widget.design, fg, accent, muted),
     };

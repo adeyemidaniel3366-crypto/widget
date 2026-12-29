@@ -23,6 +23,12 @@ Widget habitStreakFace(
   final goal = cNum(c, 'goal', 5).round();
   final weekCount = stats.week.where((d) => d).length;
   const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  // Nobody wants to be greeted by a zero.
+  final headline = stats.streak > 0
+      ? '${stats.streak} day streak'
+      : checkins.isEmpty
+      ? 'Day 1 starts today'
+      : 'Start again today';
 
   void toggleToday() {
     final key = todayKey(now);
@@ -42,7 +48,7 @@ Widget habitStreakFace(
             Icon(Icons.local_fire_department, color: accent, size: 22),
             const SizedBox(width: 6),
             Text(
-              '${stats.streak}d',
+              stats.streak > 0 ? '${stats.streak}d' : 'Day 1',
               style: faceStyle(fg, 22, FontWeight.w900, const [
                 FontFeature.tabularFigures(),
               ]),
@@ -79,7 +85,9 @@ Widget habitStreakFace(
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '${stats.streak} day streak',
+              headline,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: faceStyle(fg, 18, FontWeight.w800),
             ),
           ),
@@ -104,8 +112,8 @@ Widget habitStreakFace(
               child: Column(
                 children: [
                   Container(
-                    width: 24,
-                    height: 24,
+                    width: 30,
+                    height: 30,
                     decoration: BoxDecoration(
                       color: stats.week[i] ? accent : fg.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
@@ -114,7 +122,7 @@ Widget habitStreakFace(
                           : null,
                     ),
                     child: stats.week[i]
-                        ? Icon(Icons.check, size: 15, color: onColor(accent))
+                        ? Icon(Icons.check, size: 18, color: onColor(accent))
                         : null,
                   ),
                   const SizedBox(height: 4),
@@ -213,7 +221,9 @@ Widget expenseSnapshotFace(
           ),
         ),
         Text(
-          'Week ${formatMoney(totals.week, currency)}',
+          expenses.isEmpty
+              ? 'Tap + to log'
+              : 'Week ${formatMoney(totals.week, currency)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: faceStyle(muted, 12),
@@ -235,12 +245,14 @@ Widget expenseSnapshotFace(
                 Text('Today', style: faceStyle(muted, 12)),
                 Text(
                   formatMoney(totals.today, currency),
-                  style: faceStyle(fg, 24, FontWeight.w900, const [
+                  style: faceStyle(fg, 30, FontWeight.w900, const [
                     FontFeature.tabularFigures(),
                   ]),
                 ),
                 Text(
-                  budget > 0
+                  expenses.isEmpty
+                      ? 'Tap + to log what you spend'
+                      : budget > 0
                       ? 'Week ${formatMoney(totals.week, currency)} / ${formatMoney(budget, currency)}'
                       : 'This week ${formatMoney(totals.week, currency)}',
                   style: faceStyle(muted, 12),
@@ -273,13 +285,18 @@ Widget expenseSnapshotFace(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            for (final v in totals.last7)
+            // The last bar is today.
+            for (final (i, v) in totals.last7.indexed)
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: v > 0 ? accent : fg.withValues(alpha: 0.15),
+                      color: v <= 0
+                          ? fg.withValues(alpha: 0.15)
+                          : i == 6
+                          ? accent
+                          : accent.withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: SizedBox(
@@ -299,7 +316,7 @@ Widget expenseSnapshotFace(
               child: Text(
                 l,
                 textAlign: TextAlign.center,
-                style: faceStyle(muted, 9),
+                style: faceStyle(muted, 11),
               ),
             ),
         ],
@@ -328,7 +345,7 @@ Widget expenseSnapshotFace(
                       (item['amount'] as num?)?.toDouble() ?? 0,
                       currency,
                     ),
-                    style: faceStyle(accent, 13, FontWeight.w800, const [
+                    style: faceStyle(fg, 13, FontWeight.w800, const [
                       FontFeature.tabularFigures(),
                     ]),
                   ),
@@ -548,6 +565,14 @@ Widget favouriteContactsFace(
         .toUpperCase();
   }
 
+  // Everyone keeps their own colour, picked from their name.
+  Color colourOf(String name) {
+    final seed = name.runes.fold<int>(7, (h, r) => (h * 31 + r) & 0xFFFFFF);
+    return HSLColor.fromAHSL(1, (seed % 360).toDouble(), 0.5, 0.31).toColor();
+  }
+
+  final side = size == '4x4' ? 84.0 : (size == '2x2' ? 46.0 : 52.0);
+
   Widget personTile(ContentMap person) {
     final name = '${person['name'] ?? ''}';
     final phone = '${person['phone'] ?? ''}'.trim();
@@ -629,21 +654,18 @@ Widget favouriteContactsFace(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 46,
-            height: 46,
+            width: side,
+            height: side,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color.lerp(accent, Colors.white, 0.3)!, accent],
-              ),
+              color: colourOf(name),
             ),
             child: Text(
               initials(name),
               style: TextStyle(
-                color: onColor(accent),
+                color: Colors.white,
+                fontSize: side * 0.34,
                 fontWeight: FontWeight.w800,
               ),
             ),

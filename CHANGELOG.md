@@ -21,6 +21,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - Navigation is four floating icon tiles instead of a labelled bar.
+- Each widget has one big focal point: the clock, date, countdown and
+  temperature fill their card instead of sitting in empty space.
+- Weather, Sun & Moon and World Clock take the colour of the sky they
+  describe, Now Playing the colour of the album cover, and every contact
+  has a colour of their own.
+- World Clock says how far away each city is ("+9h, tomorrow").
+- Pomodoro has real breaks: five minutes, or fifteen after four sessions.
+- New habits and expenses start with a prompt instead of zeros.
+- Untouched widgets match the app's appearance, so light mode no longer
+  shows black cards. Buttons on a widget use that widget's colours.
 - Translucent mode shows your own wallpaper behind see-through panels
   on Android. Untouched widgets follow it.
 - A widget with nothing to show says what to connect. Sample songs,
@@ -39,6 +49,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Status and navigation bar icons are visible in light mode, and buttons
   no longer sit under the gesture bar.
 - The step sensor's total since the last restart was shown as today's.
+- The sun left its arc on wide Sun & Moon widgets, and a clear night
+  showed a sun icon.
+- Accent text was too faint to read on white widgets.
+- Battery and dashboard repeated the same value and showed bare dashes.
 - Native widgets failed to compile for Android.
 - The app now uses the exact accent colour picked in Settings; amber
   used to appear as brown on buttons, sliders and navigation.

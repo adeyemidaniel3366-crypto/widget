@@ -119,7 +119,8 @@ void main() {
     for (final size in const ['2x2', '4x2', '4x4']) {
       await _face(tester, 'now_playing', size: size);
       expect(find.text('Real Song'), findsOneWidget);
-      expect(find.byType(Image), findsOneWidget);
+      // The cover, and the same cover blurred behind the card.
+      expect(find.byType(Image), findsNWidgets(2));
       expect(tester.takeException(), isNull, reason: size);
       if (size != '4x4') await tester.pumpWidget(const SizedBox());
     }

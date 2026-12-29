@@ -94,12 +94,15 @@ class WidgetPreview extends StatelessWidget {
     final noAnim = MediaQuery.disableAnimationsOf(context);
     final radius = BorderRadius.circular(config.cornerRadius);
 
+    final edgeToEdge = kEdgeToEdge.contains(design.id);
+
     final inner = AnimatedContainer(
       duration: noAnim ? Duration.zero : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       height: _baseHeight() * scale,
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: edgeToEdge ? EdgeInsets.zero : const EdgeInsets.all(14),
+      clipBehavior: edgeToEdge ? Clip.antiAlias : Clip.none,
       decoration: BoxDecoration(
         color: isTranslucent ? null : bg.withValues(alpha: fillAlpha),
         gradient: isTranslucent
@@ -126,6 +129,7 @@ class WidgetPreview extends StatelessWidget {
         fg: fg,
         accent: accent,
         onLight: onLight,
+        contentColour: config.backgroundArgb == null && !isTranslucent,
         onContentChanged: onContentChanged,
       ),
     );

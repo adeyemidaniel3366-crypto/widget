@@ -1,31 +1,48 @@
 #!/usr/bin/env bash
 # Installs the APK on a running emulator, walks the main screens and
-# fails if the app crashes. Screenshots land in smoke/.
+# fails if the app crashes. Screenshots land in smoke/, and small copies
+# are printed to the log between SHOT markers.
 # Usage: tool/android_smoke.sh path/to/app.apk
 set -uo pipefail
 apk=$1
 pkg=com.example.widget
 mkdir -p smoke
 
-shot() { adb exec-out screencap -p > "smoke/$1.png"; }
+# Never wait on a device that has gone away.
+dev() { timeout 40 adb "$@"; }
+
+shot() {
+  dev exec-out screencap -p > "smoke/$1.png" || return 0
+  if command -v convert > /dev/null; then
+    echo "SHOT-BEGIN $1"
+    convert "smoke/$1.png" -resize 360x -quality 55 jpg:- | base64 -w 4000
+    echo "SHOT-END $1"
+  fi
+}
 
 fail() {
   echo "::error::SMOKE $1"
-  adb logcat -d | grep -E "AndroidRuntime|FATAL|flutter" | tail -40 |
-    while IFS= read -r line; do echo "::error::SMOKE $line"; done
+  dev logcat -d > smoke/logcat.txt
+  grep -E "AndroidRuntime|FATAL|F DEBUG|E flutter|Killing .*$pkg|has died" smoke/logcat.txt |
+    tail -40 | while IFS= read -r line; do echo "::error::SMOKE $line"; done
   shot failure
   exit 1
 }
 
-alive() { adb shell pidof "$pkg" > /dev/null || fail "app is not running after: $1"; }
+alive() {
+  [ "$(timeout 15 adb get-state 2> /dev/null)" = device ] ||
+    fail "the emulator itself went away after: $1"
+  dev shell pidof "$pkg" > /dev/null || fail "the app died after: $1"
+  echo "ok: $1"
+}
 
 # Flutter publishes its labels to the accessibility tree, which
 # uiautomator can read; tap the middle of the first match.
 tap() {
   local xy=""
   for _ in 1 2 3 4 5; do
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-    adb pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
+    dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
     xy=$(python3 - "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 want = sys.argv[1]
@@ -35,50 +52,54 @@ except Exception:
     sys.exit()
 for n in nodes:
     label = n.get('content-desc') or n.get('text') or ''
-    if label == want or label.startswith(want):
+    if label == want or label.startswith(want + '\n'):
         a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
         print((a + c) // 2, (b + d) // 2)
         break
 PY
 )
     [ -n "$xy" ] && break
+    alive "looking for $1"
     sleep 2
   done
   [ -n "$xy" ] || fail "could not find \"$1\" on screen"
   # shellcheck disable=SC2086
-  adb shell input tap $xy
+  dev shell input tap $xy
   sleep 3
   alive "tapping $1"
 }
 
-adb install -r "$apk" || fail "install failed"
+scroll() {
+  dev shell input swipe 500 1800 500 400 400
+  sleep 3
+  alive "scrolling"
+}
+
+timeout 120 adb install -r "$apk" || fail "install failed"
 for p in READ_CALENDAR ACCESS_COARSE_LOCATION ACTIVITY_RECOGNITION; do
-  adb shell pm grant "$pkg" "android.permission.$p"
+  dev shell pm grant "$pkg" "android.permission.$p"
 done
-adb shell cmd notification allow_listener "$pkg/$pkg.MediaNotificationListener"
-adb logcat -c
-adb shell am start -W -n "$pkg/.MainActivity" || fail "did not start"
+dev shell cmd notification allow_listener "$pkg/$pkg.MediaNotificationListener"
+dev logcat -c
+dev shell am start -W -n "$pkg/.MainActivity" || fail "did not start"
 sleep 12
 alive "launch"
-shot 1-onboarding
 tap "Skip"
-shot 2-widgets
-adb shell input swipe 500 1800 500 500 400
-sleep 3
-shot 3-widgets-scrolled
-tap "Settings"
-tap "Translucent"
-sleep 2
-shot 4-translucent-settings
-tap "Widgets"
-shot 5-translucent-widgets
-adb shell input swipe 500 1800 500 300 400
-sleep 3
-shot 6-translucent-scrolled
-tap "My widgets"
+shot 1-widgets
+for i in 2 3 4 5; do
+  scroll
+  shot "$i-widgets"
+done
 tap "Wallpapers"
-alive "walking the tabs"
-adb logcat -d | grep -q "FATAL EXCEPTION" && fail "a fatal exception was logged"
-adb logcat -d | grep -E " E/flutter|E flutter" | head -20 |
+tap "My widgets"
+tap "Settings"
+shot 6-settings
+tap "Translucent"
+shot 7-translucent-settings
+tap "Widgets"
+shot 8-translucent-widgets
+dev logcat -d > smoke/logcat.txt
+grep -q "FATAL EXCEPTION" smoke/logcat.txt && fail "a fatal exception was logged"
+grep "E flutter" smoke/logcat.txt | head -20 |
   while IFS= read -r line; do echo "::warning::SMOKE $line"; done
 echo "Smoke test passed"

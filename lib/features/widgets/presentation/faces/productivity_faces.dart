@@ -50,7 +50,7 @@ Widget tasksFace(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 child: Text(
                   'Clear done',
-                  style: faceStyle(accent, 11, FontWeight.w800),
+                  style: faceStyle(accentInk(accent, fg), 12, FontWeight.w800),
                 ),
               ),
             ),
@@ -179,18 +179,8 @@ Widget pinnedNoteFace(ContentMap c, String size) {
 
   return Container(
     width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-    decoration: BoxDecoration(
-      color: bg,
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x33000000),
-          blurRadius: 8,
-          offset: Offset(0, 4),
-        ),
-      ],
-    ),
+    padding: const EdgeInsets.all(18),
+    color: bg,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -226,6 +216,36 @@ Widget pinnedNoteFace(ContentMap c, String size) {
   );
 }
 
+/// Five minutes, or fifteen after every fourth session.
+int breakSeconds(int sessions) =>
+    (sessions > 0 && sessions % 4 == 0 ? 15 : 5) * 60;
+
+/// How many of the four session dots are lit.
+int pomodoroDots(int sessions, {required bool onBreak}) =>
+    onBreak && sessions > 0 && sessions % 4 == 0 ? 4 : sessions % 4;
+
+/// Content after the running timer reaches zero: focus leads to a
+/// break and a break leads back to focus, each waiting to be started.
+ContentMap pomodoroFinished(ContentMap c) {
+  if (cBool(c, 'onBreak')) {
+    final minutes = cNum(c, 'minutes', 25).round().clamp(1, 180);
+    return {
+      'running': false,
+      'endsAt': 0,
+      'onBreak': false,
+      'remaining': minutes * 60,
+    };
+  }
+  final sessions = cNum(c, 'sessions').round() + 1;
+  return {
+    'running': false,
+    'endsAt': 0,
+    'onBreak': true,
+    'sessions': sessions,
+    'remaining': breakSeconds(sessions),
+  };
+}
+
 Widget pomodoroFace(
   ContentMap c,
   Color fg,
@@ -236,24 +256,28 @@ Widget pomodoroFace(
 ) {
   final minutes = cNum(c, 'minutes', 25).round().clamp(1, 180);
   final running = cBool(c, 'running');
-  final sessions = cNum(c, 'sessions').round().clamp(0, 12);
+  final sessions = cNum(c, 'sessions').round().clamp(0, 1 << 20);
   var remaining = cNum(c, 'remaining', minutes * 60).round();
   if (running) {
     final endsAt = cNum(c, 'endsAt').toInt();
     if (endsAt > 0) {
       remaining = ((endsAt - DateTime.now().millisecondsSinceEpoch) / 1000)
           .ceil()
-          .clamp(0, minutes * 60);
+          .clamp(0, 180 * 60);
     }
   }
   final label = '${two(remaining ~/ 60)}:${two(remaining % 60)}';
-  final fraction = minutes == 0 ? 0.0 : remaining / (minutes * 60);
+  final onBreak = cBool(c, 'onBreak');
+  final total = onBreak ? breakSeconds(sessions) : minutes * 60;
+  final fraction = remaining / total;
+  // The break has its own colour, so a glance says which one it is.
+  final tone = onBreak ? const Color(0xFF2FA58E) : accent;
 
   void toggleRun() {
     if (running) {
       update({'running': false, 'remaining': remaining, 'endsAt': 0});
     } else {
-      final startFrom = remaining == 0 ? minutes * 60 : remaining;
+      final startFrom = remaining == 0 ? total : remaining;
       update({
         'running': true,
         'remaining': startFrom,
@@ -264,7 +288,13 @@ Widget pomodoroFace(
 
   void reset([int? newMinutes]) {
     final m = newMinutes ?? minutes;
-    update({'minutes': m, 'running': false, 'remaining': m * 60, 'endsAt': 0});
+    update({
+      'minutes': m,
+      'running': false,
+      'remaining': m * 60,
+      'endsAt': 0,
+      'onBreak': false,
+    });
   }
 
   if (size == '2x2') {
@@ -273,12 +303,12 @@ Widget pomodoroFace(
       children: [
         Ring(
           fraction: fraction,
-          color: accent,
+          color: tone,
           track: fg.withValues(alpha: 0.12),
           label: label,
           fg: fg,
-          labelSize: 15,
-          size: 76,
+          labelSize: 20,
+          size: 92,
         ),
         const SizedBox(height: 8),
         Row(
@@ -309,11 +339,12 @@ Widget pomodoroFace(
     children: [
       Ring(
         fraction: fraction,
-        color: accent,
+        color: tone,
         track: fg.withValues(alpha: 0.12),
         label: label,
         fg: fg,
-        labelSize: 16,
+        labelSize: 26,
+        size: 124,
       ),
       const SizedBox(width: 14),
       Expanded(
@@ -322,26 +353,37 @@ Widget pomodoroFace(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              remaining == 0 ? 'Done — take a break' : 'Focus $minutes min',
+              onBreak ? 'Break, ${total ~/ 60} min' : 'Focus, $minutes min',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: faceStyle(fg, 18, FontWeight.w800),
             ),
             Row(
               children: [
-                Text(
-                  running ? 'Running…' : 'Paused',
-                  style: faceStyle(muted, 13),
+                Flexible(
+                  child: Text(
+                    running
+                        ? 'Running'
+                        : remaining == total
+                        ? 'Ready'
+                        : 'Paused',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: faceStyle(muted, 13),
+                  ),
                 ),
-                if (sessions > 0) ...[
-                  const SizedBox(width: 8),
-                  for (var i = 0; i < sessions.clamp(0, 4); i++)
+                ...[
+                  const SizedBox(width: 10),
+                  // Four sessions, then the long break.
+                  for (var i = 0; i < 4; i++)
                     Container(
                       margin: const EdgeInsets.only(right: 3),
-                      width: 6,
-                      height: 6,
+                      width: 8,
+                      height: 8,
                       decoration: BoxDecoration(
-                        color: accent,
+                        color: i < pomodoroDots(sessions, onBreak: onBreak)
+                            ? tone
+                            : fg.withValues(alpha: 0.2),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -393,7 +435,7 @@ Widget pomodoroFace(
                 color: minutes == preset ? accent : fg.withValues(alpha: 0.14),
               ),
               labelStyle: faceStyle(
-                minutes == preset ? accent : fg,
+                minutes == preset ? accentInk(accent, fg) : fg,
                 12,
                 FontWeight.w800,
               ),
