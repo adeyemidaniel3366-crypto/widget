@@ -90,15 +90,25 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 const double kContentMaxWidth = 780;
 
 /// Centres [child] at [kContentMaxWidth] on wide screens.
+///
+/// Must NOT be a plain [Center]: Center expands to fill its slot, so in
+/// a Scaffold bottomNavigationBar it swallows the whole screen height
+/// (nav floating mid-screen, body collapsed to nothing — the blank
+/// preview bug), and it loosens width so Scaffolds/ListViews inside
+/// shrink to zero width. Instead: height wraps the child
+/// (heightFactor: 1), width is forced to the available width up to
+/// [kContentMaxWidth], centred horizontally.
 class ContentWidth extends StatelessWidget {
   const ContentWidth({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    heightFactor: 1,
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: kContentMaxWidth),
-      child: child,
+      child: SizedBox(width: double.infinity, child: child),
     ),
   );
 }
