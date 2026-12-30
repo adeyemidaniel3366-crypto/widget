@@ -221,7 +221,21 @@ tap "Widgets"
 sleep 3
 shot 8a-widget-list
 on_screen
-tap "Material 0" prefix
+# The picker lists apps alphabetically and only visible rows reach
+# the accessibility tree, so scroll until "Material 0" shows up.
+material_xy=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  material_xy=$(where "Material 0" prefix)
+  [ -n "$material_xy" ] && break
+  dev shell input swipe 540 1900 540 700 300
+  sleep 2
+done
+if [ -z "$material_xy" ]; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
+  fail "could not find \"Material 0\" in the widget list; visible: $visible"
+fi
+# shellcheck disable=SC2086
+dev shell input tap $material_xy
 sleep 3
 shot 8b-three-sizes
 on_screen
