@@ -14,6 +14,7 @@ import org.json.JSONObject
 private const val TRANSLUCENT_OPACITY = 0.3
 
 internal data class WidgetBaseConfig(
+    val widgetId: String = "",
     val mode: String = "translucent",
     val accent: Long = 0xFFF0A202L,
     val background: Long? = null,
@@ -29,6 +30,7 @@ internal data class WidgetBaseConfig(
                 val mode = json.optString("mode", "translucent")
                 val untouched = if (mode == "translucent") TRANSLUCENT_OPACITY else 1.0
                 WidgetBaseConfig(
+                    widgetId = json.optString("widgetId"),
                     mode = mode,
                     accent = json.optLong("accent", 0xFFF0A202L),
                     background = if (json.has("background")) json.optLong("background") else null,

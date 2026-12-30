@@ -60,11 +60,35 @@ class MainActivity : FlutterActivity() {
 
     private var torchEnabled = false
 
+    /** Until the app asks for it, which it does each time it is shown. */
+    private var openedSlot: Map<String, Any?>? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // A see-through Flutter surface, so Translucent mode can show the
         // phone's real wallpaper. Every other mode paints itself opaque.
         intent.putExtra("background_mode", "transparent")
+        // Coming back from Recents must not open the same widget again.
+        val fresh = savedInstanceState == null &&
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        if (fresh) openedSlot = slotOf(intent)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openedSlot = slotOf(intent)
+    }
+
+    /** The home-screen widget whose tap opened the app. */
+    private fun slotOf(intent: Intent): Map<String, Any?>? {
+        if (intent.action != Slots.ACTION_OPEN) return null
+        val slot = intent.getIntExtra(Slots.EXTRA_SLOT, 0)
+        if (slot == 0) return null
+        return mapOf(
+            "slot" to slot,
+            "size" to intent.getStringExtra(Slots.EXTRA_SIZE),
+            "instance" to intent.getStringExtra(Slots.EXTRA_INSTANCE),
+        )
     }
 
     /**
@@ -189,6 +213,17 @@ class MainActivity : FlutterActivity() {
                                 call.argument<String>("browser").orEmpty(),
                             ),
                         )
+                    "takeOpenedSlot" -> {
+                        result.success(openedSlot)
+                        openedSlot = null
+                    }
+                    "pinWidget" -> result.success(
+                        Slots.pin(
+                            this,
+                            call.argument<String>("size").orEmpty(),
+                            call.argument<String>("instance").orEmpty(),
+                        ),
+                    )
                     "openVoiceSearch" -> result.success(
                         try {
                             startActivity(

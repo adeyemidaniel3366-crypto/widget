@@ -59,12 +59,10 @@ for n in ET.parse('smoke/ui.xml').iter('node'):
 # uiautomator can read; tap the middle of the first match.
 # With a second argument, a label that only starts like that will do.
 # "EditText" finds a text field: its hint is not in the dump.
-tap() {
-  local xy=""
-  for _ in 1 2 3 4 5; do
-    dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-    dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
-    xy=$(python3 - "$@" <<'PY'
+where() {
+  dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
+  python3 - "$@" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 want = sys.argv[1]
 try:
@@ -79,7 +77,12 @@ for n in nodes:
         print((a + c) // 2, (b + d) // 2)
         break
 PY
-)
+}
+
+tap() {
+  local xy=""
+  for _ in 1 2 3 4 5; do
+    xy=$(where "$@")
     [ -n "$xy" ] && break
     dismiss_other_app
     alive "looking for $1"
@@ -198,33 +201,90 @@ shot 7-translucent-settings
 tap "Widgets"
 shot 8-translucent-widgets
 
-# Android must offer every widget, and one must really land on the
-# home screen from the app's own button.
+# Android's widget list has one empty widget per size.
 offered=$(dev shell dumpsys appwidget | grep -o "$pkg/$pkg\.[A-Za-z]*WidgetReceiver" | sort -u | wc -l)
 echo "Android offers $offered widgets"
-[ "$offered" -eq 25 ] || fail "Android offers $offered widgets, not 25"
+[ "$offered" -eq 3 ] || fail "Android offers $offered widgets, not 3"
+placed() {
+  dev shell dumpsys appwidget | tr -d '\r' > smoke/appwidget.txt
+  sed -n '/^Widgets:/,/^Hosts:/p' smoke/appwidget.txt | grep -c "provider=.*$pkg\.$1WidgetReceiver"
+}
+on_screen() { echo "on screen: $(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ')"; }
+
+# Drag the small one from the launcher's list. It arrives blank, and
+# tapping it asks what to show.
+dev shell input keyevent KEYCODE_HOME
+sleep 4
+dev shell input swipe 540 1000 540 1000 1500
+sleep 2
+tap "Widgets"
+sleep 3
+shot 8a-widget-list
+on_screen
+tap "Material 0" prefix
+sleep 3
+shot 8b-three-sizes
+on_screen
+read -r x y <<< "$(where "Small widget" prefix)"
+[ -n "$x" ] || fail "the small widget is not in the list"
+dev shell input draganddrop "$x" $((y - 150)) 540 900 3000
+sleep 5
+shot 8c-blank-widget
+on_screen
+[ "$(placed Small)" -ge 1 ] || fail "the blank widget was not placed"
+tap "Tap to choose a widget"
+sleep 4
+shot 8d-chooser
+where "Choose a widget" > /dev/null
+on_screen
+tap "Use"
+sleep 3
+shot 8e-chosen
+[ -n "$(where "Change widget")" ] || fail "the chosen widget did not open"
+dev shell input keyevent KEYCODE_HOME
+sleep 5
+shot 8f-filled
+[ -z "$(where "Tap to choose a widget")" ] || fail "the widget is still blank"
+on_screen
+
+# From the app's own button it arrives filled in.
+dev shell am start -W -n "$pkg/.MainActivity"
+sleep 4
+dev shell am force-stop "$pkg"
+dev shell am start -W -n "$pkg/.MainActivity"
+sleep 8
 tap "Add"
 tap "Add to home screen"
 # The launcher answers with a dialog of its own, whose button has the
 # same name as the app's: wait until it is the one on screen.
 for _ in 1 2 3 4 5 6; do
-  dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
+  where "Add to home screen" > /dev/null
   grep -q "launcher" smoke/ui.xml && break
   sleep 3
 done
 shot 9-pin-dialog
-echo "on screen: $(grep -o ' text="[^"]\+"' smoke/ui.xml | tr '\n' ' ')"
+on_screen
 tap "Add to home screen"
 dev shell input keyevent KEYCODE_HOME
 sleep 8
 shot 10-home-screen
-dev shell dumpsys appwidget | tr -d '\r' > smoke/appwidget.txt
-placed=$(sed -n '/^Widgets:/,/^Hosts:/p' smoke/appwidget.txt)
-echo "$placed" | head -40
-# Whichever design was on screen when "Add" was tapped.
-echo "$placed" | grep -q "provider=.*$pkg\.[A-Za-z]*WidgetReceiver" ||
-  fail "the widget did not land on the home screen"
+[ "$(placed Wide)" -ge 1 ] || fail "the widget did not land on the home screen"
+[ -z "$(where "Tap to choose a widget")" ] || fail "the widget added by the app is blank"
+
+# Tapping it with the app closed opens the one that was tapped.
+dev shell am kill "$pkg"
+sleep 2
+on_screen
+echo "app running: $(dev shell pidof "$pkg")"
+xy=$(where "Wide widget" prefix)
+[ -n "$xy" ] || fail "the placed widget is not on screen"
+# shellcheck disable=SC2086
+dev shell input tap $xy
+sleep 12
+shot 11-tapped-widget
+on_screen
+alive "tapping the placed widget"
+[ -n "$(where "Change widget")" ] || fail "the tapped widget did not open"
 
 dev logcat -d > smoke/logcat.txt
 grep -q "FATAL EXCEPTION" smoke/logcat.txt && fail "a fatal exception was logged"

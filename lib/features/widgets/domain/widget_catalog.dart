@@ -38,6 +38,11 @@ class WidgetDesign {
   final String permissions;
 }
 
+/// The sizes Android offers, in home-screen cells.
+const List<String> kWidgetSizes = ['2x2', '4x2', '4x4'];
+
+String sizeLabel(String size) => size.replaceFirst('x', '×');
+
 /// Widgets whose content comes from the phone, not from typing.
 const Set<String> kDeviceSourced = {
   'today_glance',
@@ -242,7 +247,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.system,
     tagline: 'Find apps or search the web',
     icon: Icons.search,
-    sizes: ['4x1'],
+    sizes: ['4x2'],
     permissions: 'None',
   ),
   WidgetDesign(

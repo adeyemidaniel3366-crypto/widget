@@ -13,12 +13,19 @@ import '../../native_widgets/add_to_home_screen.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_config.dart';
 import '../domain/widget_content.dart';
+import 'chooser_screen.dart';
 import 'content_editor.dart';
 import 'widget_preview.dart';
 
 class EditorScreen extends ConsumerStatefulWidget {
-  const EditorScreen({super.key, required this.widgetId});
+  const EditorScreen({super.key, required this.widgetId, this.size, this.slot});
   final String widgetId;
+
+  /// The size to start with, or null for the saved one.
+  final String? size;
+
+  /// The place on the home screen it was opened from, if it was.
+  final int? slot;
   @override
   ConsumerState<EditorScreen> createState() => _EditorScreenState();
 }
@@ -35,7 +42,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     super.initState();
     _config = ref
         .read(widgetConfigsProvider.notifier)
-        .configFor(widget.widgetId);
+        .configFor(widget.widgetId)
+        .copyWith(size: widget.size);
     _savedSnapshot = _config.encode();
   }
 
@@ -66,6 +74,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       return true;
     }
     return choice == 'discard';
+  }
+
+  /// Back to the chooser, to show something else in the same place.
+  Future<void> _changeWidget() async {
+    if (_dirty && !await _confirmDiscard()) return;
+    if (!mounted) return;
+    context.pushReplacement(
+      chooserPath(widget.size ?? _config.size, widget.slot!),
+    );
   }
 
   /// [pin] true = primary action: save, add to My widgets, and pin
@@ -186,9 +203,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       kIsWeb
           ? 'You are in the web preview. Adding widgets to a home '
                 'screen works in the Android app.'
-          : _config.instanceId != _config.widgetId
-          ? 'This is a copy. Adding it to the home screen replaces the '
-                'content of any ${design.name} widget already there.'
           : 'Saving also updates this widget on your home screen.',
       style: Theme.of(context).textTheme.bodySmall,
     );
@@ -197,6 +211,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         .watch(myWidgetsProvider)
         .contains(_config.instanceId);
     const canPin = !kIsWeb;
+    final slotted = widget.slot != null;
     final wide = MediaQuery.sizeOf(context).width >= 760;
     final frameWidth = wide ? 1080.0 : kContentMaxWidth;
 
@@ -245,7 +260,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         children: [
           for (final s in design.sizes)
             ChoiceChip(
-              label: Text(s),
+              label: Text(sizeLabel(s)),
               selected: _config.size == s,
               onSelected: (_) =>
                   setState(() => _config = _config.copyWith(size: s)),
@@ -449,7 +464,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                     child: DepthButton(
                       expand: true,
                       // The only action left once it is in My widgets.
-                      tone: _dirty && inMyWidgets && !canPin
+                      tone: _dirty && (slotted || inMyWidgets && !canPin)
                           ? DepthTone.accent
                           : DepthTone.raised,
                       label: _dirty ? 'Save' : 'Saved',
@@ -458,7 +473,19 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                           : () => _save(pin: false),
                     ),
                   ),
-                  if (canPin || !inMyWidgets) ...[
+                  if (slotted) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: DepthButton(
+                        expand: true,
+                        tone: DepthTone.raised,
+                        icon: Icons.swap_horiz,
+                        label: 'Change widget',
+                        onPressed: _saving ? null : _changeWidget,
+                      ),
+                    ),
+                  ] else if (canPin || !inMyWidgets) ...[
                     const SizedBox(width: 10),
                     Expanded(
                       flex: 2,

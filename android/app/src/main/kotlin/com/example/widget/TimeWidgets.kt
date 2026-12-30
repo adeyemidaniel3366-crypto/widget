@@ -1,21 +1,14 @@
 package com.example.widget
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -25,7 +18,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontWeight
 import androidx.glance.text.TextAlign
 import java.time.DayOfWeek
 import java.time.Instant
@@ -42,9 +34,6 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 // Clock, date and weather widgets.
-
-class StackedClockWidgetReceiver :
-    CatalogWidgetReceiver<StackedClockWidget>(StackedClockWidget())
 
 class StackedClockWidget : CatalogWidget("stacked_clock") {
     @Composable
@@ -73,8 +62,6 @@ class StackedClockWidget : CatalogWidget("stacked_clock") {
         }
     }
 }
-
-class WorldClockWidgetReceiver : CatalogWidgetReceiver<WorldClockWidget>(WorldClockWidget())
 
 /** Same names as kCityZones in widget_content.dart. */
 private val cityZones = mapOf(
@@ -199,16 +186,14 @@ internal class Event(val title: String, val start: Long, val end: Long, val allD
     }
 }
 
-class TodayGlanceWidgetReceiver : CatalogWidgetReceiver<TodayGlanceWidget>(TodayGlanceWidget()) {
-    override val fetches = true
-}
-
 private fun degrees(f: Face, celsius: Double): String {
     val fahrenheit = f.content.optString("unit", "C").uppercase() == "F"
     return "${(if (fahrenheit) celsius * 9 / 5 + 32 else celsius).roundToInt()}°"
 }
 
 class TodayGlanceWidget : CatalogWidget("today_glance") {
+    override val fetches = true
+
     @Composable
     override fun Body(f: Face) {
         val events = Event.upcoming(f.context)
@@ -262,8 +247,6 @@ class TodayGlanceWidget : CatalogWidget("today_glance") {
     }
 }
 
-class AgendaWidgetReceiver : CatalogWidgetReceiver<AgendaWidget>(AgendaWidget())
-
 class AgendaWidget : CatalogWidget("agenda") {
     @Composable
     override fun Body(f: Face) {
@@ -296,9 +279,6 @@ private fun EventRow(f: Face, event: Event) = Row(
         Line(event.whenLabel(), f.palette.muted, 11)
     }
 }
-
-class MonthCalendarWidgetReceiver :
-    CatalogWidgetReceiver<MonthCalendarWidget>(MonthCalendarWidget())
 
 class MonthCalendarWidget : CatalogWidget("month_calendar") {
     @Composable
@@ -391,10 +371,6 @@ class MonthCalendarWidget : CatalogWidget("month_calendar") {
     }
 }
 
-class WeatherNowWidgetReceiver : CatalogWidgetReceiver<WeatherNowWidget>(WeatherNowWidget()) {
-    override val fetches = true
-}
-
 /** Why a place-based widget has nothing to show, and what to do. */
 @Composable
 private fun NoPlace(f: Face, place: String, title: String) = if (
@@ -406,6 +382,8 @@ private fun NoPlace(f: Face, place: String, title: String) = if (
 }
 
 class WeatherNowWidget : CatalogWidget("weather_now") {
+    override val fetches = true
+
     @Composable
     override fun Body(f: Face) {
         val place = f.content.optString("place").trim()
@@ -442,11 +420,9 @@ class WeatherNowWidget : CatalogWidget("weather_now") {
     }
 }
 
-class SunMoonWidgetReceiver : CatalogWidgetReceiver<SunMoonWidget>(SunMoonWidget()) {
-    override val fetches = true
-}
-
 class SunMoonWidget : CatalogWidget("sun_moon") {
+    override val fetches = true
+
     @Composable
     override fun Body(f: Face) {
         val place = f.content.optString("place").trim()
@@ -495,9 +471,6 @@ class SunMoonWidget : CatalogWidget("sun_moon") {
         }
     }
 }
-
-class YearProgressWidgetReceiver :
-    CatalogWidgetReceiver<YearProgressWidget>(YearProgressWidget())
 
 class YearProgressWidget : CatalogWidget("year_progress") {
     @Composable

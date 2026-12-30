@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
 import '../core/platform/device_data.dart';
+import '../core/platform/platform_actions.dart';
 import '../core/theme/appearance.dart';
 import '../core/theme/expressive_theme.dart';
 import '../features/native_widgets/native_widget_bridge.dart';
@@ -17,6 +18,8 @@ import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/wallpapers/domain/wallpaper.dart';
 import '../features/wallpapers/presentation/wallpapers_screen.dart';
+import '../features/widgets/domain/widget_catalog.dart';
+import '../features/widgets/presentation/chooser_screen.dart';
 import '../features/widgets/presentation/editor_screen.dart';
 import '../features/widgets/presentation/gallery_screen.dart';
 import '../features/widgets/presentation/my_widgets_screen.dart';
@@ -75,6 +78,20 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
           // Unknown ids fall back inside the editor (see widgetById);
           // the path parameter is always present for a matched route.
           widgetId: state.pathParameters['id'] ?? 'stacked_clock',
+          size: state.uri.queryParameters['size'],
+          slot: int.tryParse(state.uri.queryParameters['slot'] ?? ''),
+        ),
+      ),
+      GoRoute(
+        path: '/choose/:size/:slot',
+        redirect: (_, state) =>
+            kWidgetSizes.contains(state.pathParameters['size']) &&
+                int.tryParse(state.pathParameters['slot']!) != null
+            ? null
+            : '/',
+        builder: (_, state) => ChooserScreen(
+          size: state.pathParameters['size']!,
+          slot: int.parse(state.pathParameters['slot']!),
         ),
       ),
       GoRoute(
@@ -112,7 +129,9 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
   /// Reads back what was ticked on the home screen, then refreshes it.
   Future<void> _syncHomeScreen({bool restyle = false}) async {
     await ref.read(widgetConfigsProvider.notifier).syncFromHomeScreen();
+    final opened = await PlatformActions.takeOpenedSlot();
     if (!mounted) return;
+    if (opened != null) _openSlot(opened);
     // Widgets already placed pick up changes made by an app update.
     await (restyle
         ? restyleNativeWidgets(
@@ -120,6 +139,22 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
             ref.read(appearanceProvider),
           )
         : refreshPhoneWidgets());
+  }
+
+  /// The app was opened by tapping a widget on the home screen: a blank
+  /// one is filled, any other is edited.
+  void _openSlot(OpenedSlot opened) {
+    final (:slot, :size, :instanceId) = opened;
+    final path = instanceId == null
+        ? chooserPath(size, slot)
+        : editorPath(instanceId, size, slot);
+    // The chooser of another widget is of no use any more.
+    final top = _router.routerDelegate.currentConfiguration;
+    unawaited(
+      top.isNotEmpty && top.last.matchedLocation.startsWith('/choose/')
+          ? _router.pushReplacement(path)
+          : _router.push(path),
+    );
   }
 
   @override

@@ -8,7 +8,9 @@ import '../../../app/top_bar.dart';
 import '../../../core/theme/appearance.dart';
 import '../../../core/theme/depth_button.dart';
 import '../domain/widget_catalog.dart';
-import 'widget_preview.dart';
+import 'chooser_screen.dart';
+import 'widget_preview.dart' show saveContent;
+import 'widget_tile.dart';
 
 class GalleryScreen extends ConsumerStatefulWidget {
   const GalleryScreen({super.key});
@@ -17,6 +19,8 @@ class GalleryScreen extends ConsumerStatefulWidget {
 }
 
 class _GalleryScreenState extends ConsumerState<GalleryScreen> {
+  /// Every widget comes in 4×2.
+  String _size = '4x2';
   WidgetCategory? _filter;
   String _query = '';
   final _searchController = TextEditingController();
@@ -35,6 +39,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     final designs = kWidgetCatalog
         .where(
           (d) =>
+              d.sizes.contains(_size) &&
               (_filter == null || d.category == _filter) &&
               (_query.isEmpty ||
                   d.name.toLowerCase().contains(_query.toLowerCase()) ||
@@ -97,6 +102,27 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         onChanged: (v) => setState(() => _query = v),
                       ),
                       const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          showSelectedIcon: false,
+                          style: SegmentedButton.styleFrom(
+                            selectedBackgroundColor: scheme.primary,
+                            selectedForegroundColor: scheme.onPrimary,
+                          ),
+                          segments: [
+                            for (final size in kWidgetSizes)
+                              ButtonSegment(
+                                value: size,
+                                label: Text(sizeLabel(size)),
+                              ),
+                          ],
+                          selected: {_size},
+                          onSelectionChanged: (picked) =>
+                              setState(() => _size = picked.single),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                     ],
                   ),
                 ),
@@ -149,27 +175,10 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
               else
                 SliverPadding(
                   padding: pagePadding(context, top: 0),
-                  // Rows size to their content; a fixed-height grid left
-                  // a large blank area under every card.
-                  sliver: SliverList.builder(
-                    itemCount: (designs.length / columns).ceil(),
-                    itemBuilder: (context, row) => Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: columns == 1
-                          ? _tile(context, designs[row])
-                          : Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 14,
-                              children: [
-                                for (var i = row * 2; i < row * 2 + 2; i++)
-                                  Expanded(
-                                    child: i < designs.length
-                                        ? _tile(context, designs[i])
-                                        : const SizedBox(),
-                                  ),
-                              ],
-                            ),
-                    ),
+                  sliver: SliverWidgetTiles(
+                    size: _size,
+                    itemCount: designs.length,
+                    itemBuilder: (context, i) => _tile(context, designs[i]),
                   ),
                 ),
             ],
@@ -194,114 +203,17 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   ];
 
   Widget _tile(BuildContext context, WidgetDesign design) {
-    final scheme = Theme.of(context).colorScheme;
-    final config = ref
-        .read(widgetConfigsProvider.notifier)
-        .configFor(design.id);
-    return RepaintBoundary(
+    final configs = ref.read(widgetConfigsProvider.notifier);
+    final config = configs.configFor(design.id);
+    return WidgetTile(
       key: ValueKey(design.id),
-      child: _GalleryTile(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(28),
-                ),
-                // Translucent: let the wallpaper through instead.
-                gradient: isFrosted(context)
-                    ? null
-                    : LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: scheme.brightness == Brightness.dark
-                            ? const [Color(0xFF24211C), Color(0xFF14181A)]
-                            : const [Color(0xFFE7D7BE), Color(0xFFD5E2DC)],
-                      ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
-                child: WidgetPreview(
-                  key: ValueKey('face-${design.id}'),
-                  design: design,
-                  config: config,
-                  onContentChanged: saveContent(
-                    ref.read(widgetConfigsProvider.notifier).save,
-                    config,
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          design.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          design.tagline,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                        Text(
-                          design.sizes.join('  ·  ').replaceAll('x', '×'),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  DepthButton(
-                    label: 'Add',
-                    icon: Icons.add,
-                    compact: true,
-                    onPressed: () => context.push('/editor/${design.id}'),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GalleryTile extends StatelessWidget {
-  const _GalleryTile({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      // No card-level tap: faces contain their own controls, and
-      // nesting them inside a card InkWell confuses taps, focus
-      // order and semantics. The footer button opens the editor.
-      child: child,
+      design: design,
+      config: config,
+      size: _size,
+      action: 'Add',
+      icon: Icons.add,
+      onAction: () => context.push(editorPath(design.id, _size)),
+      onContentChanged: saveContent(configs.save, config),
     );
   }
 }

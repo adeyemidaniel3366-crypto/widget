@@ -11,81 +11,30 @@ import android.os.BatteryManager
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
-import androidx.glance.LocalContext
-import androidx.glance.LocalSize
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
-import androidx.glance.background
 import androidx.glance.color.ColorProvider
-import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import es.antonborri.home_widget.HomeWidgetGlanceState
-import es.antonborri.home_widget.HomeWidgetGlanceStateDefinition
-import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 /**
- * Battery Ring home-screen widget (Jetpack Glance).
- *
- * Data: battery level/charging read fresh from BatteryManager on every
- * update — no polling loop. Android refreshes at most every 30 minutes
- * (updatePeriodMillis floor); power connect/disconnect and boot trigger
- * an immediate redraw via the receiver, and saving in the editor pushes
- * a new config snapshot through home_widget.
- *
- * Config: JSON snapshot written by Dart (BatteryWidgetBridge) under
- * "battery_config": mode, accent, opacity, cornerRadius, content flags.
- * Colours come from resolveGlancePalette, like every other widget.
- * Translucent is a see-through fill: Glance/RemoteViews cannot blur.
+ * Battery level and charging, read fresh on every update: no polling.
+ * Android refreshes at most every 30 minutes; plugging the phone in or
+ * out redraws at once (see [WidgetEvents]).
  */
-class BatteryRingWidgetReceiver : HomeWidgetGlanceWidgetReceiver<BatteryRingWidget>() {
-    override val glanceAppWidget = BatteryRingWidget()
-
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        when (intent.action) {
-            Intent.ACTION_POWER_CONNECTED,
-            Intent.ACTION_POWER_DISCONNECTED,
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                // Redraw with fresh battery state. Standard widget
-                // receivers survive reboot; this just refreshes values.
-                CoroutineScope(Dispatchers.Default).launch {
-                    BatteryRingWidget().updateAll(context)
-                }
-            }
-        }
-    }
-}
-
 internal data class BatteryReading(
     val level: Int?,
     val charging: Boolean,
@@ -164,87 +113,54 @@ private fun ringBitmap(percent: Int?, accent: Color, track: Color): Bitmap {
     return bitmap
 }
 
-class BatteryRingWidget : GlanceAppWidget() {
-    override val stateDefinition: GlanceStateDefinition<*> = HomeWidgetGlanceStateDefinition()
-
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(DpSize(120.dp, 120.dp), DpSize(240.dp, 120.dp), DpSize(240.dp, 240.dp)),
-    )
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val reading = readBattery(context)
-        provideContent {
-            val state = currentState<HomeWidgetGlanceState>()
-            val config = WidgetBaseConfig.parse(
-                state.preferences.getString("battery_config", null),
-            )
-            BatteryContent(reading, config)
-        }
-    }
+class BatteryRingWidget : CatalogWidget("battery_ring") {
+    override val padding = 16.dp
 
     @Composable
-    private fun BatteryContent(reading: BatteryReading, config: WidgetBaseConfig) {
-        val context = LocalContext.current
-        val palette = resolveGlancePalette(config, context)
-        val showRemaining = config.content.optBoolean("showRemaining", true)
-        val showCharging = config.content.optBoolean("showCharging", true)
-        val wide = LocalSize.current.width > 180.dp
-        val tall = LocalSize.current.height > 180.dp
+    override fun Body(f: Face) {
+        val palette = f.palette
+        val showRemaining = f.content.optBoolean("showRemaining", true)
+        val showCharging = f.content.optBoolean("showCharging", true)
+        val reading = readBattery(f.context)
 
-        Box(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .background(palette.frame)
-                .cornerRadius(config.cornerRadius.dp)
-                .clickable(
-                    actionStartActivity(
-                        Intent(context, MainActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                        },
-                    ),
-                )
-                .padding(16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (wide || tall) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Ring(reading, palette)
-                    Spacer(GlanceModifier.width(16.dp))
-                    Column {
+        if (f.wide) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Ring(reading, palette)
+                Spacer(GlanceModifier.width(16.dp))
+                Column {
+                    Text(
+                        reading.status,
+                        style = TextStyle(
+                            color = palette.fg,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                    if (showRemaining && reading.remaining != null) {
+                        Spacer(GlanceModifier.height(4.dp))
                         Text(
-                            reading.status,
+                            reading.remaining!!,
                             style = TextStyle(
-                                color = palette.fg,
-                                fontSize = 18.sp,
+                                color = palette.muted,
+                                fontSize = 14.sp,
+                            ),
+                        )
+                    }
+                    if (showCharging && reading.charging) {
+                        Spacer(GlanceModifier.height(4.dp))
+                        Text(
+                            "Charging now",
+                            style = TextStyle(
+                                color = ColorProvider(day = palette.accent, night = palette.accent),
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
                         )
-                        if (showRemaining && reading.remaining != null) {
-                            Spacer(GlanceModifier.height(4.dp))
-                            Text(
-                                reading.remaining!!,
-                                style = TextStyle(
-                                    color = palette.muted,
-                                    fontSize = 14.sp,
-                                ),
-                            )
-                        }
-                        if (showCharging && reading.charging) {
-                            Spacer(GlanceModifier.height(4.dp))
-                            Text(
-                                "Charging now",
-                                style = TextStyle(
-                                    color = ColorProvider(day = palette.accent, night = palette.accent),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                            )
-                        }
                     }
                 }
-            } else {
-                Ring(reading, palette)
             }
+        } else {
+            Ring(reading, palette)
         }
     }
 
@@ -269,6 +185,3 @@ class BatteryRingWidget : GlanceAppWidget() {
         }
     }
 }
-
-// Note: ACTION_BATTERY_CHANGED cannot be received via manifest, hence
-// the sticky-intent read on every update + power connect/disconnect events.

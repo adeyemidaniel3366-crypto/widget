@@ -18,13 +18,13 @@ import 'package:widget/features/widgets/presentation/device_sources.dart';
 import 'package:widget/features/widgets/presentation/widget_preview.dart';
 
 // The previews in the app must look like the widgets on the home screen.
-// Android's own drawings of those are in res/drawable-nodpi (see
+// Android's own drawings of those are in test/home_screen (see
 // HomeScreenWidgetsTest.renderPreviews); this draws each preview with the
 // same content and compares the two.
 //
 // PREVIEW_SHOTS=<dir> keeps the drawings.
 
-const _native = 'android/app/src/main/res/drawable-nodpi';
+const _native = 'test/home_screen';
 final _today = todayKey(DateTime.now());
 
 final _content = <String, ContentMap>{
@@ -247,29 +247,27 @@ void main() {
 
   for (final design in kWidgetCatalog) {
     if (folder == null && !steady.contains(design.id)) continue;
-    testWidgets('${design.id} looks like it does on the home screen', (
-      tester,
-    ) async {
-      final image = await _draw(tester, design.id, design.sizes.first);
-      final difference = await tester.runAsync(() async {
-        await keep(image, design.id);
-        final bytes = File('$_native/preview_${design.id}.png')
-            .readAsBytesSync();
-        final codec = await ui.instantiateImageCodec(bytes);
-        final native = (await codec.getNextFrame()).image;
-        return _difference(image, native);
-      });
-      if (folder != null) {
-        // ignore: avoid_print
-        print('${design.id} ${(difference! * 100).toStringAsFixed(2)}');
-        for (final size in design.sizes.skip(1)) {
-          final other = await _draw(tester, design.id, size);
-          await tester.runAsync(() => keep(other, '${design.id}_$size'));
+    for (final size in design.sizes) {
+      final name = '${design.id}_$size';
+      testWidgets('$name looks like it does on the home screen', (
+        tester,
+      ) async {
+        final image = await _draw(tester, design.id, size);
+        final difference = await tester.runAsync(() async {
+          await keep(image, name);
+          final bytes = File('$_native/$name.png').readAsBytesSync();
+          final codec = await ui.instantiateImageCodec(bytes);
+          final native = (await codec.getNextFrame()).image;
+          return _difference(image, native);
+        });
+        if (folder != null) {
+          // ignore: avoid_print
+          print('$name ${(difference! * 100).toStringAsFixed(2)}');
+        } else {
+          expect(difference, lessThan(0.01));
         }
-      } else {
-        expect(difference, lessThan(0.01));
-      }
-      await tester.pumpWidget(const SizedBox());
-    });
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
   }
 }

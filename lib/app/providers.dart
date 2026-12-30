@@ -104,24 +104,15 @@ class WidgetConfigsNotifier extends Notifier<Map<String, WidgetConfig>> {
   void save(WidgetConfig config) {
     state = {...state, config.instanceId: config};
     _persist(ref.read(storageProvider).saveWidgetConfig(config));
-    if (nativeWidgetTarget(config.widgetId) case final target?) {
-      unawaited(
-        NativeWidgetBridge(target)
-            .publishIfShown(config.withApp(ref.read(appearanceProvider))),
-      );
-    }
+    unawaited(publishWidget(config.withApp(ref.read(appearanceProvider))));
   }
 
   /// Takes over what was ticked or counted on the home screen, so the
   /// app never shows, or writes back, something older.
   Future<void> syncFromHomeScreen() async {
-    for (final (widgetId, instanceId, content)
-        in await readHomeScreenChanges()) {
+    for (final changed in await readHomeScreenChanges(state)) {
       if (!ref.mounted) return;
-      final config =
-          state[instanceId] ??
-          WidgetConfig(widgetId: widgetId, instanceId: instanceId);
-      save(config.copyWith(content: content));
+      save(changed);
     }
   }
 

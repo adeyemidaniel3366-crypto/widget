@@ -1,13 +1,10 @@
 package com.example.widget
 
 import android.Manifest
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
-import androidx.glance.appwidget.updateAll
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -98,13 +95,13 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val context = applicationContext
         val prefs = HomeWidgetPlugin.getData(context)
-        fun place(key: String) =
-            WidgetBaseConfig.parse(prefs.getString(key, null)).content.optString("place").trim()
-
-        val places = buildSet {
-            if (placed(context, WeatherNowWidgetReceiver::class.java)) add(place("weather_now_config"))
-            if (placed(context, SunMoonWidgetReceiver::class.java)) add(place("sun_moon_config"))
-            if (placed(context, TodayGlanceWidgetReceiver::class.java)) add("")
+        val placed = Slots.placed(context)
+        val places = placed.mapNotNullTo(HashSet()) {
+            when (it.widget.id) {
+                "weather_now", "sun_moon" -> it.config.content.optString("place").trim()
+                "today_glance" -> ""
+                else -> null
+            }
         }
         for (place in places) {
             if (Weather.read(prefs, place, maxAgeMinutes = 25) != null) continue
@@ -115,13 +112,9 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 // Offline: the last forecast stays until it is too old.
             }
         }
-        if (places.isNotEmpty()) {
-            WeatherNowWidget().updateAll(context)
-            SunMoonWidget().updateAll(context)
-            TodayGlanceWidget().updateAll(context)
-        }
+        if (places.isNotEmpty()) redraw(context, "weather_now", "sun_moon", "today_glance")
 
-        if (placed(context, StepsActivityWidgetReceiver::class.java) && mayCountSteps(context)) {
+        if (placed.any { it.widget.id == "steps_activity" } && mayCountSteps(context)) {
             val steps = withTimeoutOrNull(15_000) {
                 suspendCancellableCoroutine<Int?> { wait ->
                     StepRecorder.readToday(context) { if (wait.isActive) wait.resume(it) }
@@ -131,7 +124,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 val json = JSONObject().put("day", LocalDate.now().toString()).put("steps", steps)
                 prefs.edit().putString("steps_data", json.toString()).commit()
             }
-            StepsActivityWidget().updateAll(context)
+            redraw(context, "steps_activity")
         }
         Result.success()
     }
@@ -215,10 +208,5 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
         internal fun mayCountSteps(context: Context) = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             context.granted(Manifest.permission.ACTIVITY_RECOGNITION)
-
-        private fun placed(context: Context, receiver: Class<*>) = AppWidgetManager
-            .getInstance(context)
-            .getAppWidgetIds(ComponentName(context, receiver))
-            .isNotEmpty()
     }
 }

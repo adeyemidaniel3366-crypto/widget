@@ -2,6 +2,8 @@ package com.example.widget
 
 import android.Manifest
 import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.ContentProvider
 import android.content.ContentValues
@@ -39,12 +41,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Chronometer
 import android.widget.FrameLayout
+import android.widget.RemoteViews
 import android.widget.TextClock
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
-import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.compose
 import es.antonborri.home_widget.HomeWidgetGlanceState
 import es.antonborri.home_widget.HomeWidgetPlugin
@@ -52,6 +55,7 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -96,10 +100,12 @@ class HomeScreenWidgetsTest {
         prefs.edit().putString("${id}_config", json.toString()).commit()
     }
 
-    private fun draw(widget: GlanceAppWidget, size: DpSize): View {
-        val views = runBlocking {
-            widget.compose(context, size = size, state = HomeWidgetGlanceState(prefs))
-        }
+    private fun draw(id: String, size: DpSize): View = lay(size) {
+        SlotWidget(id).compose(context, size = size, state = HomeWidgetGlanceState(prefs))
+    }
+
+    private fun lay(size: DpSize, compose: suspend () -> RemoteViews): View {
+        val views = runBlocking { compose() }
         val parent = FrameLayout(context)
         val view = views.apply(context, parent)
         parent.addView(view)
@@ -121,7 +127,7 @@ class HomeScreenWidgetsTest {
         else -> emptyList()
     }
 
-    private fun words(widget: GlanceAppWidget, size: String = "4x4") =
+    private fun words(widget: String, size: String = "4x4") =
         texts(draw(widget, sizes.getValue(size))).joinToString("|") { it.text }
 
     /** Like a launcher, cuts rounded corners, which View.draw leaves out. */
@@ -156,17 +162,16 @@ class HomeScreenWidgetsTest {
     }
 
     /**
-     * Draws the pictures Android shows in its widget list. Run after
-     * changing how a widget looks, from the android folder:
+     * Draws the pictures the app's previews are compared with (in
+     * test/home_screen), and the empty cards in Android's widget list.
+     * Run after changing how a widget looks, from the android folder:
      *
-     *   WIDGET_PREVIEWS=app/src/main/res/drawable-nodpi \
-     *     ./gradlew :app:testDebugUnitTest
+     *   WIDGET_PREVIEWS=1 ./gradlew :app:testDebugUnitTest
      */
     @Test
     @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
     fun renderPreviews() {
-        val folder = System.getenv("WIDGET_PREVIEWS")
-        assumeTrue(folder != null)
+        assumeTrue(System.getenv("WIDGET_PREVIEWS") != null)
         SystemClock.setCurrentTimeMillis(
             LocalDate.now().atTime(10, 8, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
         )
@@ -182,25 +187,25 @@ class HomeScreenWidgetsTest {
                 .putExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_CHARGING),
         )
         // One look for all of them.
-        for (id in widgets.keys - "battery_ring" + "battery") {
+        for (id in catalog.keys) {
             if (!prefs.contains("${id}_config")) save(id, JSONObject())
         }
-        val cells = Regex("""targetCell(?:Width|Height)="(\d)"""")
-        for ((id, widget) in widgets) {
-            val info = File("src/main/res/xml/${id}_widget_info.xml").readText()
-            val (across, down) = cells.findAll(info).map { it.groupValues[1].toInt() }.toList()
-            val size = DpSize(if (across == 4) 352.dp else 168.dp, listOf(0.dp, 64.dp, 168.dp, 168.dp, 352.dp)[down])
-            val view = draw(widget, size)
-            val full = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            paint(view, Canvas(full))
-            val small = Bitmap.createScaledBitmap(full, view.width * 2 / 3, view.height * 2 / 3, true)
-            File(File("").absoluteFile.resolve("..").resolve(folder!!), "preview_$id.png").outputStream().use {
-                small.compress(Bitmap.CompressFormat.PNG, 100, it)
+        save("blank", JSONObject())
+        for ((name, size) in sizes) {
+            keep(draw("blank", size), "src/main/res/drawable-nodpi/preview_$name.png")
+            for ((id, across) in offered) {
+                if (name in across) keep(draw(id, size), "../../test/home_screen/${id}_$name.png")
             }
         }
     }
 
-    /** Four made-up apps, so no real one's icon ships with this one. */
+    private fun keep(view: View, path: String) {
+        val full = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        paint(view, Canvas(full))
+        val small = Bitmap.createScaledBitmap(full, view.width * 2 / 3, view.height * 2 / 3, true)
+        File(path).outputStream().use { small.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     /** A speech recogniser, as phones with the Google app have. */
     private fun hearSpeech() {
         val packages = shadowOf(context.packageManager)
@@ -214,6 +219,7 @@ class HomeScreenWidgetsTest {
         )
     }
 
+    /** Four made-up apps, so no real one's icon ships with this one. */
     private fun installApps() {
         val packages = shadowOf(context.packageManager)
         val apps = listOf(
@@ -292,33 +298,13 @@ class HomeScreenWidgetsTest {
         }
     }
 
-    private val widgets: Map<String, GlanceAppWidget> = mapOf(
-        "stacked_clock" to StackedClockWidget(),
-        "today_glance" to TodayGlanceWidget(),
-        "month_calendar" to MonthCalendarWidget(),
-        "weather_now" to WeatherNowWidget(),
-        "battery_ring" to BatteryRingWidget(),
-        "tasks" to TasksWidget(),
-        "pinned_note" to PinnedNoteWidget(),
-        "daily_quote" to DailyQuoteWidget(),
-        "photo_frame" to PhotoFrameWidget(),
-        "countdown" to CountdownWidget(),
-        "quick_toggles" to QuickTogglesWidget(),
-        "habit_streak" to HabitStreakWidget(),
-        "world_clock" to WorldClockWidget(),
-        "pomodoro" to PomodoroWidget(),
-        "now_playing" to NowPlayingWidget(),
-        "favourite_contacts" to FavouriteContactsWidget(),
-        "app_shortcuts" to AppShortcutsWidget(),
-        "expense_snapshot" to ExpenseSnapshotWidget(),
-        "steps_activity" to StepsActivityWidget(),
-        "sun_moon" to SunMoonWidget(),
-        "search_bar" to SearchBarWidget(),
-        "photo_slideshow" to PhotoSlideshowWidget(),
-        "water_tracker" to WaterTrackerWidget(),
-        "year_progress" to YearProgressWidget(),
-        "agenda" to AgendaWidget(),
-    )
+    /** The sizes the app offers each widget in, from its own catalogue. */
+    private val offered: Map<String, List<String>> by lazy {
+        val dart = File("../../lib/features/widgets/domain/widget_catalog.dart").readText()
+        Regex("""id: '(\w+)',.*?sizes: \[(.*?)]""", RegexOption.DOT_MATCHES_ALL).findAll(dart).associate {
+            it.groupValues[1] to Regex("""\dx\d""").findAll(it.groupValues[2]).map { s -> s.value }.toList()
+        }
+    }
 
     private val today = LocalDate.now().toString()
 
@@ -428,12 +414,12 @@ class HomeScreenWidgetsTest {
         fillCalendar()
         playMusic()
         for (id in listOf("agenda", "today_glance", "month_calendar", "now_playing")) {
-            for ((name, size) in sizes) shoot("${id}_${name}_live", draw(widgets.getValue(id), size))
+            for ((name, size) in sizes) shoot("${id}_${name}_live", draw(id, size))
         }
-        assertTrue(words(AgendaWidget()), words(AgendaWidget()).contains("Stand-up|Now, until"))
-        assertTrue(words(AgendaWidget()).contains("Football"))
-        assertTrue(words(TodayGlanceWidget(), "4x2").contains("Stand-up"))
-        assertTrue(words(NowPlayingWidget()).contains("Song title|Artist"))
+        assertTrue(words("agenda"), words("agenda").contains("Stand-up|Now, until"))
+        assertTrue(words("agenda").contains("Football"))
+        assertTrue(words("today_glance", "4x2").contains("Stand-up"))
+        assertTrue(words("now_playing").contains("Song title|Artist"))
     }
 
     @Test
@@ -443,7 +429,7 @@ class HomeScreenWidgetsTest {
             JSONObject().put("minutes", 25).put("running", true)
                 .put("endsAt", System.currentTimeMillis() + 600_000),
         )
-        val view = draw(PomodoroWidget(), sizes.getValue("4x2"))
+        val view = draw("pomodoro", sizes.getValue("4x2"))
         shoot("pomodoro_4x2_live", view)
         assertTrue(texts(view).any { it is Chronometer && it.isCountDown })
     }
@@ -451,9 +437,10 @@ class HomeScreenWidgetsTest {
     @Test
     fun everyWidgetDrawsAtEverySize() {
         val problems = mutableListOf<String>()
-        for ((id, widget) in widgets) {
+        assertEquals(catalog.keys, offered.keys)
+        for (id in catalog.keys) {
             for ((name, size) in sizes) {
-                val view = draw(widget, size)
+                val view = draw(id, size)
                 shoot("${id}_$name", view)
                 val wordless = id.startsWith("photo_") || "$id $name" == "quick_toggles 2x2"
                 if (!wordless && texts(view).isEmpty()) problems += "$id $name is empty"
@@ -468,48 +455,48 @@ class HomeScreenWidgetsTest {
     @Test
     fun widgetsWithoutDataSayWhatToDo() {
         prefs.edit().clear().commit()
-        assertTrue(words(WeatherNowWidget()).contains("Tap to use your location"))
-        assertTrue(words(AgendaWidget()).contains("connect your calendar"))
-        assertTrue(words(FavouriteContactsWidget()).contains("choose them"))
-        assertTrue(words(NowPlayingWidget()).contains("Tap to connect it"))
+        assertTrue(words("weather_now").contains("Tap to use your location"))
+        assertTrue(words("agenda").contains("connect your calendar"))
+        assertTrue(words("favourite_contacts").contains("choose them"))
+        assertTrue(words("now_playing").contains("Tap to connect it"))
         // The rest work from the start, before the app was ever opened.
         for (id in listOf("stacked_clock", "world_clock", "pomodoro", "water_tracker", "year_progress")) {
-            assertTrue(id, texts(draw(widgets.getValue(id), sizes.getValue("4x2"))).isNotEmpty())
+            assertTrue(id, texts(draw(id, sizes.getValue("4x2"))).isNotEmpty())
         }
     }
 
     @Test
     fun numbersMatchTheApp() {
-        assertTrue(words(WaterTrackerWidget()).contains("5 of 8"))
-        assertTrue(words(StepsActivityWidget()).contains("6,240"))
-        assertTrue(words(StepsActivityWidget()).contains("1,760 to go"))
-        assertTrue(words(ExpenseSnapshotWidget()).contains("₦12,500 of ₦50,000 this week"))
-        assertTrue(words(WeatherNowWidget()).contains("29°"))
+        assertTrue(words("water_tracker").contains("5 of 8"))
+        assertTrue(words("steps_activity").contains("6,240"))
+        assertTrue(words("steps_activity").contains("1,760 to go"))
+        assertTrue(words("expense_snapshot").contains("₦12,500 of ₦50,000 this week"))
+        assertTrue(words("weather_now").contains("29°"))
         save("weather_now", JSONObject().put("unit", "F"))
-        assertTrue(words(WeatherNowWidget()).contains("85°"))
+        assertTrue(words("weather_now").contains("85°"))
     }
 
     @Test
     fun editorChoicesReachTheHomeScreen() {
         save("pinned_note", JSONObject().put("body", "Hi").put("paper", "slate").put("textSize", "large"))
-        shoot("note_slate", draw(PinnedNoteWidget(), sizes.getValue("2x2")))
-        val body = texts(draw(PinnedNoteWidget(), sizes.getValue("2x2"))).last()
+        shoot("note_slate", draw("pinned_note", sizes.getValue("2x2")))
+        val body = texts(draw("pinned_note", sizes.getValue("2x2"))).last()
         assertEquals(20f, body.textSize / density, 0.5f)
         save("daily_quote", JSONObject().put("quote", "Hi").put("style", "mono"))
-        shoot("quote_mono", draw(DailyQuoteWidget(), sizes.getValue("4x2")))
-        assertTrue(words(QuickTogglesWidget(), "4x2").contains("Storage free"))
-        assertTrue(words(QuickTogglesWidget()).contains("Chip"))
+        shoot("quote_mono", draw("daily_quote", sizes.getValue("4x2")))
+        assertTrue(words("quick_toggles", "4x2").contains("Storage free"))
+        assertTrue(words("quick_toggles").contains("Chip"))
         save("expense_snapshot", JSONObject())
-        assertTrue(words(ExpenseSnapshotWidget()).contains("Tap to log what you spend"))
+        assertTrue(words("expense_snapshot").contains("Tap to log what you spend"))
         save("habit_streak", JSONObject())
-        assertTrue(words(HabitStreakWidget()).contains("Start today"))
+        assertTrue(words("habit_streak").contains("Start today"))
     }
 
     @Test
     fun yesterdaysCountsAreGone() {
         val yesterday = LocalDate.now().minusDays(1).toString()
         save("water_tracker", JSONObject().put("goal", 8).put("day", yesterday).put("count", 5))
-        assertTrue(words(WaterTrackerWidget()).contains("0 of 8"))
+        assertTrue(words("water_tracker").contains("0 of 8"))
         prefs.edit().putString("steps_data", """{"day":"$yesterday","steps":900}""").commit()
         assertEquals(null, stepsToday(prefs))
     }
@@ -537,5 +524,82 @@ class HomeScreenWidgetsTest {
         assertEquals(6, json.getJSONObject("content").getInt("count"))
         // The look the user chose is still there.
         assertEquals("oled", json.getString("mode"))
+    }
+
+    /** A widget placed from Android's list, numbered [slot]. */
+    private fun place(slot: Int, size: String): View {
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
+            slot,
+            AppWidgetProviderInfo().apply { provider = ComponentName(context, Slots.receivers.getValue(size)) },
+        )
+        return placed(slot, size)
+    }
+
+    private fun placed(slot: Int, size: String): View = lay(sizes.getValue(size)) {
+        val id = GlanceAppWidgetManager(context).getGlanceIdBy(slot)
+        SlotWidget().compose(context, id, size = sizes.getValue(size), state = HomeWidgetGlanceState(prefs))
+    }
+
+    private fun tap(view: View): Boolean = view.performClick() ||
+        view is ViewGroup && (0 until view.childCount).any { tap(view.getChildAt(it)) }
+
+    @Test
+    fun aNewWidgetIsBlankAndAsksForOneOfItsSize() {
+        prefs.edit().clear().commit()
+        for ((slot, size) in listOf("2x2", "4x2", "4x4").withIndex()) {
+            val view = place(slot + 1, size)
+            shoot("blank_$size", view)
+            assertEquals(
+                "Tap to choose a widget|${size.replace('x', '×')}",
+                texts(view).joinToString("|") { it.text },
+            )
+            assertTrue(tap(view))
+            val opened = shadowOf(context).nextStartedActivity
+            assertEquals(MainActivity::class.java.name, opened.component?.className)
+            assertEquals(Slots.ACTION_OPEN, opened.action)
+            assertEquals(slot + 1, opened.getIntExtra(Slots.EXTRA_SLOT, 0))
+            assertEquals(size, opened.getStringExtra(Slots.EXTRA_SIZE))
+            assertNull(opened.getStringExtra(Slots.EXTRA_INSTANCE))
+        }
+    }
+
+    @Test
+    fun everyPlacedWidgetShowsItsOwn() {
+        save("pinned_note", JSONObject().put("body", "Mine"))
+        // A copy made in the app has settings, and an id, of its own.
+        val copy = JSONObject(prefs.getString("pinned_note_config", null)!!)
+            .put("instanceId", "pinned_note_2").put("content", JSONObject().put("body", "The copy"))
+        prefs.edit().putString("pinned_note_2_config", copy.toString()).commit()
+        for (slot in 1..4) place(slot, "2x2")
+        Slots.fill(context, 1, "pinned_note")
+        Slots.fill(context, 2, "pinned_note_2")
+        Slots.fill(context, 3, "water_tracker")
+
+        fun words(slot: Int) = texts(placed(slot, "2x2")).joinToString("|") { it.text }
+        assertTrue(words(1).contains("Mine"))
+        assertTrue(words(2).contains("The copy"))
+        assertTrue(words(3).contains("5 of 8"))
+        assertTrue(words(4).contains("Tap to choose"))
+        // A tap opens the one that was tapped.
+        assertTrue(tap(placed(2, "2x2")))
+        assertEquals("pinned_note_2", shadowOf(context).nextStartedActivity.getStringExtra(Slots.EXTRA_INSTANCE))
+
+        // Restored on another phone, they keep what they show.
+        Slots.renumber(context, intArrayOf(1, 2), intArrayOf(2, 9))
+        assertEquals("pinned_note", Slots.shown(prefs, 2)?.instance)
+        assertEquals("pinned_note_2", Slots.shown(prefs, 9)?.instance)
+        assertNull(Slots.shown(prefs, 1))
+        // Taken off the home screen, they are forgotten.
+        Slots.forget(context, intArrayOf(9))
+        assertNull(Slots.shown(prefs, 9))
+    }
+
+    @Test
+    fun aWidgetAddedFromTheAppArrivesFilledIn() {
+        place(7, "4x2")
+        val event = Intent(WidgetEvents.PLACED).putExtra(Slots.EXTRA_INSTANCE, "tasks")
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 7)
+        assertEquals("tasks", WidgetEvents().fill(context, event)?.instance)
+        assertTrue(texts(placed(7, "4x2")).any { "${it.text}" == "Pick up parcel" })
     }
 }

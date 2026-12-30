@@ -18,11 +18,15 @@ class WidgetPreview extends StatelessWidget {
     required this.design,
     required this.config,
     this.onContentChanged,
+    this.fill = false,
   });
 
   final WidgetDesign design;
   final WidgetConfig config;
   final ContentChanged? onContentChanged;
+
+  /// Use the whole width, rather than show how the sizes compare.
+  final bool fill;
 
   /// The background, and text that stays readable on it once [behind]
   /// shows through. The same rules as resolveGlancePalette in Kotlin.
@@ -59,7 +63,10 @@ class WidgetPreview extends StatelessWidget {
           : const Color(0xFFDED6C8),
     );
     final radius = BorderRadius.circular(config.cornerRadius);
-    final room = homeScreenSize(config.size);
+    // The Search Bar is slimmer than its space, and see-through around it.
+    final room = design.id == 'search_bar'
+        ? const Size(352, 64)
+        : homeScreenSize(config.size);
     final media = MediaQuery.of(context);
 
     final card = AnimatedContainer(
@@ -94,10 +101,8 @@ class WidgetPreview extends StatelessWidget {
       builder: (context, box) {
         // Every size at the same scale, as they sit side by side on a
         // home screen; a little larger than life at most.
-        final scale = (box.maxWidth / homeScreenSize('4x2').width).clamp(
-          0.0,
-          1.15,
-        );
+        final across = fill ? room.width : homeScreenSize('4x2').width;
+        final scale = (box.maxWidth / across).clamp(0.0, 1.15);
         return Align(
           heightFactor: 1,
           child: SizedBox(

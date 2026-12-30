@@ -61,9 +61,10 @@ internal data class SearchSettings(
             )
         }
 
-        fun read(context: Context): SearchSettings = from(
+        /** The settings saved under [key]: every Search Bar has its own. */
+        fun read(context: Context, key: String?): SearchSettings = from(
             WidgetBaseConfig.parse(
-                HomeWidgetPlugin.getData(context).getString("search_bar_config", null),
+                HomeWidgetPlugin.getData(context).getString(key ?: configKey("search_bar"), null),
             ),
         )
     }

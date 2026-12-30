@@ -6,6 +6,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-30
+
+### Changed
+- The phone's widget list now has three widgets instead of 25: small
+  2×2, wide 4×2 and large 4×4. A new one is blank. Tap it and the app
+  shows every widget that comes in that size; the one you choose
+  appears on the home screen.
+- Tapping a widget on the home screen opens that widget in the app, where
+  "Change widget" shows something else in its place.
+- Every placed widget is its own: two notes can say different things.
+- The gallery shows the widgets in 2×2, 4×2 or 4×4, and "Add to home
+  screen" places the size you are looking at.
+- Widgets placed with an earlier version have to be placed again.
+
+### Fixed
+- Tapping a widget could open the app on an error page.
+
 ## [1.8.0] - 2026-12-30
 
 ### Added

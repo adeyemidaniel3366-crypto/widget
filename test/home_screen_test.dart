@@ -5,13 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:widget/app/app.dart';
 import 'package:widget/app/providers.dart';
 import 'package:widget/core/storage/app_storage.dart';
 import 'package:widget/core/theme/appearance.dart';
 import 'package:widget/features/native_widgets/native_widget_bridge.dart';
 import 'package:widget/features/widgets/domain/widget_config.dart';
 import 'package:widget/features/widgets/domain/widget_content.dart';
+import 'package:widget/features/widgets/presentation/chooser_screen.dart';
+import 'package:widget/features/widgets/presentation/editor_screen.dart';
 import 'package:widget/features/widgets/presentation/my_widgets_screen.dart';
+import 'package:widget/features/widgets/presentation/widget_preview.dart';
 
 /// Stands in for Android's side of home_widget.
 class _HomeScreen {
@@ -19,25 +23,46 @@ class _HomeScreen {
   final pinned = <String>[];
   bool canPin = true;
 
-  void install(WidgetTester tester) =>
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('home_widget'),
-        (call) async {
-          final args = call.arguments is Map ? call.arguments as Map : const {};
-          switch (call.method) {
-            case 'saveWidgetData':
-              data['${args['id']}'] = args['data'];
-              return true;
-            case 'getWidgetData':
-              return data['${args['id']}'];
-            case 'isRequestPinWidgetSupported':
-              return canPin;
-            case 'requestPinWidget':
-              pinned.add('${args['qualifiedAndroidName']}');
-          }
-          return null;
-        },
-      );
+  /// The widget whose tap opened the app.
+  Map<String, Object?>? opened;
+
+  void install(WidgetTester tester) {
+    tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(const MethodChannel('home_widget'), (
+        call,
+      ) async {
+        final args = call.arguments is Map ? call.arguments as Map : const {};
+        switch (call.method) {
+          case 'saveWidgetData':
+            data['${args['id']}'] = args['data'];
+            return true;
+          case 'getWidgetData':
+            return data['${args['id']}'];
+        }
+        return null;
+      })
+      ..setMockMethodCallHandler(const MethodChannel('material0/actions'), (
+        call,
+      ) async {
+        switch (call.method) {
+          case 'takeOpenedSlot':
+            final slot = opened;
+            opened = null;
+            return slot;
+          case 'pinWidget' when canPin:
+            final args = call.arguments as Map;
+            pinned.add('${args['size']} ${args['instance']}');
+            return true;
+        }
+        return false;
+      });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('material0/actions'),
+        null,
+      ),
+    );
+  }
 
   Map<String, Object?> config(String key) =>
       (jsonDecode(data[key]! as String) as Map).cast<String, Object?>();
@@ -57,6 +82,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         storageProvider.overrideWithValue(storage),
+        initialOnboardedProvider.overrideWithValue(true),
         initialMyWidgetsProvider.overrideWithValue(mine),
       ],
     );
@@ -77,13 +103,14 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Add to home screen'));
     await tester.pump();
-    expect(home.pinned, ['com.example.widget.WeatherNowWidgetReceiver']);
+    expect(home.pinned, ['4x2 weather_now']);
     expect(home.config('weather_now_config')['widgetId'], 'weather_now');
 
     // A launcher that cannot be asked gets instructions instead.
     home.canPin = false;
     await tester.tap(find.text('Add to home screen'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('drag the 4×2 widget'), findsOneWidget);
     expect(find.textContaining('choose Weather Now'), findsOneWidget);
     expect(home.pinned, hasLength(1));
   });
@@ -129,7 +156,7 @@ void main() {
     expect(home.config('water_tracker_config')['touched'], isNull);
   });
 
-  testWidgets('saving a copy leaves the placed widget alone', (tester) async {
+  testWidgets('a copy has a look and content of its own', (tester) async {
     final container = await start(tester);
     final configs = container.read(widgetConfigsProvider.notifier);
     const note = WidgetConfig(
@@ -137,24 +164,152 @@ void main() {
       content: {'body': 'original'},
     );
     configs.save(note);
-    await tester.pump();
     final copy = configs.duplicate(note.copyWith(content: {'body': 'copy'}));
     await tester.pump();
-    Object? body() =>
-        (home.config('pinned_note_config')['content']! as Map)['body'];
-    expect(body(), 'original');
-
-    // Once the copy is the one placed, it is the one that updates.
-    await NativeWidgetBridge(nativeWidgetTarget('pinned_note')!)
-        .publishConfig(copy);
+    Object? body(String id) =>
+        (home.config('${id}_config')['content']! as Map)['body'];
     configs.save(note.copyWith(content: {'body': 'original, edited'}));
     await tester.pump();
-    expect(body(), 'copy');
     await restyleNativeWidgets(
       container.read(widgetConfigsProvider),
       const AppearanceSettings(),
     );
-    expect(body(), 'copy');
+    expect(body('pinned_note'), 'original, edited');
+    expect(body(copy.instanceId), 'copy');
+    // Kotlin finds the design to draw by this.
+    expect(home.config('${copy.instanceId}_config')['widgetId'], 'pinned_note');
+  });
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+  }
+
+  Future<void> comeBack(WidgetTester tester) async {
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+  }
+
+  for (final (size, count) in [('2x2', 24), ('4x2', 25), ('4x4', 22)]) {
+    testWidgets('a blank $size widget offers only widgets of that size', (
+      tester,
+    ) async {
+      // Tall enough to build the whole list at once.
+      tester.view
+        ..physicalSize = const Size(400, 12000)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final container = await start(tester);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(home: ChooserScreen(size: size, slot: 5)),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('Use'), findsNWidgets(count));
+      final shown = tester.widgetList<WidgetPreview>(
+        find.byType(WidgetPreview),
+      );
+      expect(shown.map((p) => p.config.size).toSet(), {size});
+      expect(shown.every((p) => p.design.sizes.contains(size)), isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('tapping a blank widget fills it, and later changes it', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = await start(tester);
+    home.opened = {'slot': 5, 'size': '2x2', 'instance': null};
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const WidgetApp()),
+    );
+    await settle(tester);
+    expect(find.text('Choose a widget'), findsOneWidget);
+    expect(find.text('For the 2×2 space on your home screen'), findsOneWidget);
+
+    // Another blank one tapped instead replaces the chooser.
+    home.opened = {'slot': 6, 'size': '4x4', 'instance': null};
+    await comeBack(tester);
+    expect(find.text('Choose a widget'), findsOneWidget);
+    expect(find.text('For the 4×4 space on your home screen'), findsOneWidget);
+
+    // The first large one. Tapping its picture chooses it too.
+    await tester.tapAt(
+      tester.getCenter(find.byType(ChooserScreen)) - const Offset(0, 150),
+    );
+    await settle(tester);
+    expect(home.data['slot_6'], 'month_calendar');
+    expect(home.data.containsKey('slot_5'), isFalse);
+    expect(home.config('month_calendar_config')['widgetId'], 'month_calendar');
+    expect(container.read(myWidgetsProvider), ['month_calendar']);
+    // Then it can be set up, and is already on the home screen.
+    expect(find.byType(EditorScreen), findsOneWidget);
+    expect(find.text('Add to home screen'), findsNothing);
+    expect(
+      tester.widget<WidgetPreview>(find.byType(WidgetPreview).last).config.size,
+      '4x4',
+    );
+
+    await tester.tap(find.text('Change widget'));
+    await settle(tester);
+    expect(find.text('For the 4×4 space on your home screen'), findsOneWidget);
+
+    // Tapping one that shows something opens it, with what was ticked
+    // there in the meantime.
+    home
+      ..data['water_tracker_config'] = jsonEncode({
+        'widgetId': 'water_tracker',
+        'content': {'day': todayKey(DateTime.now()), 'count': 7},
+        'touched': true,
+      })
+      ..opened = {'slot': 6, 'size': '4x4', 'instance': 'water_tracker'};
+    await comeBack(tester);
+    expect(find.byType(EditorScreen), findsOneWidget);
+    expect(find.text('7 of 8'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the gallery shows every size, and adds the one shown', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = await start(tester);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const WidgetApp()),
+    );
+    await settle(tester);
+    Set<String> sizes() => {
+      for (final p in tester.widgetList<WidgetPreview>(
+        find.byType(WidgetPreview),
+      ))
+        p.config.size,
+    };
+    expect(sizes(), {'4x2'});
+    await tester.tap(find.text('2×2'));
+    await settle(tester);
+    expect(sizes(), {'2x2'});
+    await tester.tap(find.text('Add').first);
+    await settle(tester);
+    await tester.tap(find.text('Add to home screen'));
+    await settle(tester);
+    expect(home.pinned, ['2x2 stacked_clock']);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 
   test('water starts again each day', () {

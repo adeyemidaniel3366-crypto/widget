@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -114,19 +112,8 @@ void main() {
     expect(weekOfYear(DateTime(2027, 1, 4)), 1);
   });
 
-  // The app shows a widget at the size Android will place it.
-  test('the first size is the one Android places', () {
+  test('a widget starts in the first size it is offered in', () {
     for (final design in kWidgetCatalog) {
-      final info = File(
-        'android/app/src/main/res/xml/${design.id}_widget_info.xml',
-      ).readAsStringSync();
-      String cells(String side) =>
-          RegExp('targetCell$side="(\\d)"').firstMatch(info)!.group(1)!;
-      expect(
-        design.sizes.first,
-        '${cells('Width')}x${cells('Height')}',
-        reason: design.id,
-      );
       expect(WidgetConfig(widgetId: design.id).size, design.sizes.first);
     }
   });

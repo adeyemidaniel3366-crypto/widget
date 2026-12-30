@@ -33,8 +33,9 @@ functional widget designs and a Pixabay wallpaper section, built with
   (exact `#000000`), Translucent (see-through panels
   over your own wallpaper on Android), System.
 - **Every widget goes on the home screen**, as a native Kotlin/Jetpack
-  Glance widget: from the editor, from My widgets, or from the phone's
-  own widget list.
+  Glance widget. The phone's widget list has three blank ones, 2×2, 4×2
+  and 4×4: place one, tap it, and choose from the widgets of that size.
+  The editor and My widgets add one that is already filled in.
 - **Pixabay photos and videos** with contributor credit and 24h caching.
 
 ## Honest status
@@ -43,7 +44,7 @@ functional widget designs and a Pixabay wallpaper section, built with
 |---|---|
 | Gallery / editor / My Widgets / settings / onboarding | ✅ functional in app + web preview |
 | 25 home-screen widgets (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ drawn at every size in CI, and one pinned on an emulator; not yet tried on a physical phone |
-| Two widgets of the same design | ⚠️ share one look and content on the home screen |
+| Two widgets of the same design | ✅ each its own: duplicate it in My widgets, then choose the copy |
 | Photos and videos (search/categories/popular/latest, credit, favourites) | ✅ with the built-in Pixabay key (below) |
 | Download / set as wallpaper | ✅ in the app for public domain photos; others download on Pixabay, then set from the gallery |
 | Weather | Open-Meteo, from the approximate location or a chosen city |

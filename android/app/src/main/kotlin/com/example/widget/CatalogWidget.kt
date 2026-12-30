@@ -1,9 +1,7 @@
 package com.example.widget
 
 import android.annotation.SuppressLint
-import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -21,23 +19,14 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
-import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
-import androidx.glance.LocalContext
-import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
 import androidx.glance.background
-import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -47,19 +36,12 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.wrapContentSize
-import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import es.antonborri.home_widget.HomeWidgetGlanceState
-import es.antonborri.home_widget.HomeWidgetGlanceStateDefinition
-import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
 import es.antonborri.home_widget.HomeWidgetPlugin
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -70,6 +52,8 @@ internal class Face(
     val palette: GlancePalette,
     val size: DpSize,
     val prefs: SharedPreferences,
+    /** Where [config] is saved, for taps that change it. */
+    val key: String,
 ) {
     val content: JSONObject get() = config.content
     val wide: Boolean get() = size.width >= 200.dp
@@ -77,61 +61,22 @@ internal class Face(
     val accent: ColorProvider = androidx.glance.color.ColorProvider(palette.accent, palette.accent)
 }
 
-/**
- * A home-screen widget from the app's catalogue. The app stores its
- * settings under `<id>_config`; subclasses draw what goes on the card.
- */
-abstract class CatalogWidget(id: String) : GlanceAppWidget() {
-    val configKey = "${id}_config"
+/** One widget of the app's catalogue: what goes on the card. */
+abstract class CatalogWidget(val id: String) {
+    internal open val padding: Dp = PADDING
+    internal open val alignment: Alignment = Alignment.Center
 
-    override val stateDefinition: GlanceStateDefinition<*> = HomeWidgetGlanceStateDefinition()
+    /** For a bar that is slimmer than the space it is given. */
+    internal open val height: Dp? = null
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(DpSize(110.dp, 110.dp), DpSize(230.dp, 110.dp), DpSize(230.dp, 230.dp)),
-    )
-
-    /** Photos run to the edge of the card. */
-    internal open val padding: Dp = 14.dp
-
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            val prefs = currentState<HomeWidgetGlanceState>().preferences
-            val here = LocalContext.current
-            val config = WidgetBaseConfig.parse(prefs.getString(configKey, null))
-            val face = Face(here, config, resolveGlancePalette(config, here), LocalSize.current, prefs)
-            Box(
-                modifier = GlanceModifier
-                    .fillMaxSize()
-                    .background(face.palette.frame)
-                    .cornerRadius(config.cornerRadius.dp)
-                    .clickable(openApp(here))
-                    .padding(padding),
-                contentAlignment = Alignment.Center,
-            ) { Body(face) }
-        }
-    }
-
-    @Composable
-    internal abstract fun Body(f: Face)
-}
-
-abstract class CatalogWidgetReceiver<T : CatalogWidget>(
-    override val glanceAppWidget: T,
-) : HomeWidgetGlanceWidgetReceiver<T>() {
     /** Whether this widget shows weather or steps, fetched off-screen. */
     internal open val fetches = false
 
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        super.onUpdate(context, manager, ids)
-        if (fetches && ids.isNotEmpty()) RefreshWorker.enqueue(context)
-    }
+    @Composable
+    internal abstract fun Body(f: Face)
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED ->
-                CoroutineScope(Dispatchers.Default).launch { glanceAppWidget.updateAll(context) }
-        }
+    internal companion object {
+        val PADDING = 14.dp
     }
 }
 
@@ -151,10 +96,6 @@ internal fun editContent(context: Context, key: String, change: (JSONObject) -> 
     json.put("content", content).put("touched", true)
     prefs.edit().putString(key, json.toString()).commit()
 }
-
-internal fun openApp(context: Context): Action = actionStartActivity(
-    Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-)
 
 internal fun JSONArray?.strings(): List<String> =
     if (this == null) emptyList() else List(length()) { optString(it) }

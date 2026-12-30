@@ -125,7 +125,7 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                                               .titleMedium,
                                         ),
                                         Text(
-                                          '${config.size} · ${config.mode.label}',
+                                          '${sizeLabel(config.size)} · ${config.mode.label}',
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodySmall,

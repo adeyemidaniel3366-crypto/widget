@@ -33,6 +33,11 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- A tapped widget carries a link that means nothing to the
+                 app's router; see takeOpenedSlot instead. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -47,335 +52,51 @@
             android:taskAffinity="com.example.widget.search"
             android:theme="@style/SearchTheme"
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+        <!-- One empty widget per size. The user taps it on the home screen
+             and picks what it shows (HomeSlots.kt). -->
         <receiver
-            android:name=".BatteryRingWidgetReceiver"
+            android:name=".SmallWidgetReceiver"
             android:exported="false"
-            android:label="Battery Ring">
+            android:label="@string/slot_2x2">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/slot_2x2_info" />
+        </receiver>
+        <receiver
+            android:name=".WideWidgetReceiver"
+            android:exported="false"
+            android:label="@string/slot_4x2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/slot_4x2_info" />
+        </receiver>
+        <receiver
+            android:name=".LargeWidgetReceiver"
+            android:exported="false"
+            android:label="@string/slot_4x4">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/slot_4x4_info" />
+        </receiver>
+        <receiver
+            android:name=".WidgetEvents"
+            android:exported="false">
+            <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
                 <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/battery_ring_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".PinnedNoteWidgetReceiver"
-            android:exported="false"
-            android:label="Pinned Note">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/pinned_note_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".DailyQuoteWidgetReceiver"
-            android:exported="false"
-            android:label="Daily Quote">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/daily_quote_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".CountdownWidgetReceiver"
-            android:exported="false"
-            android:label="Countdown">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/countdown_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".TasksWidgetReceiver"
-            android:exported="false"
-            android:label="Tasks">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/tasks_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".HabitStreakWidgetReceiver"
-            android:exported="false"
-            android:label="Habit Streak">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/habit_streak_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".StackedClockWidgetReceiver"
-            android:exported="false"
-            android:label="Stacked Clock">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/stacked_clock_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".TodayGlanceWidgetReceiver"
-            android:exported="false"
-            android:label="Today Glance">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/today_glance_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".MonthCalendarWidgetReceiver"
-            android:exported="false"
-            android:label="Month Calendar">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/month_calendar_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".WeatherNowWidgetReceiver"
-            android:exported="false"
-            android:label="Weather Now">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/weather_now_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".PhotoFrameWidgetReceiver"
-            android:exported="false"
-            android:label="Photo Frame">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/photo_frame_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".QuickTogglesWidgetReceiver"
-            android:exported="false"
-            android:label="Quick Toggles">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/quick_toggles_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".WorldClockWidgetReceiver"
-            android:exported="false"
-            android:label="World Clock">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/world_clock_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".PomodoroWidgetReceiver"
-            android:exported="false"
-            android:label="Pomodoro Focus Timer">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/pomodoro_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".NowPlayingWidgetReceiver"
-            android:exported="false"
-            android:label="Now Playing">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/now_playing_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".FavouriteContactsWidgetReceiver"
-            android:exported="false"
-            android:label="Favourite Contacts">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/favourite_contacts_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".AppShortcutsWidgetReceiver"
-            android:exported="false"
-            android:label="App Shortcuts">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/app_shortcuts_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".ExpenseSnapshotWidgetReceiver"
-            android:exported="false"
-            android:label="Expense Snapshot">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/expense_snapshot_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".StepsActivityWidgetReceiver"
-            android:exported="false"
-            android:label="Steps &amp; Activity">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/steps_activity_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".SunMoonWidgetReceiver"
-            android:exported="false"
-            android:label="Sun &amp; Moon">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/sun_moon_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".SearchBarWidgetReceiver"
-            android:exported="false"
-            android:label="Search Bar">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/search_bar_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".PhotoSlideshowWidgetReceiver"
-            android:exported="false"
-            android:label="Photo Slideshow">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/photo_slideshow_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".WaterTrackerWidgetReceiver"
-            android:exported="false"
-            android:label="Water Tracker">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/water_tracker_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".YearProgressWidgetReceiver"
-            android:exported="false"
-            android:label="Year Progress">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/year_progress_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".AgendaWidgetReceiver"
-            android:exported="false"
-            android:label="Agenda">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/agenda_widget_info" />
         </receiver>
         <service
             android:name=".MediaNotificationListener"
