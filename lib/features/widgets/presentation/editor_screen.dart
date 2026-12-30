@@ -40,7 +40,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   @override
   void initState() {
     super.initState();
-    final resolvedId = widgetById(widget.widgetId).id;
+    final saved = ref.read(widgetConfigsProvider)[widget.widgetId];
+    final resolvedId = saved != null
+        ? saved.instanceId
+        : widgetById(widget.widgetId).id;
     _config = ref
         .read(widgetConfigsProvider.notifier)
         .configFor(resolvedId)
@@ -129,9 +132,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     return SnackBarAction(label: 'View', onPressed: () => router.go('/my'));
   }
 
-  Color _effectiveBackground(BuildContext context) {
-    if (_config.backgroundArgb != null) return Color(_config.backgroundArgb!);
-    return switch (_config.mode) {
+  Color _effectiveBackground(BuildContext context, WidgetConfig cfg) {
+    if (cfg.backgroundArgb != null) return Color(cfg.backgroundArgb!);
+    return switch (cfg.mode) {
       AppearanceMode.white => const Color(0xFFFFFFFF),
       AppearanceMode.oled => const Color(0xFF0E0F12),
       AppearanceMode.translucent => const Color(0xCC14161A),
@@ -154,7 +157,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final design = widgetById(_config.widgetId);
+    final appAppearance = ref.watch(appearanceProvider);
+    final displayConfig = _config.withApp(appAppearance);
+    final design = widgetById(displayConfig.widgetId);
     final scheme = Theme.of(context).colorScheme;
     final previewPane = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,7 +178,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         ? [
                             Color.lerp(
                               const Color(0xFF24211C),
-                              Color(_config.accentArgb),
+                              Color(displayConfig.accentArgb),
                               0.16,
                             )!,
                             const Color(0xFF14181A),
@@ -181,7 +186,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         : [
                             Color.lerp(
                               const Color(0xFFE7D7BE),
-                              Color(_config.accentArgb),
+                              Color(displayConfig.accentArgb),
                               0.18,
                             )!,
                             const Color(0xFFD5E2DC),
@@ -192,7 +197,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             padding: const EdgeInsets.all(14),
             child: WidgetPreview(
               design: design,
-              config: _config,
+              config: displayConfig,
               onContentChanged: (content) =>
                   setState(() => _config = _config.copyWith(content: content)),
             ),
@@ -301,9 +306,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       const SizedBox(height: 20),
       AnyColorPicker(
         label: 'Widget background colour',
+        modalTitle: 'Custom Background Color',
         color: Color(
-          _config.backgroundArgb ??
-              (_config.mode == AppearanceMode.white ? 0xFFFFFFFF : 0xFF0E0F12),
+          displayConfig.backgroundArgb ??
+              (displayConfig.mode == AppearanceMode.white
+                  ? 0xFFFFFFFF
+                  : 0xFF0E0F12),
         ),
         onChanged: (c) => setState(
           () => _config = _config.copyWith(backgroundArgb: c.toARGB32()),
@@ -318,8 +326,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       const SizedBox(height: 20),
       AnyColorPicker(
         label: 'Accent colour',
-        color: Color(_config.accentArgb),
-        contrastAgainst: _effectiveBackground(context),
+        modalTitle: 'Custom Accent Color',
+        color: Color(displayConfig.accentArgb),
+        contrastAgainst: _effectiveBackground(context, displayConfig),
         onChanged: (c) => setState(
           () => _config = _config.copyWith(accentArgb: c.toARGB32()),
         ),

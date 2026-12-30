@@ -243,10 +243,25 @@ Widget pinnedNoteFace(Face f) {
     ),
     child: FillColumn(
       children: [
-        Line(
-          (title.isEmpty ? 'NOTE' : title).toUpperCase(),
-          Color(heading),
-          11,
+        Row(
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: f.accent,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Line(
+                (title.isEmpty ? 'NOTE' : title).toUpperCase(),
+                Color(heading),
+                11,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 4),
         Line(

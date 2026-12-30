@@ -166,10 +166,14 @@ class AccentDots extends StatelessWidget {
     super.key,
     required this.selectedArgb,
     required this.onSelect,
+    this.onCustomTap,
+    this.isCustomSelected = false,
   });
 
   final int selectedArgb;
   final ValueChanged<Color> onSelect;
+  final VoidCallback? onCustomTap;
+  final bool isCustomSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -230,6 +234,44 @@ class AccentDots extends StatelessWidget {
                   child: selectedArgb == color.toARGB32()
                       ? Icon(Icons.check, size: 18, color: readableOn(color))
                       : null,
+                ),
+              ),
+            ),
+          ),
+        if (onCustomTap != null)
+          Semantics(
+            button: true,
+            selected: isCustomSelected,
+            label: 'Custom colour',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onCustomTap,
+              child: Container(
+                width: 48,
+                height: 48,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isCustomSelected ? on : Colors.transparent,
+                    width: 2,
+                  ),
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isCustomSelected
+                        ? Color(selectedArgb)
+                        : Theme.of(context).colorScheme.surfaceContainerHigh,
+                    border: Border.all(color: on.withValues(alpha: 0.22)),
+                  ),
+                  child: Icon(
+                    Icons.add,
+                    size: 22,
+                    color: isCustomSelected
+                        ? readableOn(Color(selectedArgb))
+                        : on,
+                  ),
                 ),
               ),
             ),

@@ -105,7 +105,7 @@ Widget worldClockFace(
               hour24
                   ? _clock24(there)
                   : '${_hour12(there)}:${two(there.minute)} ${_half(there)}',
-              f.fg,
+              f.ink,
               f.wide ? 22 : 15,
               clock: true,
             ),

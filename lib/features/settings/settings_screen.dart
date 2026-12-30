@@ -41,6 +41,7 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 8),
           AnyColorPicker(
             label: 'App accent colour',
+            modalTitle: 'Custom App Accent Color',
             color: settings.seedColor,
             onChanged: (c) => notifier.update(settings.copyWith(seedColor: c)),
           ),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:widget/core/device/device_info.dart';
 import 'package:widget/core/device/device_info_provider.dart';
 import 'package:widget/core/theme/appearance.dart';
+import 'package:widget/core/theme/color_picker.dart';
 import 'package:widget/core/weather/open_meteo_weather_service.dart';
 import 'package:widget/core/weather/weather_service.dart';
 import 'package:widget/features/battery/battery_state.dart';
@@ -471,6 +472,47 @@ void main() {
             );
           }
         }
+      },
+    );
+
+    testWidgets(
+      'AnyColorPicker opens custom 2D picker modal and applies chosen color',
+      (tester) async {
+        Color picked = const Color(0xFFF0A202);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: StatefulBuilder(
+                  builder: (context, setState) => AnyColorPicker(
+                    label: 'Accent colour',
+                    modalTitle: 'Custom Accent Color',
+                    color: picked,
+                    onChanged: (c) => setState(() => picked = c),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Custom colour'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Custom Accent Color'), findsOneWidget);
+        expect(find.text('Use color'), findsOneWidget);
+        expect(find.text('Cancel'), findsOneWidget);
+
+        // Type a custom hex inside the modal and tap Use color.
+        final modalField = find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(TextField),
+        );
+        await tester.enterText(modalField, '1E88E5');
+        await tester.tap(find.text('Use color'));
+        await tester.pumpAndSettle();
+
+        expect(picked.toARGB32(), 0xFF1E88E5);
       },
     );
   });
