@@ -42,16 +42,16 @@ dismiss_other_app() {
   grep -q "isn't responding\|isn&apos;t responding" smoke/ui.xml 2> /dev/null || return 0
   grep -q "Material 0 isn" smoke/ui.xml && return 0
   echo "closing another app's not-responding dialog"
-  local wait_at
-  wait_at=$(python3 -c "
+  local close_at
+  close_at=$(python3 -c "
 import re, xml.etree.ElementTree as ET
 for n in ET.parse('smoke/ui.xml').iter('node'):
-    if n.get('text') == 'Wait':
+    if n.get('text') == 'Close app':
         a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
         print((a + c) // 2, (b + d) // 2)
 ")
   # shellcheck disable=SC2086
-  [ -n "$wait_at" ] && dev shell input tap $wait_at
+  [ -n "$close_at" ] && dev shell input tap $close_at
   sleep 3
 }
 
