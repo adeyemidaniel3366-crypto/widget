@@ -55,46 +55,51 @@ void main() {
       expect(kWidgetCatalog.map((w) => w.id).toSet().length, 25);
     });
 
-    // Android's widget list shows only what the manifest declares, so a
-    // design missing here could never reach the home screen.
-    test('Android knows every widget', () {
+    // Android's widget list shows what the manifest declares: one empty
+    // widget per size, not one per design.
+    test('Android offers one widget per size', () {
       const main = 'android/app/src/main';
       final manifest = File('$main/AndroidManifest.xml').readAsStringSync();
+      expect(kSizeReceivers.keys, kWidgetSizes);
+      for (final MapEntry(key: size, value: receiver)
+          in kSizeReceivers.entries) {
+        expect(manifest, contains('android:name=".$receiver"'));
+        expect(manifest, contains('@xml/slot_${size}_info'));
+        final info = File('$main/res/xml/slot_${size}_info.xml')
+            .readAsStringSync();
+        final [across, down] = size.split('x');
+        expect(info, contains('targetCellWidth="$across"'));
+        expect(info, contains('targetCellHeight="$down"'));
+        expect(info, contains('@drawable/preview_$size'));
+        final preview = File('$main/res/drawable-nodpi/preview_$size.png');
+        expect(preview.lengthSync(), greaterThan(500));
+      }
+      expect('APPWIDGET_UPDATE'.allMatches(manifest), hasLength(3));
+    });
+
+    // A design Kotlin cannot draw would leave the widget blank.
+    test('Kotlin draws every design', () {
       final kotlin = [
-        for (final f in Directory('$main/kotlin').listSync(recursive: true))
+        for (final f in Directory(
+          'android/app/src/main/kotlin',
+        ).listSync(recursive: true))
           if (f is File) f.readAsStringSync(),
       ].join();
       for (final design in kWidgetCatalog) {
-        final target = nativeWidgetTarget(design.id)!;
-        expect(
-          manifest,
-          contains('android:name=".${target.receiverName}"'),
-          reason: design.id,
-        );
-        expect(manifest, contains('@xml/${design.id}_widget_info'));
-        expect(kotlin, contains('class ${target.receiverName} '.trimRight()));
-        final info = File('$main/res/xml/${design.id}_widget_info.xml')
-            .readAsStringSync();
-        expect(info, contains('@drawable/preview_${design.id}'));
-        final preview = File(
-          '$main/res/drawable-nodpi/preview_${design.id}.png',
-        );
-        expect(preview.lengthSync(), greaterThan(500), reason: design.id);
+        expect(kotlin, contains('CatalogWidget("${design.id}")'));
+        for (final size in design.sizes) {
+          final drawn = File('test/home_screen/${design.id}_$size.png');
+          expect(drawn.existsSync(), isTrue, reason: drawn.path);
+        }
       }
-      expect(
-        RegExp('APPWIDGET_UPDATE').allMatches(manifest).length,
-        kWidgetCatalog.length,
-      );
     });
 
     test('every widget offers a supported size', () {
       for (final w in kWidgetCatalog) {
         expect(w.sizes, isNotEmpty);
-        expect(
-          w.sizes.every((s) => ['2x2', '4x2', '4x4', '4x1'].contains(s)),
-          isTrue,
-          reason: w.id,
-        );
+        expect(w.sizes.every(kWidgetSizes.contains), isTrue, reason: w.id);
+        // The gallery starts with this size, so it shows all of them.
+        expect(w.sizes, contains('4x2'));
       }
     });
   });
@@ -313,24 +318,7 @@ void main() {
     });
   });
 
-  group('native widget bridge descriptors', () {
-    test('battery and pinned note targets match the Kotlin side', () {
-      final battery = nativeWidgetTarget('battery_ring')!;
-      expect(battery.receiverName, 'BatteryRingWidgetReceiver');
-      expect(battery.configKey, 'battery_config');
-      final note = nativeWidgetTarget('pinned_note')!;
-      expect(note.receiverName, 'PinnedNoteWidgetReceiver');
-      expect(
-        note.qualifiedReceiver,
-        'com.example.widget.PinnedNoteWidgetReceiver',
-      );
-      expect(note.configKey, 'pinned_note_config');
-    });
-
-    test('unknown widget has no native target', () {
-      expect(nativeWidgetTarget('nope'), isNull);
-    });
-
+  group('native widget snapshots', () {
     test('pinned note config snapshot carries title and body', () {
       const c = WidgetConfig(
         widgetId: 'pinned_note',

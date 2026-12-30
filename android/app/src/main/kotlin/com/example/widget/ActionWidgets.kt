@@ -18,7 +18,6 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -27,7 +26,6 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.layout.wrapContentSize
 import androidx.glance.text.FontWeight
-import androidx.glance.text.TextAlign
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.graphics.Bitmap
@@ -58,12 +56,7 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.updateAll
-import es.antonborri.home_widget.HomeWidgetPlugin
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -72,6 +65,7 @@ import kotlin.math.roundToInt
 // shortcuts, money, steps and water.
 
 private val ActionKey = ActionParameters.Key<String>("action")
+private val ConfigKey = ActionParameters.Key<String>("config")
 
 /** A tap on a button that changes the widget instead of opening the app. */
 class WidgetTap : ActionCallback {
@@ -80,28 +74,30 @@ class WidgetTap : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters,
     ) {
+        // The settings of the very widget that was tapped.
+        val key = parameters[ConfigKey] ?: return
         when (val action = parameters[ActionKey]) {
-            "timer_toggle" -> Pomodoro.edit(context) { Pomodoro.toggle(it) }
-            "timer_reset" -> Pomodoro.edit(context) { Pomodoro.reset(it) }
+            "timer_toggle" -> Pomodoro.edit(context, key) { Pomodoro.toggle(it) }
+            "timer_reset" -> Pomodoro.edit(context, key) { Pomodoro.reset(it) }
             "slide_next" -> {
-                editContent(context, "photo_slideshow_config") {
+                editContent(context, key) {
                     val photos = it.optJSONArray("urls")?.length() ?: 0
                     if (photos > 0) it.put("index", (it.optInt("index") + 1) % photos)
                 }
-                PhotoSlideshowWidget().updateAll(context)
+                redraw(context, "photo_slideshow")
             }
             "water_add", "water_remove" -> {
-                editContent(context, "water_tracker_config") {
+                editContent(context, key) {
                     val today = LocalDate.now().toString()
                     val count = if (it.optString("day") == today) it.optInt("count") else 0
                     val next = count + if (action == "water_add") 1 else -1
                     it.put("day", today).put("count", next.coerceIn(0, 99))
                 }
-                WaterTrackerWidget().updateAll(context)
+                redraw(context, "water_tracker")
             }
             "torch" -> {
                 Torch.toggle(context)
-                QuickTogglesWidget().updateAll(context)
+                redraw(context, "quick_toggles")
             }
             "play", "pause", "next", "previous" -> {
                 context.mediaController()?.transportControls?.run {
@@ -114,14 +110,14 @@ class WidgetTap : ActionCallback {
                 }
                 // Players need a moment before they report the change.
                 delay(400)
-                NowPlayingWidget().updateAll(context)
+                redraw(context, "now_playing")
             }
         }
     }
 }
 
-private fun tap(action: String): Action =
-    actionRunCallback<WidgetTap>(actionParametersOf(ActionKey to action))
+private fun tap(f: Face, action: String): Action =
+    actionRunCallback<WidgetTap>(actionParametersOf(ActionKey to action, ConfigKey to f.key))
 
 private fun open(intent: Intent): Action =
     actionStartActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -225,8 +221,6 @@ private fun Photo(f: Face, path: String, caption: String, modifier: GlanceModifi
     }
 }
 
-class PhotoFrameWidgetReceiver : CatalogWidgetReceiver<PhotoFrameWidget>(PhotoFrameWidget())
-
 class PhotoFrameWidget : CatalogWidget("photo_frame") {
     override val padding: Dp = 0.dp
 
@@ -234,9 +228,6 @@ class PhotoFrameWidget : CatalogWidget("photo_frame") {
     override fun Body(f: Face) =
         Photo(f, f.content.optString("url"), f.content.optString("caption"))
 }
-
-class PhotoSlideshowWidgetReceiver :
-    CatalogWidgetReceiver<PhotoSlideshowWidget>(PhotoSlideshowWidget())
 
 class PhotoSlideshowWidget : CatalogWidget("photo_slideshow") {
     override val padding: Dp = 0.dp
@@ -251,14 +242,12 @@ class PhotoSlideshowWidget : CatalogWidget("photo_slideshow") {
             f,
             photos.getOrElse(index) { "" },
             f.content.optJSONArray("captions").strings().getOrElse(index) { "" },
-            if (photos.size > 1) GlanceModifier.clickable(tap("slide_next")) else GlanceModifier,
+            if (photos.size > 1) GlanceModifier.clickable(tap(f, "slide_next")) else GlanceModifier,
         )
     }
 }
 
 // --- Music
-
-class NowPlayingWidgetReceiver : CatalogWidgetReceiver<NowPlayingWidget>(NowPlayingWidget())
 
 class NowPlayingWidget : CatalogWidget("now_playing") {
     @Composable
@@ -302,18 +291,18 @@ class NowPlayingWidget : CatalogWidget("now_playing") {
             Spacer(GlanceModifier.height(8.dp))
             Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (f.wide) {
-                    RoundButton(R.drawable.ic_w_skip_previous, "Previous", f, tap("previous"))
+                    RoundButton(R.drawable.ic_w_skip_previous, "Previous", f, tap(f, "previous"))
                     Spacer(GlanceModifier.width(12.dp))
                 }
                 RoundButton(
                     if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play_arrow,
                     if (playing) "Pause" else "Play",
                     f,
-                    tap(if (playing) "pause" else "play"),
+                    tap(f, if (playing) "pause" else "play"),
                     filled = true,
                 )
                 Spacer(GlanceModifier.width(12.dp))
-                RoundButton(R.drawable.ic_w_skip_next, "Next", f, tap("next"))
+                RoundButton(R.drawable.ic_w_skip_next, "Next", f, tap(f, "next"))
             }
         }
     }
@@ -323,7 +312,7 @@ class NowPlayingWidget : CatalogWidget("now_playing") {
 
 /** The same rules as pomodoroFinished in action_faces.dart. */
 internal object Pomodoro {
-    const val KEY = "pomodoro_config"
+    const val KEY = "config"
     const val DONE = "com.example.widget.POMODORO_DONE"
 
     private fun minutes(c: JSONObject) = c.optDouble("minutes", 25.0).roundToInt().coerceIn(1, 180)
@@ -367,21 +356,21 @@ internal object Pomodoro {
         c.put("remaining", minutes(c) * 60)
     }
 
-    suspend fun edit(context: Context, change: (JSONObject) -> Unit) {
-        editContent(context, KEY) {
+    suspend fun edit(context: Context, key: String, change: (JSONObject) -> Unit) {
+        editContent(context, key) {
             finish(it)
             change(it)
         }
-        PomodoroWidget().updateAll(context)
+        redraw(context, "pomodoro")
     }
 
     /** Wakes the widget when the time is up, so it can show the break. */
-    fun schedule(context: Context, c: JSONObject) {
+    fun schedule(context: Context, key: String, c: JSONObject) {
         val alarms = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val done = PendingIntent.getBroadcast(
             context,
-            0,
-            Intent(context, PomodoroWidgetReceiver::class.java).setAction(DONE),
+            key.hashCode(), // Every timer keeps its own alarm.
+            Intent(context, WidgetEvents::class.java).setAction(DONE).putExtra(KEY, key),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         if (c.optBoolean("running")) {
@@ -392,21 +381,12 @@ internal object Pomodoro {
     }
 }
 
-class PomodoroWidgetReceiver : CatalogWidgetReceiver<PomodoroWidget>(PomodoroWidget()) {
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action == Pomodoro.DONE) {
-            CoroutineScope(Dispatchers.Default).launch { Pomodoro.edit(context) {} }
-        }
-    }
-}
-
 class PomodoroWidget : CatalogWidget("pomodoro") {
     @Composable
     override fun Body(f: Face) {
         val c = f.content
         Pomodoro.finish(c)
-        Pomodoro.schedule(f.context, c)
+        Pomodoro.schedule(f.context, f.key, c)
         val running = c.optBoolean("running")
         val left = Pomodoro.remaining(c)
         val state = when {
@@ -422,11 +402,11 @@ class PomodoroWidget : CatalogWidget("pomodoro") {
                     if (running) R.drawable.ic_w_pause else R.drawable.ic_w_play_arrow,
                     if (running) "Pause" else "Start",
                     f,
-                    tap("timer_toggle"),
+                    tap(f, "timer_toggle"),
                     filled = true,
                 )
                 Spacer(GlanceModifier.width(10.dp))
-                RoundButton(R.drawable.ic_w_restart_alt, "Reset", f, tap("timer_reset"))
+                RoundButton(R.drawable.ic_w_restart_alt, "Reset", f, tap(f, "timer_reset"))
             }
         }
         if (f.wide) {
@@ -474,9 +454,6 @@ class PomodoroWidget : CatalogWidget("pomodoro") {
 }
 
 // --- People and apps
-
-class FavouriteContactsWidgetReceiver :
-    CatalogWidgetReceiver<FavouriteContactsWidget>(FavouriteContactsWidget())
 
 class FavouriteContactsWidget : CatalogWidget("favourite_contacts") {
     @Composable
@@ -542,9 +519,6 @@ private fun TileName(f: Face, name: String) {
     Line(name, f.palette.fg, 12)
 }
 
-class AppShortcutsWidgetReceiver :
-    CatalogWidgetReceiver<AppShortcutsWidget>(AppShortcutsWidget())
-
 class AppShortcutsWidget : CatalogWidget("app_shortcuts") {
     private class Shortcut(val label: String, val icon: Bitmap, val launch: Intent)
 
@@ -604,9 +578,6 @@ internal object Torch {
     }
 }
 
-class QuickTogglesWidgetReceiver :
-    CatalogWidgetReceiver<QuickTogglesWidget>(QuickTogglesWidget())
-
 class QuickTogglesWidget : CatalogWidget("quick_toggles") {
     private class Tile(val label: String, @DrawableRes val icon: Int, val action: Action, val on: Boolean = false)
 
@@ -620,7 +591,7 @@ class QuickTogglesWidget : CatalogWidget("quick_toggles") {
         // No on/off colours for these: a widget is not told when they
         // change, and a wrong light is worse than none.
         val tiles = listOf(
-            Tile("Torch", R.drawable.ic_w_flashlight_on, tap("torch"), Torch.on),
+            Tile("Torch", R.drawable.ic_w_flashlight_on, tap(f, "torch"), Torch.on),
             Tile("Wi-Fi", R.drawable.ic_w_wifi, open(Intent(wifi))),
             Tile("Bluetooth", R.drawable.ic_w_bluetooth, open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))),
             Tile(
@@ -668,16 +639,16 @@ class QuickTogglesWidget : CatalogWidget("quick_toggles") {
         }
 }
 
-class SearchBarWidgetReceiver : CatalogWidgetReceiver<SearchBarWidget>(SearchBarWidget())
-
 class SearchBarWidget : CatalogWidget("search_bar") {
     override val padding: Dp = 8.dp
+    override val height: Dp = 64.dp
 
     @Composable
     override fun Body(f: Face) {
         val settings = SearchSettings.from(f.config)
         // Different actions, so Android keeps the two taps apart.
-        fun box(action: String) = Intent(f.context, SearchActivity::class.java).setAction(action)
+        fun box(action: String) = Intent(f.context, SearchActivity::class.java)
+            .setAction(action).putExtra(SearchActivity.EXTRA_CONFIG, f.key)
         Row(
             GlanceModifier.fillMaxWidth().height(48.dp).cornerRadius(24.dp)
                 .background(f.palette.tint).clickable(open(box(SearchActivity.ACTION_TYPE)))
@@ -707,9 +678,6 @@ class SearchBarWidget : CatalogWidget("search_bar") {
 }
 
 // --- Money and health
-
-class ExpenseSnapshotWidgetReceiver :
-    CatalogWidgetReceiver<ExpenseSnapshotWidget>(ExpenseSnapshotWidget())
 
 class ExpenseSnapshotWidget : CatalogWidget("expense_snapshot") {
     @Composable
@@ -760,12 +728,9 @@ class ExpenseSnapshotWidget : CatalogWidget("expense_snapshot") {
     }
 }
 
-class StepsActivityWidgetReceiver :
-    CatalogWidgetReceiver<StepsActivityWidget>(StepsActivityWidget()) {
-    override val fetches = true
-}
-
 class StepsActivityWidget : CatalogWidget("steps_activity") {
+    override val fetches = true
+
     @Composable
     override fun Body(f: Face) {
         val steps = stepsToday(f.prefs)
@@ -809,9 +774,6 @@ class StepsActivityWidget : CatalogWidget("steps_activity") {
     }
 }
 
-class WaterTrackerWidgetReceiver :
-    CatalogWidgetReceiver<WaterTrackerWidget>(WaterTrackerWidget())
-
 class WaterTrackerWidget : CatalogWidget("water_tracker") {
     @Composable
     override fun Body(f: Face) {
@@ -835,16 +797,16 @@ class WaterTrackerWidget : CatalogWidget("water_tracker") {
                     Line("$count of $goal", f.palette.fg, 24)
                     Line(if (count >= goal) "Goal reached" else "glasses today", f.palette.muted, 12)
                 }
-                RoundButton(R.drawable.ic_w_remove, "Remove a glass", f, tap("water_remove"))
+                RoundButton(R.drawable.ic_w_remove, "Remove a glass", f, tap(f, "water_remove"))
                 Spacer(GlanceModifier.width(8.dp))
-                RoundButton(R.drawable.ic_w_add, "Add a glass", f, tap("water_add"), filled = true)
+                RoundButton(R.drawable.ic_w_add, "Add a glass", f, tap(f, "water_add"), filled = true)
             }
         } else {
             Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ring()
                     Spacer(GlanceModifier.defaultWeight())
-                    RoundButton(R.drawable.ic_w_add, "Add a glass", f, tap("water_add"), filled = true)
+                    RoundButton(R.drawable.ic_w_add, "Add a glass", f, tap(f, "water_add"), filled = true)
                 }
                 Spacer(GlanceModifier.height(6.dp))
                 Line("$count of $goal glasses", f.palette.fg, 13)

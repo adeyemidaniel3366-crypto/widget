@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 
+/// The home-screen widget that was tapped: Android's number for it, its
+/// size, and the saved widget it shows, or null while it is blank.
+typedef OpenedSlot = ({int slot, String size, String? instanceId});
+
 /// Lightweight platform action bridge (`material0/actions`).
 /// Degrades gracefully to false/null on web, desktop, or missing plugins.
 class PlatformActions {
@@ -80,6 +84,34 @@ class PlatformActions {
     'home': home,
     'lock': lock,
   });
+
+  /// Asks the launcher for a new home-screen widget of [size] that shows
+  /// the saved widget [instanceId]. False when it cannot be asked.
+  static Future<bool> pinWidget({
+    required String size,
+    required String instanceId,
+  }) => _ask('pinWidget', {'size': size, 'instance': instanceId});
+
+  /// The home-screen widget whose tap opened the app. Given once.
+  static Future<OpenedSlot?> takeOpenedSlot() async {
+    if (!_isAndroid) return null;
+    try {
+      final raw = await _channel.invokeMapMethod<String, Object?>(
+        'takeOpenedSlot',
+      );
+      if (raw case {'slot': final int slot, 'size': final String size}) {
+        final instance = raw['instance'];
+        return (
+          slot: slot,
+          size: size,
+          instanceId: instance is String ? instance : null,
+        );
+      }
+    } catch (_) {
+      // Not opened from a widget.
+    }
+    return null;
+  }
 
   static Future<bool> _ask(String method, Map<String, Object?> args) async {
     if (!_isAndroid) return false;

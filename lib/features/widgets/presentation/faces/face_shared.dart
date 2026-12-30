@@ -22,7 +22,6 @@ typedef FaceUpdate = void Function(ContentMap patch);
 Size homeScreenSize(String size) => switch (size) {
   '2x2' => const Size(168, 168),
   '4x4' => const Size(352, 352),
-  '4x1' => const Size(352, 64),
   _ => const Size(352, 168),
 };
 

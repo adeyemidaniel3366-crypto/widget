@@ -127,7 +127,7 @@ class WebSearchTest {
         // Old default, and nothing saved yet.
         val old = JSONObject().put("content", JSONObject().put("hint", "Search widgets…"))
         assertEquals("Search Google", SearchSettings.from(WidgetBaseConfig.parse(old.toString())).shownHint)
-        assertEquals("Search Google", SearchSettings.read(context).shownHint)
+        assertEquals("Search Google", SearchSettings.read(context, null).shownHint)
     }
 
     @Test

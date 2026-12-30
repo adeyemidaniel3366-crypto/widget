@@ -3,7 +3,6 @@ package com.example.widget
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,7 +29,7 @@ class MediaNotificationListener : NotificationListenerService() {
         redraw?.cancel()
         redraw = CoroutineScope(Dispatchers.Default).launch {
             delay(500)
-            NowPlayingWidget().updateAll(applicationContext)
+            redraw(applicationContext, "now_playing")
         }
     }
 }

@@ -34,7 +34,7 @@ class SearchActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        settings = SearchSettings.read(this)
+        settings = SearchSettings.read(this, intent.getStringExtra(EXTRA_CONFIG))
         val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
             Configuration.UI_MODE_NIGHT_YES
         val dark = when (settings.mode) {
@@ -185,6 +185,9 @@ class SearchActivity : Activity() {
     companion object {
         const val ACTION_TYPE = "com.example.widget.action.SEARCH"
         const val ACTION_VOICE = "com.example.widget.action.VOICE_SEARCH"
+
+        /** Where the tapped Search Bar keeps its settings. */
+        const val EXTRA_CONFIG = "config"
         private const val VOICE = 7
     }
 }

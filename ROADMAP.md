@@ -22,25 +22,25 @@ complementing the phase plan here.
 
 Every design ships as a native Kotlin/Jetpack Glance widget. Flutter
 renders the gallery/editor previews and mirrors each config to native as
-a JSON snapshot via `home_widget` (`NativeWidgetBridge`). What is ticked
+a JSON snapshot via `home_widget` (`native_widget_bridge.dart`). What is ticked
 or counted on the home screen is marked `touched` and read back by the app.
 
-Known limit: one snapshot per design, so two widgets of the same design
-share their look and content. Per-widget settings need the app widget id
-in the key and an Android configuration screen.
+Android's widget list has one empty widget per size (`HomeSlots.kt`).
+Each placed one is a slot: `slot_<app widget id>` names the saved widget
+it shows, whose snapshot is `<instance id>_config`. A tap opens the
+chooser (blank) or the editor (filled) for that slot.
 
 ### How to add a widget
 
 1. Dart: an entry in `widget_catalog.dart`, defaults in
    `widget_content.dart`, a face in `faces/` and inputs in
    `content_editor.dart`.
-2. Kotlin: a `CatalogWidget("<id>")` and a `<Name>WidgetReceiver`, named
-   after the id (`water_tracker` → `WaterTrackerWidgetReceiver`).
-3. `res/xml/<id>_widget_info.xml`, a description string and a manifest
-   receiver.
-4. Add it to `HomeScreenWidgetsTest.kt` and render its picture with
-   `WIDGET_PREVIEWS` (see that file). `app_test.dart` fails until the
-   catalogue, manifest, info file and picture agree.
+2. Kotlin: a `CatalogWidget("<id>")`, listed in `catalog` in
+   `HomeSlots.kt`.
+3. Take care that it works in every size it is listed with.
+4. Render its pictures with `WIDGET_PREVIEWS=1` (see
+   `HomeScreenWidgetsTest.kt`). `app_test.dart` fails until the
+   catalogue, Kotlin and `test/home_screen/` agree.
 5. Make the Dart face match that picture. `PREVIEW_SHOTS=<dir> flutter
    test test/preview_match_test.dart` draws every face and prints how
    far off each one is, in percent.
