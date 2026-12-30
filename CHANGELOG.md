@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
 ### Added
 - All widgets can go on the home screen and show up in the phone's own
   widget list. Before, only six of 22 did.
