@@ -343,7 +343,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "getSystemToggles" -> result.success(systemToggles())
                     "toggleTorch" -> {
-                        val on = call.argument<Boolean>("on") ?: !torchEnabled
+                        val on = call.argument<Boolean>("on") ?: !Torch.on
                         result.success(setTorch(on))
                     }
                     "openSystemSettings" -> {

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Material 0</string>
     <string name="slot_2x2">Small widget 2×2</string>
     <string name="slot_4x2">Wide widget 4×2</string>
     <string name="slot_4x4">Large widget 4×4</string>
