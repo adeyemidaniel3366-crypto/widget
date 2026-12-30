@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import '../../../app/nav_tiles.dart';
 import '../../../app/providers.dart';
 import '../../../app/top_bar.dart';
 import '../../../core/theme/depth_button.dart';
+import '../../native_widgets/add_to_home_screen.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_config.dart';
 import 'widget_preview.dart';
@@ -57,8 +59,8 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                     const SizedBox(height: 14),
                     const Text(
                       'Nothing here yet. Open a widget in the gallery, '
-                      'customise it, and save it — it will appear here '
-                      'with its settings.',
+                      'customise it and add it. It is kept here with '
+                      'its settings.',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),
@@ -115,6 +117,13 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                                     ],
                                   ),
                                 ),
+                                if (!kIsWeb)
+                                  IconButton(
+                                    icon: const Icon(Icons.add_to_home_screen),
+                                    tooltip: 'Add $displayTitle to home screen',
+                                    onPressed: () =>
+                                        addToHomeScreen(context, config),
+                                  ),
                                 TextButton(
                                   onPressed: () => context.push('/editor/$id'),
                                   child: const Text('Edit'),
@@ -147,6 +156,16 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                                     config,
                                   ),
                                 ),
+                                if (!kIsWeb) ...[
+                                  const SizedBox(height: 12),
+                                  DepthButton(
+                                    label: 'Add to home screen',
+                                    icon: Icons.add_to_home_screen,
+                                    expand: true,
+                                    onPressed: () =>
+                                        addToHomeScreen(context, config),
+                                  ),
+                                ],
                                 const SizedBox(height: 10),
                                 Row(
                                   children: [

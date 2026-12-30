@@ -90,6 +90,7 @@ class ToggleHabitCheckinAction : ActionCallback {
             }
             if (!removed) next.put(today)
             content.put("checkins", next)
+            json.put("touched", true)
             prefs.edit().putString("habit_streak_config", json.toString()).apply()
             HabitStreakWidget().updateAll(context)
         } catch (_: Exception) {}

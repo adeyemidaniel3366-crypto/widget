@@ -625,3 +625,188 @@ Widget _countBox(
     ),
   ),
 );
+
+/// The next events in a list. [events] is null until the calendar is
+/// connected.
+Widget agendaFace(
+  Color fg,
+  Color accent,
+  Color muted,
+  String size,
+  DateTime now, {
+  required List<DeviceCalendarEvent>? events,
+  required VoidCallback onConnect,
+}) {
+  final upcoming = [
+    for (final e in events ?? const <DeviceCalendarEvent>[])
+      if (e.end.isAfter(now)) e,
+  ];
+  if (upcoming.isEmpty) {
+    return ConnectFace(
+      icon: Icons.event_note,
+      title: events == null ? 'Your agenda' : 'Nothing coming up',
+      body: events == null
+          ? 'Connect your calendar to see what is next.'
+          : 'New events show up here.',
+      action: events == null ? 'Connect' : null,
+      onAction: onConnect,
+      fg: fg,
+      accent: accent,
+      muted: muted,
+      size: size,
+    );
+  }
+  return LayoutBuilder(
+    builder: (context, box) {
+      final row = MediaQuery.textScalerOf(context).scale(12) * 2.3 + 10;
+      final shown = ((box.maxHeight - row * 0.6) / row).floor().clamp(1, 7);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            size == '2x2'
+                ? '${dayShort[now.weekday - 1]} ${now.day}'
+                : '${dayLong[now.weekday - 1]} ${now.day} ${monthLong[now.month - 1]}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: faceStyle(accentInk(accent, fg), 13, FontWeight.w800),
+          ),
+          for (final e in upcoming.take(shown))
+            Expanded(
+              child: Row(
+                children: [
+                  FractionallySizedBox(
+                    heightFactor: 0.72,
+                    child: SizedBox(
+                      width: 4,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: accent,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          e.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: faceStyle(fg, 13, FontWeight.w800),
+                        ),
+                        Text(
+                          eventTimeLabel(e, now),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: faceStyle(muted, 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// How far the year, month and week have come.
+Widget yearProgressFace(
+  Color fg,
+  Color accent,
+  Color muted,
+  String size,
+  DateTime now,
+) {
+  final p = yearProgress(now);
+  final left = p.daysLeft == 1 ? '1 day left' : '${p.daysLeft} days left';
+  if (size == '2x2') {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Expanded(
+          child: FittedBox(
+            child: Ring(
+              fraction: p.year,
+              color: accent,
+              track: accent.withValues(alpha: 0.24),
+              label: '${(p.year * 100).floor()}%',
+              fg: fg,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(left, maxLines: 1, style: faceStyle(muted, 12)),
+      ],
+    );
+  }
+  Widget bar(String label, double value) => Row(
+    children: [
+      SizedBox(
+        width: 52,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(label, style: faceStyle(muted, 12)),
+        ),
+      ),
+      Expanded(
+        child: FaceBar(value: value, color: accent, fg: fg, height: 10),
+      ),
+      SizedBox(
+        width: 44,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(
+            '${(value * 100).floor()}%',
+            style: faceStyle(fg, 12, FontWeight.w800),
+          ),
+        ),
+      ),
+    ],
+  );
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        flex: 2,
+        child: Row(
+          children: [
+            Expanded(
+              child: FittedBox(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${now.year}',
+                  style: faceStyle(fg, 40, FontWeight.w900),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                left,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: faceStyle(muted, 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+      for (final (label, value) in [
+        ('Year', p.year),
+        ('Month', p.month),
+        ('Week', p.week),
+      ])
+        Expanded(child: bar(label, value)),
+    ],
+  );
+}

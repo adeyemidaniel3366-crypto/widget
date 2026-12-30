@@ -12,9 +12,8 @@ enum WidgetCategory {
   final String label;
 }
 
-/// One widget design in the gallery. [nativeReady] is true only when a
-/// native Glance implementation ships and can actually be pinned;
-/// the rest are gallery/editor previews until their phase lands.
+/// One widget design in the gallery. Every design also ships as an
+/// Android home-screen widget (see native_widget_bridge.dart).
 class WidgetDesign {
   const WidgetDesign({
     required this.id,
@@ -24,8 +23,6 @@ class WidgetDesign {
     required this.icon,
     required this.sizes,
     required this.permissions,
-    required this.nativeReady,
-    this.androidReceiver,
   });
 
   final String id;
@@ -37,10 +34,6 @@ class WidgetDesign {
 
   /// Human-readable permission note, requested only when needed.
   final String permissions;
-  final bool nativeReady;
-
-  /// Fully-qualified Android receiver class for home_widget pinning.
-  final String? androidReceiver;
 }
 
 /// Widgets whose content comes from the phone, not from typing.
@@ -57,6 +50,7 @@ const Set<String> kDeviceSourced = {
   'sun_moon',
   'photo_frame',
   'photo_slideshow',
+  'agenda',
 };
 
 const List<WidgetDesign> kWidgetCatalog = [
@@ -68,7 +62,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.schedule,
     sizes: ['2x2', '4x2'],
     permissions: 'None',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'today_glance',
@@ -78,7 +71,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.today,
     sizes: ['4x2', '2x2'],
     permissions: 'Calendar and location, only if you connect them',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'month_calendar',
@@ -88,7 +80,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.calendar_month,
     sizes: ['4x4', '4x2', '2x2'],
     permissions: 'Calendar, only if you connect your events',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'weather_now',
@@ -98,7 +89,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.wb_sunny,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'Location, only if you use it instead of a city',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'battery_ring',
@@ -108,8 +98,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.battery_charging_full,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None',
-    nativeReady: true,
-    androidReceiver: 'com.example.widget.BatteryRingWidgetReceiver',
   ),
   WidgetDesign(
     id: 'tasks',
@@ -119,8 +107,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.checklist,
     sizes: ['4x2', '4x4', '2x2'],
     permissions: 'None',
-    nativeReady: true,
-    androidReceiver: 'com.example.widget.TasksWidgetReceiver',
   ),
   WidgetDesign(
     id: 'pinned_note',
@@ -130,8 +116,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.sticky_note_2,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None',
-    nativeReady: true,
-    androidReceiver: 'com.example.widget.PinnedNoteWidgetReceiver',
   ),
   WidgetDesign(
     id: 'daily_quote',
@@ -141,8 +125,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.format_quote,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None',
-    nativeReady: true,
-    androidReceiver: 'com.example.widget.DailyQuoteWidgetReceiver',
   ),
   WidgetDesign(
     id: 'photo_frame',
@@ -152,7 +134,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.photo_library,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None; you choose the photo',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'countdown',
@@ -162,18 +143,15 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.hourglass_bottom,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None',
-    nativeReady: true,
-    androidReceiver: 'com.example.widget.CountdownWidgetReceiver',
   ),
   WidgetDesign(
     id: 'quick_toggles',
     name: 'Quick Toggles',
     category: WidgetCategory.system,
-    tagline: 'Live switches, storage and battery',
+    tagline: 'Torch, connections, storage and battery',
     icon: Icons.toggle_on,
     sizes: ['4x2', '2x2', '4x4'],
     permissions: 'None; tiles open Android settings',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'habit_streak',
@@ -183,8 +161,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.local_fire_department,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None',
-    nativeReady: true,
-    androidReceiver: 'com.example.widget.HabitStreakWidgetReceiver',
   ),
   WidgetDesign(
     id: 'world_clock',
@@ -194,7 +170,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.public,
     sizes: ['4x2', '4x4', '2x2'],
     permissions: 'None',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'pomodoro',
@@ -203,28 +178,25 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Focus ring, start from the widget',
     icon: Icons.timer,
     sizes: ['2x2', '4x2', '4x4'],
-    permissions: 'None; the in-app timer does not post notifications',
-    nativeReady: false,
+    permissions: 'None; it does not post notifications',
   ),
   WidgetDesign(
     id: 'now_playing',
     name: 'Now Playing',
     category: WidgetCategory.media,
-    tagline: 'Tracklist preview with playback controls',
+    tagline: 'The song playing, with controls',
     icon: Icons.music_note,
     sizes: ['4x2', '2x2', '4x4'],
     permissions: 'Notification access, only if you connect device music',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'favourite_contacts',
     name: 'Favourite Contacts',
     category: WidgetCategory.glance,
-    tagline: 'Contact cards with copy-to-clipboard',
+    tagline: 'Call or message in a tap',
     icon: Icons.people,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None; you choose each contact',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'app_shortcuts',
@@ -234,7 +206,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.apps,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None; you choose the apps',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'expense_snapshot',
@@ -244,7 +215,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.payments,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'steps_activity',
@@ -254,7 +224,6 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.directions_walk,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'Physical activity, only if you connect steps',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'sun_moon',
@@ -264,17 +233,15 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.nights_stay,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'Location, only if you use it instead of a city',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'search_bar',
     name: 'Search Bar',
     category: WidgetCategory.system,
-    tagline: 'Search widgets and jump to edit',
+    tagline: 'Find apps or search the web',
     icon: Icons.search,
     sizes: ['4x2', '2x2', '4x4'],
     permissions: 'None',
-    nativeReady: false,
   ),
   WidgetDesign(
     id: 'photo_slideshow',
@@ -284,7 +251,33 @@ const List<WidgetDesign> kWidgetCatalog = [
     icon: Icons.slideshow,
     sizes: ['2x2', '4x2', '4x4'],
     permissions: 'None; you choose the photos',
-    nativeReady: false,
+  ),
+  WidgetDesign(
+    id: 'water_tracker',
+    name: 'Water Tracker',
+    category: WidgetCategory.wellbeing,
+    tagline: 'Count your glasses in a tap',
+    icon: Icons.water_drop,
+    sizes: ['2x2', '4x2', '4x4'],
+    permissions: 'None',
+  ),
+  WidgetDesign(
+    id: 'year_progress',
+    name: 'Year Progress',
+    category: WidgetCategory.clock,
+    tagline: 'How much of the year has gone',
+    icon: Icons.donut_large,
+    sizes: ['4x2', '2x2', '4x4'],
+    permissions: 'None',
+  ),
+  WidgetDesign(
+    id: 'agenda',
+    name: 'Agenda',
+    category: WidgetCategory.productivity,
+    tagline: 'Your next calendar events in a list',
+    icon: Icons.event_note,
+    sizes: ['4x4', '4x2', '2x2'],
+    permissions: 'Calendar, only if you connect your events',
   ),
 ];
 

@@ -9,7 +9,7 @@ import '../../../app/top_bar.dart';
 import '../../../core/theme/appearance.dart';
 import '../../../core/theme/color_picker.dart';
 import '../../../core/theme/depth_button.dart';
-import '../../native_widgets/native_widget_bridge.dart';
+import '../../native_widgets/add_to_home_screen.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_config.dart';
 import '../domain/widget_content.dart';
@@ -85,52 +85,24 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _savedSnapshot = _config.encode();
     if (mounted) setState(() {});
     if (pin) ref.read(myWidgetsProvider.notifier).add(_config.instanceId);
-    final design = widgetById(_config.widgetId);
     if (!mounted) return;
-    final target = design.nativeReady
-        ? nativeWidgetTarget(_config.widgetId)
-        : null;
-    // Android widgets share one saved snapshot per design, so quietly
-    // saving a copy must not replace what is already on the home screen.
-    final isCopy = _config.instanceId != _config.widgetId;
-    if (target != null && (pin || !isCopy)) {
-      final bridge = NativeWidgetBridge(target);
-      await bridge.publishConfig(_config);
-      if (!mounted) return;
-      if (pin && !kIsWeb) {
-        final shown = await bridge.requestPin();
-        if (!mounted) return;
-        if (!shown) {
-          await _manualInstructions(design.name);
-          return;
-        }
-      }
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              kIsWeb
-                  ? 'Saved in this browser.'
-                  : 'Saved. Your home-screen widget will update.',
-            ),
-            persist: false,
-            action: pin ? _viewAction() : null,
+    if (pin && !kIsWeb && !await addToHomeScreen(context, _config)) return;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            !pin
+                ? 'Changes saved.'
+                : kIsWeb
+                ? '${widgetById(_config.widgetId).name} added to My widgets.'
+                : 'Saved in My widgets too.',
           ),
-        );
-    } else {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              pin ? '${design.name} added to My widgets.' : 'Changes saved.',
-            ),
-            persist: false,
-            action: pin ? _viewAction() : null,
-          ),
-        );
-    }
+          persist: false,
+          action: pin ? _viewAction() : null,
+        ),
+      );
   }
 
   SnackBarAction? _viewAction() {
@@ -138,26 +110,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (router == null) return null;
     return SnackBarAction(label: 'View', onPressed: () => router.go('/my'));
   }
-
-  Future<void> _manualInstructions(String name) => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Add it manually'),
-      content: Text(
-        'Your launcher does not support one-tap pinning here.\n\n'
-        '1. Long-press an empty spot on your home screen.\n'
-        '2. Tap Widgets.\n'
-        '3. Find this app and choose $name.\n'
-        '4. Drag it into place and resize it.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Got it'),
-        ),
-      ],
-    ),
-  );
 
   Color _effectiveBackground(BuildContext context) {
     if (_config.backgroundArgb != null) return Color(_config.backgroundArgb!);
@@ -234,9 +186,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       kIsWeb
           ? 'You are in the web preview. Adding widgets to a home '
                 'screen works in the Android app.'
-          : !design.nativeReady
-          ? '${design.name} works inside the app. It cannot be added to '
-                'the home screen yet.'
           : _config.instanceId != _config.widgetId
           ? 'This is a copy. Adding it to the home screen replaces the '
                 'content of any ${design.name} widget already there.'
@@ -247,7 +196,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final inMyWidgets = ref
         .watch(myWidgetsProvider)
         .contains(_config.instanceId);
-    final canPin = design.nativeReady && !kIsWeb;
+    const canPin = !kIsWeb;
     final wide = MediaQuery.sizeOf(context).width >= 760;
     final frameWidth = wide ? 1080.0 : kContentMaxWidth;
 
@@ -397,9 +346,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       child: Scaffold(
         appBar: AppTopBar(
           title: _config.label ?? design.name,
-          subtitle: design.nativeReady
-              ? 'Works on your Android home screen'
-              : 'In-app widget',
+          subtitle: 'Works on your Android home screen',
           maxWidth: frameWidth,
           // Opened by link or refresh there is nothing to pop, so offer
           // a way home instead of a dead end.

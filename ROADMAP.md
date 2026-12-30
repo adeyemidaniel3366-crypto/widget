@@ -12,72 +12,35 @@ complementing the phase plan here.
 | Area | State |
 |---|---|
 | Gallery / editor / My Widgets / settings / onboarding | ✅ functional in app + web preview |
-| 22 interactive widget faces (in-app) | ✅ all live and editable |
-| **Battery Ring** home-screen widget (Glance) | ✅ code complete; on-device verification pending |
-| **Pinned Note** home-screen widget (Glance) | ✅ code complete this phase; on-device verification pending |
-| Other 20 widgets | ⏳ in-app faces only — native Glance versions are later phases below |
-| Wallpapers | ✅ UI + Pixabay client; needs key/proxy; download flag off (licence) |
+| 25 widgets, in the app and on the home screen | ✅ on-device verification pending |
+| Wallpapers | ✅ Pixabay photos and videos, key built in; download flag off (licence) |
 | Weather | User-entered values, labelled; provider undecided (Phase 4) |
 | Local storage | SharedPreferences behind an interface, schema v2 (drift planned) |
 | Release signing / application ID | Template defaults — owner decisions (Phase 5) |
 
-## Phase 3 — native Glance widgets, one family at a time
+## Phase 3 — native Glance widgets ✅
 
-Home-screen widgets are native Kotlin/Jetpack Glance surfaces. Flutter
-renders the gallery/editor previews and mirrors each config to native
-as a JSON snapshot via `home_widget` (`NativeWidgetBridge`). Widgets
-are shipped in order of feasibility: content-static widgets first
-(they redraw on save and need no permissions or ticking), then
-interactive ones, then hardware/permission bridges.
+Every design ships as a native Kotlin/Jetpack Glance widget. Flutter
+renders the gallery/editor previews and mirrors each config to native as
+a JSON snapshot via `home_widget` (`NativeWidgetBridge`). What is ticked
+or counted on the home screen is marked `touched` and read back by the app.
 
-- **3A — Generalized bridge + Pinned Note** ✅ this phase
-  - `NativeWidgetBridge` descriptor map (`widgetId → receiver, prefs key`)
-    replaces the battery-only bridge; the editor and the daily
-    WorkManager refresh now publish *every* `nativeReady` widget.
-  - Pinned Note native widget (2x2/4x2/4x4, cream paper parity with the
-    Flutter face, custom background honoured).
-  - Parity fixes found along the way: Kotlin default accent is now the
-    app amber (was leftover purple), Battery Ring honours a custom
-    widget background, remaining-time wording matches Dart exactly.
-- **3B — Daily Quote, Countdown** (next)
-  - Content/date-static; quote rotation stays an editor/face action,
-    Countdown recomputes days-left on every native update (30-min
-    floor + save/boot refreshes). Pure date maths mirrored from
-    `widget_content.dart` into Kotlin, tested by parity cases.
-- **3C — Tasks, Habit Streak** (interactive)
-  - Glance `actionRunCallback` actions mutate the mirrored content and
-    republish; requires careful action-parameter and state handling.
-- **3D — Clocks & sky** (Stacked Clock, World Clock, Sun & Moon, Today
-  Glance, Month Calendar)
-  - Android's 30-minute `updatePeriodMillis` floor means these show
-    last-update time on the home screen; design must accept coarse
-    refresh (or use exact-alarm trade-offs — decide explicitly).
-- **3E — System & media bridges** (Quick Toggles, Now Playing, Steps,
-  Favourite Contacts, App Shortcuts, Search Bar, Photo Frame,
-  Photo Slideshow, Expense Snapshot, Pomodoro, Weather Now)
-  - Each needs a platform bridge and an in-context permission story:
-    torch/settings deep-links (never promise direct Wi-Fi/Bluetooth
-    toggles), notification access, Health Connect, photo picker,
-    launcher intents. Expense/Pomodoro are local-only and can move
-    earlier if wanted.
+Known limit: one snapshot per design, so two widgets of the same design
+share their look and content. Per-widget settings need the app widget id
+in the key and an Android configuration screen.
 
-### How to add a native widget (template from 3A)
+### How to add a widget
 
-1. Native Kotlin Glance widget + receiver in
-   `android/.../widget/<Name>Widget.kt`, responsive `SizeMode`,
-   palette parity with `WidgetPreview` (mode defaults, custom
-   `background`, `opacity`, `cornerRadius`) and face parity with
-   `widget_faces.dart`.
-2. `res/xml/<name>_widget_info.xml`, preview layout + drawable,
-   description string, manifest receiver (update/boot/replaced).
-3. Dart: add the target to `nativeWidgetTarget()` in
-   `native_widget_bridge.dart`; flip `nativeReady` + `androidReceiver`
-   in `widget_catalog.dart`. Editor/pin/refresh pick it up generically.
-4. Tests: catalog parity (every `nativeReady` widget has a bridge
-   target with matching receiver) + bridge descriptor cases.
-5. Update README honest-status table, CHANGELOG, and this file.
-   On-device verify: pin, resize 2x2/4x2/4x4, editor save updates,
-   reboot, launcher picker preview.
+1. Dart: an entry in `widget_catalog.dart`, defaults in
+   `widget_content.dart`, a face in `faces/` and inputs in
+   `content_editor.dart`.
+2. Kotlin: a `CatalogWidget("<id>")` and a `<Name>WidgetReceiver`, named
+   after the id (`water_tracker` → `WaterTrackerWidgetReceiver`).
+3. `res/xml/<id>_widget_info.xml`, a description string and a manifest
+   receiver.
+4. Add it to `HomeScreenWidgetsTest.kt` and render its picture with
+   `WIDGET_PREVIEWS` (see that file). `app_test.dart` fails until the
+   catalogue, manifest, info file and picture agree.
 
 ## Phase 4 — data providers (owner decisions)
 

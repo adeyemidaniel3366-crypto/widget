@@ -10,6 +10,7 @@ import '../../../app/providers.dart';
 import '../../../app/top_bar.dart';
 import '../data/pixabay_source.dart';
 import '../domain/wallpaper.dart';
+import 'wallpaper_video.dart';
 
 class WallpapersScreen extends ConsumerStatefulWidget {
   const WallpapersScreen({super.key});
@@ -20,6 +21,7 @@ class WallpapersScreen extends ConsumerStatefulWidget {
 class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
   String _query = '';
   String? _category;
+  WallpaperKind _kind = WallpaperKind.photos;
   WallpaperOrder _order = WallpaperOrder.popular;
   WallpaperResult? _result;
   List<WallpaperItem> _items = const [];
@@ -55,6 +57,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
     final result = await ref
         .read(wallpaperSourceProvider)
         .search(
+          kind: _kind,
           query: _query,
           category: _category,
           order: _order,
@@ -84,12 +87,10 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final source = ref.watch(wallpaperSourceProvider);
-    ref.listen(pixabayKeyProvider, (_, _) => unawaited(_load(reset: true)));
     return Scaffold(
       appBar: AppTopBar(
         title: 'Wallpapers',
-        subtitle: 'Photos by Pixabay contributors',
+        subtitle: 'Photos and videos from Pixabay',
         actions: [
           IconButton(
             icon: const Icon(Icons.favorite_border),
@@ -100,73 +101,90 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
       ),
       body: Column(
         children: [
-          // Search and filters cannot do anything without a source.
-          if (_result is! WallpaperNotConfigured)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SearchBar(
-                    hintText: 'Search wallpapers',
-                    leading: const Icon(Icons.search),
-                    onChanged: _onQuery,
-                  ),
-                  const SizedBox(height: 10),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SearchBar(
+                  hintText: 'Search ${_kind.name}',
+                  leading: const Icon(Icons.search),
+                  onChanged: _onQuery,
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final (kind, label, icon) in const [
+                        (WallpaperKind.photos, 'Photos', Icons.photo),
+                        (WallpaperKind.videos, 'Videos', Icons.movie),
+                      ]) ...[
                         ChoiceChip(
-                          label: const Text('Popular'),
-                          selected: _order == WallpaperOrder.popular,
+                          avatar: Icon(icon, size: 18),
+                          showCheckmark: false,
+                          label: Text(label),
+                          selected: _kind == kind,
                           onSelected: (_) {
-                            _order = WallpaperOrder.popular;
+                            _kind = kind;
                             unawaited(_load(reset: true));
                           },
                         ),
                         const SizedBox(width: 8),
-                        ChoiceChip(
-                          label: const Text('Latest'),
-                          selected: _order == WallpaperOrder.latest,
-                          onSelected: (_) {
-                            _order = WallpaperOrder.latest;
-                            unawaited(_load(reset: true));
-                          },
-                        ),
-                        const SizedBox(width: 16),
-                        ChoiceChip(
-                          label: const Text('All categories'),
-                          selected: _category == null,
-                          onSelected: (_) {
-                            _category = null;
-                            unawaited(_load(reset: true));
-                          },
-                        ),
-                        for (final MapEntry(key: c, value: label)
-                            in kWallpaperCategories.entries) ...[
-                          const SizedBox(width: 8),
-                          ChoiceChip(
-                            label: Text(label),
-                            selected: _category == c,
-                            onSelected: (_) {
-                              _category = c;
-                              unawaited(_load(reset: true));
-                            },
-                          ),
-                        ],
                       ],
-                    ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('Popular'),
+                        selected: _order == WallpaperOrder.popular,
+                        onSelected: (_) {
+                          _order = WallpaperOrder.popular;
+                          unawaited(_load(reset: true));
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('Latest'),
+                        selected: _order == WallpaperOrder.latest,
+                        onSelected: (_) {
+                          _order = WallpaperOrder.latest;
+                          unawaited(_load(reset: true));
+                        },
+                      ),
+                      const SizedBox(width: 16),
+                      ChoiceChip(
+                        label: const Text('All categories'),
+                        selected: _category == null,
+                        onSelected: (_) {
+                          _category = null;
+                          unawaited(_load(reset: true));
+                        },
+                      ),
+                      for (final MapEntry(key: c, value: label)
+                          in kWallpaperCategories.entries) ...[
+                        const SizedBox(width: 8),
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: _category == c,
+                          onSelected: (_) {
+                            _category = c;
+                            unawaited(_load(reset: true));
+                          },
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  // Visible credit wherever results appear (Pixabay rules).
-                  Text(
-                    source.creditLabel,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 8),
+                // Visible credit wherever results appear (Pixabay rules).
+                Text(
+                  _kind == WallpaperKind.photos
+                      ? 'Images by Pixabay contributors'
+                      : 'Videos by Pixabay contributors',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ),
+          ),
           Expanded(child: _body()),
         ],
       ),
@@ -178,9 +196,6 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     final result = _result;
-    if (_items.isEmpty && result is WallpaperNotConfigured) {
-      return const _ConnectPixabay();
-    }
     if (_items.isEmpty) {
       final message = switch (result) {
         WallpaperRateLimited(:final retryAfterSeconds) =>
@@ -211,11 +226,12 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
     }
     return GridView.builder(
       padding: pagePadding(context, top: 16),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 260,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        childAspectRatio: 0.55,
+        // Phone-shaped photos; videos are mostly wide.
+        childAspectRatio: _kind == WallpaperKind.photos ? 0.55 : 1.15,
       ),
       itemCount: _items.length + (_hasMore || _loading ? 1 : 0),
       itemBuilder: (context, i) {
@@ -232,7 +248,9 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
         final item = _items[i];
         return Semantics(
           button: true,
-          label: 'Wallpaper by ${item.contributor}: ${item.tags}',
+          label:
+              '${item.isVideo ? 'Video' : 'Wallpaper'} by '
+              '${item.contributor}: ${item.tags}',
           child: InkWell(
             onTap: () => context.push('/wallpaper', extra: item),
             child: ClipRRect(
@@ -248,6 +266,15 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                         const ColoredBox(color: Color(0xFFE7E1D6)),
                     errorWidget: (_, _, _) => const Icon(Icons.broken_image),
                   ),
+                  if (item.isVideo)
+                    const Center(
+                      child: Icon(
+                        Icons.play_circle,
+                        size: 44,
+                        color: Colors.white,
+                        shadows: [Shadow(blurRadius: 12)],
+                      ),
+                    ),
                   Positioned(
                     left: 0,
                     right: 0,
@@ -276,95 +303,6 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
   }
 }
 
-/// Wallpapers need a free Pixabay key. The user pastes their own; it is
-/// tried once and then saved with the app's data.
-class _ConnectPixabay extends ConsumerStatefulWidget {
-  const _ConnectPixabay();
-  @override
-  ConsumerState<_ConnectPixabay> createState() => _ConnectPixabayState();
-}
-
-class _ConnectPixabayState extends ConsumerState<_ConnectPixabay> {
-  final _key = TextEditingController();
-  bool _checking = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _key.dispose();
-    super.dispose();
-  }
-
-  Future<void> _connect() async {
-    final key = _key.text.trim();
-    if (key.isEmpty) {
-      setState(() => _error = 'Paste your Pixabay key first.');
-      return;
-    }
-    setState(() {
-      _checking = true;
-      _error = null;
-    });
-    final error = await ref.read(pixabayFactoryProvider)(key).checkKey();
-    if (!mounted) return;
-    setState(() {
-      _checking = false;
-      _error = error;
-    });
-    if (error == null) ref.read(pixabayKeyProvider.notifier).set(key);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return ListView(
-      padding: pagePadding(context, top: 24),
-      children: [
-        const Icon(Icons.wallpaper, size: 48),
-        const SizedBox(height: 16),
-        Text(
-          'Connect Pixabay',
-          textAlign: TextAlign.center,
-          style: text.titleLarge,
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Wallpaper photos come from Pixabay, which gives everyone a free '
-          'key. Sign in at pixabay.com/api/docs, copy the key shown next to '
-          '"key (required)", and paste it here.',
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 20),
-        TextField(
-          controller: _key,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _checking ? null : unawaited(_connect()),
-          decoration: InputDecoration(
-            labelText: 'Pixabay key',
-            errorText: _error,
-            errorMaxLines: 3,
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: _checking ? null : _connect,
-          child: Text(_checking ? 'Checking…' : 'Connect'),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'The key is saved with the app\'s data and sent only to Pixabay. '
-          'You can disconnect it in Settings.',
-          textAlign: TextAlign.center,
-          style: text.bodySmall,
-        ),
-      ],
-    );
-  }
-}
-
 class WallpaperDetailScreen extends ConsumerWidget {
   const WallpaperDetailScreen({super.key, required this.item});
   final WallpaperItem item;
@@ -375,7 +313,7 @@ class WallpaperDetailScreen extends ConsumerWidget {
     final isFav = favourites.any((f) => f['id'] == item.id);
     return Scaffold(
       appBar: AppTopBar(
-        title: 'Wallpaper',
+        title: item.isVideo ? 'Video' : 'Wallpaper',
         actions: [
           IconButton(
             icon: Icon(isFav ? Icons.favorite : Icons.favorite_border),
@@ -386,17 +324,21 @@ class WallpaperDetailScreen extends ConsumerWidget {
       ),
       body: ListView(
         children: [
-          AspectRatio(
-            aspectRatio: 0.55,
-            child: CachedNetworkImage(
-              imageUrl: item.imageUrl,
-              fit: BoxFit.cover,
-              memCacheWidth: 1080,
-              placeholder: (_, _) => const ColoredBox(color: Color(0xFFE7E1D6)),
-              errorWidget: (_, _, _) =>
-                  const Icon(Icons.broken_image, size: 48),
+          if (item.isVideo)
+            WallpaperVideo(item: item)
+          else
+            AspectRatio(
+              aspectRatio: 0.55,
+              child: CachedNetworkImage(
+                imageUrl: item.imageUrl,
+                fit: BoxFit.cover,
+                memCacheWidth: 1080,
+                placeholder: (_, _) =>
+                    const ColoredBox(color: Color(0xFFE7E1D6)),
+                errorWidget: (_, _, _) =>
+                    const Icon(Icons.broken_image, size: 48),
+              ),
             ),
-          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -405,7 +347,10 @@ class WallpaperDetailScreen extends ConsumerWidget {
                 Text(item.tags, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 // Contributor + source link on the detail screen.
-                Text('Photo by ${item.contributor} on Pixabay'),
+                Text(
+                  '${item.isVideo ? 'Video' : 'Photo'} by '
+                  '${item.contributor} on Pixabay',
+                ),
                 SelectableText(
                   item.pageUrl,
                   style: Theme.of(context).textTheme.bodySmall,
@@ -480,7 +425,9 @@ class FavouritesScreen extends ConsumerWidget {
               itemBuilder: (context, i) {
                 final f = favourites[i];
                 return ListTile(
-                  leading: const Icon(Icons.favorite),
+                  leading: Icon(
+                    f['video'] == true ? Icons.movie : Icons.favorite,
+                  ),
                   title: Text('${f['tags'] ?? 'Wallpaper'}'),
                   subtitle: Text('by ${f['contributor']} · ${f['pageUrl']}'),
                 );

@@ -6,14 +6,12 @@ Thanks for helping improve Widget.
 
 - **Imports:** use `package:material_ui/material_ui.dart`, never
   `package:flutter/material.dart` (material_3_expressive requires it).
-- **No secrets:** never commit API keys, keystores or tokens. The
-  Pixabay key is local-dev only via `--dart-define=PIXABAY_KEY=...`;
-  release goes through a proxy. See README.
+- **No secrets:** never commit keystores, tokens or further API keys. The
+  built-in Pixabay key is the owner's one exception. See README.
 - **Licence gate:** download/set-wallpaper stays feature-flagged off
   until written Pixabay permission is confirmed. Do not enable it.
-- **Honest labelling:** only Battery Ring pins natively today. Do not
-  claim other widgets pin, and keep weather labelled user-entered
-  until a provider is chosen.
+- **Every design is a home-screen widget:** follow "How to add a widget"
+  in ROADMAP.md, or it will not show up in the phone's widget list.
 - **Appearance spec:** White is exact `#FFFFFF`, OLED is exact
   `#000000`. Any user-chosen colour must be honoured as picked.
 

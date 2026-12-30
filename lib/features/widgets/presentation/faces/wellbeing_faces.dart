@@ -711,3 +711,106 @@ Widget favouriteContactsFace(
     ],
   );
 }
+
+/// Glasses of water today against a goal: one tap adds one.
+Widget waterTrackerFace(
+  ContentMap c,
+  Color fg,
+  Color accent,
+  Color muted,
+  String size,
+  FaceUpdate update,
+  DateTime now,
+) {
+  final count = waterToday(c, now);
+  final goal = cNum(c, 'goal', 8).round().clamp(1, 30);
+  void add(int glasses) =>
+      update({'day': todayKey(now), 'count': (count + glasses).clamp(0, 99)});
+  final ring = FittedBox(
+    child: Ring(
+      fraction: count / goal,
+      color: accent,
+      track: accent.withValues(alpha: 0.24),
+      label: '',
+      icon: Icons.water_drop,
+      fg: accentInk(accent, fg),
+    ),
+  );
+  final addButton = IconButton.filled(
+    tooltip: 'Add a glass',
+    style: IconButton.styleFrom(
+      backgroundColor: accent,
+      foregroundColor: onColor(accent),
+    ),
+    icon: const Icon(Icons.add),
+    onPressed: () => add(1),
+  );
+  final status = count >= goal ? 'Goal reached' : 'glasses today';
+  if (size == '2x2') {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(child: ring),
+              addButton,
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '$count of $goal',
+            style: faceStyle(fg, 20, FontWeight.w900),
+          ),
+        ),
+        Text(
+          status,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: faceStyle(muted, 12),
+        ),
+      ],
+    );
+  }
+  return Row(
+    children: [
+      Flexible(child: ring),
+      const SizedBox(width: 14),
+      Expanded(
+        flex: 2,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$count of $goal',
+                style: faceStyle(fg, 28, FontWeight.w900),
+              ),
+            ),
+            Text(
+              status,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: faceStyle(muted, 13),
+            ),
+          ],
+        ),
+      ),
+      IconButton(
+        tooltip: 'Remove a glass',
+        color: fg,
+        disabledColor: fg.withValues(alpha: 0.3),
+        icon: const Icon(Icons.remove),
+        onPressed: count == 0 ? null : () => add(-1),
+      ),
+      const SizedBox(width: 4),
+      addButton,
+    ],
+  );
+}

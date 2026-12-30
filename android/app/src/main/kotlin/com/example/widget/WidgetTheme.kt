@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.glance.color.ColorProvider
 import org.json.JSONObject
@@ -49,7 +50,23 @@ internal data class GlancePalette(
     val accent: Color,
     /** Text and ticks drawn on the accent colour. */
     val onAccent: androidx.glance.unit.ColorProvider,
+    /** The accent as text: darkened on light widgets until readable. */
+    val accentInk: androidx.glance.unit.ColorProvider,
+    /** Faint panel or track behind something. */
+    val tint: androidx.glance.unit.ColorProvider,
+    /** Plain colours, for clocks, which Glance does not draw itself. */
+    val fgDay: Color,
+    val fgNight: Color,
 )
+
+private fun accentOn(accent: Color, fg: Color): Color {
+    if (fg.luminance() > 0.5f) return accent
+    var ink = accent
+    repeat(12) {
+        if (1.05f / (ink.luminance() + 0.05f) < 4.6f) ink = lerp(ink, Color.Black, 0.12f)
+    }
+    return ink
+}
 
 private fun inkOn(color: Color): Color =
     if (color.luminance() > 0.194f) Color(0xFF1C1B19) else Color(0xFFF4F1EA)
@@ -103,5 +120,9 @@ internal fun resolveGlancePalette(config: WidgetBaseConfig, context: Context): G
         ),
         accent = accent,
         onAccent = ColorProvider(day = onAccent, night = onAccent),
+        accentInk = ColorProvider(day = accentOn(accent, dayFg), night = accentOn(accent, nightFg)),
+        tint = ColorProvider(day = dayFg.copy(alpha = 0.1f), night = nightFg.copy(alpha = 0.1f)),
+        fgDay = dayFg,
+        fgNight = nightFg,
     )
 }

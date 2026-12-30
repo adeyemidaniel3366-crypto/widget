@@ -7,10 +7,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Connect your own free Pixabay key in the Wallpapers tab to browse photos.
-  Settings can disconnect it.
+- All widgets can go on the home screen and show up in the phone's own
+  widget list. Before, only six of 22 did.
+- "Add to home screen" on every card in My widgets.
+- Three new widgets: Water Tracker, Year Progress and Agenda.
+- The phone's widget list shows a picture of each widget.
+- Wallpapers load without a key of your own, and there are videos too.
+- Buttons on the home screen: start the focus timer, count a glass of
+  water, control music, switch the torch, call a contact, open an app.
 
 ### Changed
+- What you tick or count on the home screen is saved back to the app.
+- Home-screen widgets update as soon as you change them in the gallery or
+  in My widgets, not only from the editor.
 - New installs start in Translucent with panels at 0% opacity.
 - Widget background opacity goes down to 0%, and the number on the slider
   is now the real opacity. Translucent widgets start at 30%.
@@ -23,6 +32,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   the background is see-through.
 
 ### Fixed
+- Battery Ring no longer fails on Android 8.1 and older.
 - Wallpaper categories match Pixabay's documented list, which has no
   architecture, abstract or technology.
 - Wallpaper blur works in the web preview, and Settings says so when a

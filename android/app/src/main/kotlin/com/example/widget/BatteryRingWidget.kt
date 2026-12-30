@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.BatteryManager
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
@@ -121,7 +122,12 @@ private fun readBattery(context: Context): BatteryReading {
         status == BatteryManager.BATTERY_STATUS_FULL
     val manager = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
     val remainingMs = try {
-        manager?.computeChargeTimeRemaining() ?: -1L
+        // Android 9 and later only; asking an older phone would crash.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            manager?.computeChargeTimeRemaining() ?: -1L
+        } else {
+            -1L
+        }
     } catch (_: Exception) {
         -1L
     }

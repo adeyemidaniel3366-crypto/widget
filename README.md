@@ -1,6 +1,6 @@
 # Material 0 — expressive Android widgets & wallpapers
 
-Material 0 is a Flutter app with a gallery of 22 customisable,
+Material 0 is a Flutter app with a gallery of 25 customisable,
 functional widget designs and a Pixabay wallpaper section, built with
 [material_3_expressive](https://pub.dev/packages/material_3_expressive)
 (`^1.2.5`). Design background: [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md).
@@ -10,7 +10,7 @@ functional widget designs and a Pixabay wallpaper section, built with
 
 ## Features
 
-- **22 functional widget faces** — live and interactive in the gallery,
+- **25 functional widget faces** — live and interactive in the gallery,
   editor and My Widgets (tick tasks, flip Quick Toggles dashboard
   tiles, check in habits, run the Pomodoro, rotate the slideshow…).
 - **Filled in by the phone, not typed:** steps, the song playing in any
@@ -28,18 +28,19 @@ functional widget designs and a Pixabay wallpaper section, built with
 - **Four appearance modes** — White (exact `#FFFFFF`), OLED black
   (exact `#000000`), Translucent (see-through panels
   over your own wallpaper on Android), System.
-- **Six native home-screen widgets** in Kotlin/Jetpack Glance: Battery
-  Ring, Tasks, Pinned Note, Daily Quote, Countdown and Habit Streak.
-- **Pixabay wallpaper gallery** with contributor credit and 24h caching.
+- **Every widget goes on the home screen**, as a native Kotlin/Jetpack
+  Glance widget: from the editor, from My widgets, or from the phone's
+  own widget list.
+- **Pixabay photos and videos** with contributor credit and 24h caching.
 
 ## Honest status
 
 | Area | State |
 |---|---|
 | Gallery / editor / My Widgets / settings / onboarding | ✅ functional in app + web preview |
-| Six home-screen widgets (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ compiled in CI; not yet tried on a physical phone |
-| Other 16 widgets | ✅ work inside the app; they do **not** pin yet (order in [ROADMAP.md](ROADMAP.md)) |
-| Wallpapers (search/categories/popular/latest, credit, favourites) | ✅ after connecting your own free Pixabay key (below) |
+| 25 home-screen widgets (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ drawn at every size in CI, and one pinned on an emulator; not yet tried on a physical phone |
+| Two widgets of the same design | ⚠️ share one look and content on the home screen |
+| Photos and videos (search/categories/popular/latest, credit, favourites) | ✅ with the built-in Pixabay key (below) |
 | Download / set wallpaper | ⛔ feature-flagged **off** until written Pixabay permission |
 | Weather | Open-Meteo, from the approximate location or a chosen city |
 | Steps | Google Play services step recording; counts from when you connect it |
@@ -61,8 +62,7 @@ repository.
 Web-preview limits: this is the real Flutter UI in a browser, but
 home-screen pinning, Glance widget updates and live battery state are
 Android-only — the app says so where relevant and saving a widget in
-the browser only stores its configuration locally. Wallpapers still
-need your own Pixabay key (below); none is baked into the web build.
+the browser only stores its configuration locally.
 
 ## Setup
 
@@ -77,28 +77,27 @@ flutter run
 
 ### Pixabay key
 
-Never commit a key: this repository is public. In the app, open the
-Wallpapers tab, paste your own free key from
-[pixabay.com/api/docs](https://pixabay.com/api/docs/) and tap Connect. The
-key is tried once and saved with the app's data; Settings can disconnect it.
-
-For development a key can also be passed at build time:
+The owner chose to build a key into the app so nobody is asked for one.
+It sits in `lib/features/wallpapers/data/pixabay_source.dart`, which means
+it is public: anyone can copy it from this repository or from the APK, and
+everyone shares its request limit. If it is abused, get a new one from
+[pixabay.com/api/docs](https://pixabay.com/api/docs/) and replace it there,
+or override it for one build:
 
 ```bash
 flutter run --dart-define=PIXABAY_KEY=your_key_here
 ```
 
-Do not publish an APK or web build made that way: the key can be extracted.
 Responses are cached for 24 hours, search is debounced, and HTTP 429 shows
 a friendly retry message.
 
-### Optional: a proxy, so users need no key
+### Optional: a proxy, so the key stays private
 
-To give everyone wallpapers without connecting a key, point the wallpaper
-source at a small proxy (e.g. a Cloudflare Worker) that:
+To keep the key out of the app, point the wallpaper source at a small
+proxy (e.g. a Cloudflare Worker) that:
 
 1. holds `PIXABAY_KEY` as a server secret,
-2. forwards `GET /api/` with the same parameters (`q`, `category`,
+2. forwards `GET /api/` and `GET /api/videos/` with the same parameters (`q`, `category`,
    `order`, `page`, `per_page`, `image_type=photo`,
    `orientation=vertical`, `safesearch=true`),
 3. caches each request + response for 24 hours,
@@ -134,12 +133,13 @@ lib/
   app/            providers (Riverpod), router + shell (go_router)
   core/           theme/appearance, storage interface, weather interface
   features/
-    widgets/      catalog (22), config + content, gallery/editor/my-widgets, faces
+    widgets/      catalog (25), config + content, gallery/editor/my-widgets, faces
     battery/      battery state wording
     native_widgets/  home_widget bridge descriptors for Glance widgets
     wallpapers/   source interface, Pixabay client (dio), screens
     settings/ onboarding/
-android/.../BatteryRingWidget.kt + PinnedNoteWidget.kt   native Glance widgets
+android/.../CatalogWidget.kt   shared base of the native Glance widgets
+               TimeWidgets.kt, ActionWidgets.kt, RefreshWorker.kt (weather, steps)
 ```
 
 Home-screen widgets are native Kotlin/Jetpack Glance surfaces; Flutter
@@ -151,11 +151,11 @@ home screen with a tinted translucent fill, border and scrim.
 ## Widgets
 
 Stacked Clock · Today Glance · Month Calendar · Weather Now ·
-**Battery Ring (live)** · Tasks · **Pinned Note (live)** · Daily Quote ·
+Battery Ring · Tasks · Pinned Note · Daily Quote ·
 Photo Frame · Countdown · Quick Toggles · Habit Streak ·
 World Clock · Pomodoro · Now Playing · Favourite Contacts ·
 App Shortcuts · Expense Snapshot · Steps & Activity · Sun & Moon ·
-Search Bar · Photo Slideshow
+Search Bar · Photo Slideshow · Water Tracker · Year Progress · Agenda
 
 Permissions are requested only when a widget needs one (e.g. Health
 Connect for Steps, notification access for Now Playing).
@@ -166,6 +166,7 @@ Connect for Steps, notification access for Now Playing).
 dart format .
 flutter analyze   # stricter-than-baseline lints, must be clean
 flutter test      # unit + widget + layout + corruption tests
+cd android && ./gradlew :app:testDebugUnitTest   # draws every native widget
 ```
 
 Layout regression tests pin the shell geometry at phone and desktop
@@ -180,10 +181,10 @@ to defaults instead of crashing or wiping other widgets.
       Material 0; the Dart package name stays `widget` for now)
 - [ ] Configure release signing with a real keystore (never commit it)
 - [ ] Build debug APK, install on a real device/launcher
-- [ ] Verify Battery Ring + Pinned Note pin / resize / reboot / editor updates
+- [ ] Verify the widgets pin / resize / reboot / editor updates
 - [ ] Decide weather provider (or keep user-entered, labelled)
 - [ ] Obtain written Pixabay permission before enabling download/set
-- [ ] Confirm no Pixabay key in repo or APK (proxy optional)
+- [ ] Replace the public Pixabay key, or move it behind a proxy (above)
 - [ ] Add store screenshots (gallery, editor, Quick Toggles)
 - [ ] Bump version in `pubspec.yaml` and update `CHANGELOG.md`
 

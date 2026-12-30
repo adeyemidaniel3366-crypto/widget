@@ -12,12 +12,12 @@ receive an acknowledgement within a few days.
 
 ## Secrets
 
-- No API keys, tokens, keystores or passwords are committed to this
-  repository, and none should ever be added.
-- The Pixabay API key is supplied only at local run time via
-  `--dart-define=PIXABAY_KEY=...`. Release builds must call Pixabay
-  through a proxy that holds the key server-side, because a key
-  inside an APK can be extracted.
+- No tokens, keystores or passwords are committed to this repository,
+  and none should ever be added.
+- One exception, chosen by the owner: the Pixabay API key is built into
+  the app and is public. It can only search Pixabay. If it is abused,
+  replace it in `pixabay_source.dart`, or move it behind the proxy
+  described in README.
 - If you believe a secret has been committed, treat it as compromised:
   rotate/revoke it first, then report it privately.
 

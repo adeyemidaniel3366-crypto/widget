@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,37 +50,41 @@ void main() {
   });
 
   group('catalog', () {
-    test('22 widgets with unique ids', () {
-      expect(kWidgetCatalog.length, 22);
-      expect(kWidgetCatalog.map((w) => w.id).toSet().length, 22);
+    test('25 widgets with unique ids', () {
+      expect(kWidgetCatalog.length, 25);
+      expect(kWidgetCatalog.map((w) => w.id).toSet().length, 25);
     });
 
-    test('native-ready widgets are exactly the bridged ones', () {
-      final ready = kWidgetCatalog.where((w) => w.nativeReady).toList();
-      expect(ready.map((w) => w.id), [
-        'battery_ring',
-        'tasks',
-        'pinned_note',
-        'daily_quote',
-        'countdown',
-        'habit_streak',
-      ]);
-      for (final design in ready) {
-        // Catalog, bridge target and Android receiver must agree —
-        // the editor pins through nativeWidgetTarget(), so a drift
-        // here means a widget claims to pin but cannot.
-        final target = nativeWidgetTarget(design.id);
-        expect(target, isNotNull, reason: design.id);
-        final resolved = target!;
-        expect(resolved.qualifiedReceiver, design.androidReceiver);
+    // Android's widget list shows only what the manifest declares, so a
+    // design missing here could never reach the home screen.
+    test('Android knows every widget', () {
+      const main = 'android/app/src/main';
+      final manifest = File('$main/AndroidManifest.xml').readAsStringSync();
+      final kotlin = [
+        for (final f in Directory('$main/kotlin').listSync(recursive: true))
+          if (f is File) f.readAsStringSync(),
+      ].join();
+      for (final design in kWidgetCatalog) {
+        final target = nativeWidgetTarget(design.id)!;
         expect(
-          resolved.qualifiedReceiver,
-          endsWith('.${resolved.receiverName}'),
+          manifest,
+          contains('android:name=".${target.receiverName}"'),
+          reason: design.id,
         );
+        expect(manifest, contains('@xml/${design.id}_widget_info'));
+        expect(kotlin, contains('class ${target.receiverName} '.trimRight()));
+        final info = File('$main/res/xml/${design.id}_widget_info.xml')
+            .readAsStringSync();
+        expect(info, contains('@drawable/preview_${design.id}'));
+        final preview = File(
+          '$main/res/drawable-nodpi/preview_${design.id}.png',
+        );
+        expect(preview.lengthSync(), greaterThan(500), reason: design.id);
       }
-      // Preview-only widgets must not claim a native target.
-      expect(nativeWidgetTarget('weather_now'), isNull);
-      expect(nativeWidgetTarget('world_clock'), isNull);
+      expect(
+        RegExp('APPWIDGET_UPDATE').allMatches(manifest).length,
+        kWidgetCatalog.length,
+      );
     });
 
     test('every widget offers a supported size', () {
@@ -431,7 +437,7 @@ void main() {
     });
 
     testWidgets(
-      'all 22 widget faces render in 2x2, 4x2, and 4x4 without overflow',
+      'all widget faces render in 2x2, 4x2, and 4x4 without overflow',
       (tester) async {
         for (final size in const ['2x2', '4x2', '4x4']) {
           for (final design in kWidgetCatalog) {

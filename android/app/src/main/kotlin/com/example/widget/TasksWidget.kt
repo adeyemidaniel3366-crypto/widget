@@ -84,6 +84,7 @@ class ToggleTaskAction : ActionCallback {
             if (index !in 0 until items.length()) return
             val item = items.optJSONObject(index) ?: return
             item.put("done", !item.optBoolean("done", false))
+            json.put("touched", true)
             prefs.edit().putString("tasks_config", json.toString()).apply()
             TasksWidget().updateAll(context)
         } catch (_: Exception) {}

@@ -107,6 +107,10 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
       'interval': 4,
       'shape': 'rounded',
     },
+    // [count] is for [day]; any other day starts at zero.
+    'water_tracker' => {'goal': 8, 'day': '', 'count': 0},
+    // Worked out from the date, and read from the phone's calendar.
+    'year_progress' || 'agenda' => const {},
     _ => const {},
   };
 }
@@ -195,6 +199,31 @@ DateTime cityTime(
     hours: diff.inHours % 24,
     minutes: diff.inMinutes % 60,
     passed: false,
+  );
+}
+
+/// Glasses of water counted today.
+int waterToday(ContentMap c, DateTime now) =>
+    cStr(c, 'day') == todayKey(now) ? cNum(c, 'count').round() : 0;
+
+/// How much of the year, month and week has passed, 0 to 1.
+({double year, double month, double week, int daysLeft}) yearProgress(
+  DateTime now,
+) {
+  // Whole days in UTC, so a daylight-saving change counts as a full one.
+  final start = DateTime.utc(now.year);
+  final days = DateTime.utc(now.year + 1).difference(start).inDays;
+  final day = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(start).inDays;
+  final ofDay = (now.hour * 60 + now.minute) / Duration.minutesPerDay;
+  return (
+    year: (day + ofDay) / days,
+    month: (now.day - 1 + ofDay) / DateTime.utc(now.year, now.month + 1, 0).day,
+    week: (now.weekday - 1 + ofDay) / 7,
+    daysLeft: days - day - 1,
   );
 }
 

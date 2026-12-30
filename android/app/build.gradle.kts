@@ -13,6 +13,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // java.time on Android 7, which the widgets use for dates.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -32,6 +34,10 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
 
     buildTypes {
@@ -61,6 +67,13 @@ dependencies {
     // Jetpack Glance home-screen widgets (Battery Ring).
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.glance:glance-material3:1.2.0")
+    // Fetches weather and steps for widgets while the app is closed.
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // On-device step counting that keeps running while the app is closed.
     implementation("com.google.android.gms:play-services-fitness:21.2.0")
+
+    // Draws every home-screen widget without a phone.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
 }
