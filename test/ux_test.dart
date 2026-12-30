@@ -102,6 +102,27 @@ void main() {
     });
   }
 
+  // A clock face has nothing to tap, so the whole card used to become one
+  // item that read out the time, the name and "Add" in one go.
+  testWidgets('each Add button is its own item for screen readers', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    _size(tester, const Size(390, 844));
+    await tester.pumpWidget(_app(_FakeStorage()));
+    await _settle(tester);
+    final buttons = find.widgetWithText(DepthButton, 'Add');
+    expect(buttons, findsAtLeastNWidgets(2));
+    for (var i = 0; i < buttons.evaluate().length; i++) {
+      expect(
+        tester.getSemantics(buttons.at(i)),
+        isSemantics(label: 'Add', isButton: true, hasTapAction: true),
+      );
+    }
+    handle.dispose();
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('deep links open their own screen', (tester) async {
     _size(tester, const Size(390, 844));
     tester.platformDispatcher.defaultRouteNameTestValue = '/editor/countdown';

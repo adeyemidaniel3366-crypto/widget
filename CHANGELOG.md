@@ -23,6 +23,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 - The quote's font, the note's paper colour and the note's text size now
   reach the home screen.
+- Screen readers can find and press Add on every widget card, and the
+  app's other large buttons.
 
 ## [1.5.0] - 2026-12-30
 

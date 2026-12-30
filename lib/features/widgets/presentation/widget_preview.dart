@@ -77,13 +77,16 @@ class WidgetPreview extends StatelessWidget {
       }),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: frame, borderRadius: radius),
-      child: buildWidgetFace(
-        design: design,
-        config: config,
-        fg: fg,
-        accent: accent,
-        size: config.size,
-        onContentChanged: onContentChanged,
+      child: Semantics(
+        container: true,
+        child: buildWidgetFace(
+          design: design,
+          config: config,
+          fg: fg,
+          accent: accent,
+          size: config.size,
+          onContentChanged: onContentChanged,
+        ),
       ),
     );
 
