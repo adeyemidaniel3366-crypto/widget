@@ -12,6 +12,7 @@ import 'package:widget/features/widgets/domain/widget_catalog.dart';
 import 'package:widget/features/widgets/domain/widget_config.dart';
 import 'package:widget/features/widgets/domain/widget_content.dart';
 import 'package:widget/features/widgets/presentation/content_editor.dart';
+import 'package:widget/features/widgets/presentation/faces/action_faces.dart';
 import 'package:widget/features/widgets/presentation/faces/time_faces.dart';
 import 'package:widget/features/widgets/presentation/widget_preview.dart';
 
@@ -195,16 +196,118 @@ void main() {
       'webSearch': true,
     });
     await _face(tester, 'search_bar');
-    await tester.tap(find.text('Search'));
+    await tester.tap(find.text('Search Google'));
     await _settle(tester);
     await tester.enterText(find.byType(TextField), 'cam');
     await _settle(tester);
     expect(find.text('Camera'), findsOneWidget);
     expect(find.text('Mail'), findsNothing);
-    await tester.tap(find.textContaining('Search the web'));
+    await tester.tap(find.text('Search Google for “cam”'));
     await _settle(tester);
     final web = calls.singleWhere((c) => c.method == 'webSearch');
-    expect((web.arguments as Map)['query'], 'cam');
+    expect(web.arguments, {'query': 'cam', 'engine': 'google', 'browser': ''});
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('search uses the chosen engine and browser', (tester) async {
+    final calls = _phone({'webSearch': true, 'canVoiceSearch': true});
+    await _face(
+      tester,
+      'search_bar',
+      content: {'engine': 'duckduckgo', 'browser': 'org.mozilla.firefox'},
+    );
+    expect(find.text('Search DuckDuckGo'), findsOneWidget);
+    // The phone can listen, so the microphone shows.
+    await tester.tap(find.bySemanticsLabel('Voice search'));
+    await tester.pump();
+    expect(calls.where((c) => c.method == 'openVoiceSearch'), hasLength(1));
+
+    await tester.tap(find.text('Search DuckDuckGo'));
+    await _settle(tester);
+    // The keyboard's Search key searches too.
+    await tester.enterText(find.byType(TextField), 'red shoes');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await _settle(tester);
+    final web = calls.singleWhere((c) => c.method == 'webSearch');
+    expect(web.arguments, {
+      'query': 'red shoes',
+      'engine': 'duckduckgo',
+      'browser': 'org.mozilla.firefox',
+    });
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('an address opens, and the Google app searches Google', (
+    tester,
+  ) async {
+    _phone({'webSearch': true});
+    await _face(
+      tester,
+      'search_bar',
+      content: {'engine': 'bing', 'browser': kGoogleApp, 'mic': true},
+    );
+    expect(find.text('Search Google'), findsOneWidget);
+    // Nothing can listen on this phone: no microphone.
+    expect(find.bySemanticsLabel('Voice search'), findsNothing);
+    await tester.tap(find.text('Search Google'));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField), 'wikipedia.org');
+    await _settle(tester);
+    expect(find.text('Open wikipedia.org'), findsOneWidget);
+    expect(looksLikeAddress('what is example.com'), isFalse);
+    expect(looksLikeAddress('3.14'), isFalse);
+    expect(looksLikeAddress('news.bbc.co.uk/sport'), isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the editor offers the phone browsers and engines', (
+    tester,
+  ) async {
+    _phone({
+      'getBrowsers': const [
+        {
+          'label': 'Chrome',
+          'packageName': 'com.android.chrome',
+          'default': true,
+        },
+        {'label': 'Firefox', 'packageName': 'org.mozilla.firefox'},
+        {'label': 'Google app', 'packageName': kGoogleApp},
+      ],
+    });
+    ContentMap? changed;
+    Future<void> show(ContentMap content) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ContentEditor(
+                  widgetId: 'search_bar',
+                  content: contentFor('search_bar', content),
+                  onChanged: (c) => changed = c,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await _settle(tester);
+    }
+
+    await show(const {});
+    expect(find.text('Chrome (default)'), findsOneWidget);
+    for (final name in [...kSearchEngines.values, 'Firefox', 'Google app']) {
+      expect(find.text(name), findsOneWidget, reason: name);
+    }
+    await tester.tap(find.text('Firefox'));
+    expect(changed, {'browser': 'org.mozilla.firefox'});
+    await tester.tap(find.text('Ecosia'));
+    expect(changed, {'engine': 'ecosia'});
+    await tester.tap(find.text('Voice search button'));
+    expect(changed, {'mic': false});
+    // The Google app has no engine to choose.
+    await show(const {'browser': kGoogleApp});
+    expect(find.text('Search with'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

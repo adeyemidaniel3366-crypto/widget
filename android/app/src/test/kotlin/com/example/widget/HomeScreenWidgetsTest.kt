@@ -7,6 +7,7 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
 import android.content.IntentFilter
+import android.speech.RecognizerIntent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.database.Cursor
@@ -172,6 +173,7 @@ class HomeScreenWidgetsTest {
         fillCalendar()
         playMusic()
         installApps()
+        hearSpeech()
         // 64 GB, 42 of them free, in blocks of 4 KB.
         ShadowStatFs.registerStats(Environment.getDataDirectory(), 15_625_000, 10_253_906, 10_253_906)
         context.sendStickyBroadcast(
@@ -199,6 +201,19 @@ class HomeScreenWidgetsTest {
     }
 
     /** Four made-up apps, so no real one's icon ships with this one. */
+    /** A speech recogniser, as phones with the Google app have. */
+    private fun hearSpeech() {
+        val packages = shadowOf(context.packageManager)
+        val voice = ComponentName("sample.voice", "sample.voice.Listen")
+        packages.addActivityIfNotPresent(voice)
+        packages.addIntentFilterForActivity(
+            voice,
+            IntentFilter(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+            },
+        )
+    }
+
     private fun installApps() {
         val packages = shadowOf(context.packageManager)
         val apps = listOf(

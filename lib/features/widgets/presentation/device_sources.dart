@@ -55,6 +55,14 @@ final installedAppsProvider = FutureProvider<List<InstalledApp>>(
   (ref) => DeviceDataBridge.getInstalledApps(),
 );
 
+final browsersProvider = FutureProvider<List<WebBrowser>>(
+  (ref) => DeviceDataBridge.getBrowsers(),
+);
+
+final canVoiceSearchProvider = FutureProvider<bool>(
+  (ref) => DeviceDataBridge.canVoiceSearch(),
+);
+
 final defaultAppsProvider = FutureProvider<List<InstalledApp>>(
   (ref) => DeviceDataBridge.getDefaultApps(),
 );

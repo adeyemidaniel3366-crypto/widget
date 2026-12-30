@@ -176,6 +176,17 @@ tap "Home screen"
 sleep 8
 echo "wallpaper $before -> $(wallpaper_id)"
 [ "$(wallpaper_id)" != "$before" ] || fail "the picked wallpaper was not set"
+
+# The Search Bar's box sends what is typed to a browser.
+dev shell am start -W -n "$pkg/.SearchActivity" -a com.example.widget.action.SEARCH
+sleep 4
+tap "EditText"
+shot 6f-search-box
+dev shell input text "material%sdesign"
+dev shell input keyevent KEYCODE_ENTER
+sleep 6
+echo "search: $(front)"
+front | grep -q "$pkg" && fail "the search did not open a browser"
 dev shell am force-stop "$pkg"
 dev shell am start -W -n "$pkg/.MainActivity"
 sleep 8

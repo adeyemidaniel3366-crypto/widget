@@ -499,14 +499,52 @@ Widget quickTogglesFace(
   );
 }
 
-Widget searchBarFace(Face f, {required VoidCallback onSearch}) {
-  final hint = cStr(f.content, 'hint').trim();
+/// Search engines the Search Bar can use. WebSearch.kt keeps the same.
+const kSearchEngines = {
+  'google': 'Google',
+  'bing': 'Bing',
+  'duckduckgo': 'DuckDuckGo',
+  'brave': 'Brave',
+  'ecosia': 'Ecosia',
+  'yahoo': 'Yahoo',
+};
+
+/// The Google app, which searches by itself.
+const kGoogleApp = 'com.google.android.googlequicksearchbox';
+
+/// The engine a Search Bar uses, by name.
+String searchEngineName(ContentMap c) => cStr(c, 'browser') == kGoogleApp
+    ? 'Google'
+    : kSearchEngines[cStr(c, 'engine')] ?? 'Google';
+
+/// What the bar says before anything is typed.
+String searchHint(ContentMap c) {
+  final hint = cStr(c, 'hint').trim();
+  // The default before it searched the phone.
+  return hint.isEmpty || hint == 'Search widgets…'
+      ? 'Search ${searchEngineName(c)}'
+      : hint;
+}
+
+final _address = RegExp(
+  r'^(https?://)?([\w-]+\.)+[a-z]{2,}(:\d+)?([/?#]\S*)?$',
+  caseSensitive: false,
+);
+
+/// Whether [text] is a web address to open rather than words to look up.
+bool looksLikeAddress(String text) => _address.hasMatch(text.trim());
+
+Widget searchBarFace(
+  Face f, {
+  required VoidCallback onSearch,
+  VoidCallback? onVoice,
+}) {
   return Center(
     child: Tappable(
       onTap: onSearch,
       child: Container(
         height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.only(left: 16, right: 4),
         decoration: ShapeDecoration(
           color: f.tint,
           shape: const StadiumBorder(),
@@ -517,13 +555,23 @@ Widget searchBarFace(Face f, {required VoidCallback onSearch}) {
             const SizedBox(width: 12),
             Expanded(
               child: Line(
-                // The default before it searched the phone.
-                hint.isEmpty || hint == 'Search widgets…' ? 'Search' : hint,
+                searchHint(f.content),
                 f.muted,
                 15,
                 weight: FontWeight.w500,
               ),
             ),
+            if (onVoice != null)
+              Tappable(
+                onTap: onVoice,
+                child: Semantics(
+                  label: 'Voice search',
+                  child: SizedBox.square(
+                    dimension: 40,
+                    child: Icon(Icons.mic, size: 24, color: f.accent),
+                  ),
+                ),
+              ),
           ],
         ),
       ),

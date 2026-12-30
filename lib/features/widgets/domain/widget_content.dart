@@ -99,7 +99,13 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
     'steps_activity' => {'goal': 8000},
     // An empty place means "where this phone is".
     'sun_moon' => {'place': ''},
-    'search_bar' => {'hint': ''},
+    // An empty browser means the phone's default one.
+    'search_bar' => {
+      'hint': '',
+      'engine': 'google',
+      'browser': '',
+      'mic': true,
+    },
     'photo_slideshow' => {
       'urls': <String>[],
       'captions': <String>[],
