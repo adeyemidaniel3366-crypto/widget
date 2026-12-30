@@ -167,6 +167,32 @@ class MyWidgetsNotifier extends Notifier<List<String>> {
     state = state.where((e) => e != id).toList();
     _persist(ref.read(storageProvider).saveMyWidgetIds(state));
   }
+
+  /// Drag-to-reorder: move the item at [oldIndex] to [newIndex]
+  /// (the index it should end up at, as `onReorderItem` reports).
+  /// The new order is persisted immediately, like every other change
+  /// to this list; instance ids (duplicates included) are untouched.
+  void reorder(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= state.length) return;
+    final target = newIndex.clamp(0, state.length - 1);
+    if (target == oldIndex) return;
+    final next = [...state];
+    next.insert(target, next.removeAt(oldIndex));
+    state = next;
+    _persist(ref.read(storageProvider).saveMyWidgetIds(state));
+  }
+
+  /// Move the item at [index] by [delta] places (menu/keyboard
+  /// alternative to dragging), clamped to the ends of the list.
+  void moveBy(int index, int delta) {
+    if (index < 0 || index >= state.length) return;
+    final target = (index + delta).clamp(0, state.length - 1);
+    if (target == index) return;
+    final next = [...state];
+    next.insert(target, next.removeAt(index));
+    state = next;
+    _persist(ref.read(storageProvider).saveMyWidgetIds(state));
+  }
 }
 
 final myWidgetsProvider = NotifierProvider<MyWidgetsNotifier, List<String>>(
