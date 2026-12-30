@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Changing the appearance repaints the whole page at once. The old page
+  colour used to stay behind the new text, which made Translucent
+  unreadable when switched on from light mode.
+
 ## [1.4.0] - 2026-12-29
 
 ### Added

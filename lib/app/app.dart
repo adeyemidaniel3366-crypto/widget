@@ -139,19 +139,27 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
       // and M3E components both use the accent the user picked.
       home: Builder(
         builder: (context) {
-          final dark = Theme.of(context).brightness == Brightness.dark;
+          final dark = followsSystem
+              ? MediaQuery.platformBrightnessOf(context) == Brightness.dark
+              : settings.isDarkMode;
+          final theme = expressiveTheme(themed, dark: dark);
           final base = dark
               ? M3EThemeData.dark(seedColor: accent)
               : M3EThemeData.light(seedColor: accent);
-          return M3EResolvedTheme(
-            data: base.copyWith(
-              colorScheme: M3EColorScheme.fromColorScheme(
-                expressiveTheme(themed, dark: dark).colorScheme,
+          // M3EResolvedTheme copies the nearest Theme once, without
+          // listening to it. The one above is mid-fade when the mode
+          // changes, which left the old page colour behind the new
+          // text, so give it the finished theme to copy.
+          return Theme(
+            data: theme,
+            child: M3EResolvedTheme(
+              data: base.copyWith(
+                colorScheme: M3EColorScheme.fromColorScheme(theme.colorScheme),
               ),
-            ),
-            child: _SystemBars(
-              dark: dark,
-              child: Router.withConfig(config: _router),
+              child: _SystemBars(
+                dark: dark,
+                child: Router.withConfig(config: _router),
+              ),
             ),
           );
         },

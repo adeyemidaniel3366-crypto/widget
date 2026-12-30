@@ -198,4 +198,29 @@ void main() {
     expect(storage.configs['tasks']!.encode(), edited);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final (mode, background) in const [
+    (AppearanceMode.white, Color(0xFFFFFFFF)),
+    (AppearanceMode.oled, Color(0xFF000000)),
+    (AppearanceMode.translucent, Color(0x00000000)),
+  ]) {
+    testWidgets('switching to ${mode.name} repaints the page behind the '
+        'text', (tester) async {
+      _size(tester, const Size(412, 915));
+      await tester.pumpWidget(_app(_FakeStorage()));
+      await _settle(tester);
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await _settle(tester);
+      await tester.tap(find.text(mode.label));
+      await _settle(tester);
+
+      final theme = Theme.of(tester.element(find.text('Appearance')));
+      expect(theme.scaffoldBackgroundColor, background);
+      expect(
+        theme.brightness,
+        mode == AppearanceMode.white ? Brightness.light : Brightness.dark,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
 }
