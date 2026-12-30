@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/providers.dart';
 import '../../../core/platform/device_data.dart';
 import '../../../core/weather/open_meteo_weather_service.dart';
+import '../../native_widgets/native_widget_bridge.dart';
 import '../domain/widget_content.dart';
 
 /// Live sources behind the widgets that show device information.
@@ -72,11 +73,9 @@ final deviceLocationProvider = FutureProvider<DevicePlace?>((ref) async {
   if (!access.contains(DeviceAccess.location)) return null;
   final loc = await DeviceDataBridge.getDeviceLocation();
   if (loc == null) return null;
-  return (
-    lat: loc.lat,
-    lon: loc.lon,
-    name: await DeviceDataBridge.getPlaceName(loc.lat, loc.lon),
-  );
+  final name = await DeviceDataBridge.getPlaceName(loc.lat, loc.lon);
+  unawaited(saveHomePlace(loc.lat, loc.lon, name));
+  return (lat: loc.lat, lon: loc.lon, name: name);
 });
 
 /// Live weather for a named place, or for this phone when it is ''.
@@ -153,6 +152,7 @@ Future<void> connectDevice(
     case DeviceAccess.location || DeviceAccess.media:
       break; // Location follows the access provider.
   }
+  unawaited(refreshPhoneWidgets());
 }
 
 /// An installed app's real launcher icon.

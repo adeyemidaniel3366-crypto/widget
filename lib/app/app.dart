@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart'
 import '../core/platform/device_data.dart';
 import '../core/theme/appearance.dart';
 import '../core/theme/expressive_theme.dart';
+import '../features/native_widgets/native_widget_bridge.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/wallpapers/domain/wallpaper.dart';
@@ -100,10 +101,30 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
     // then MaterialApp's own navigator has reported '/' to the browser
     // and every deep link or refresh would open the gallery.
     _router;
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(_syncHomeScreen()),
+    );
+    unawaited(_syncHomeScreen(restyle: true));
+  }
+
+  late final AppLifecycleListener _lifecycle;
+
+  /// Reads back what was ticked on the home screen, then refreshes it.
+  Future<void> _syncHomeScreen({bool restyle = false}) async {
+    await ref.read(widgetConfigsProvider.notifier).syncFromHomeScreen();
+    if (!mounted) return;
+    // Widgets already placed pick up changes made by an app update.
+    await (restyle
+        ? restyleNativeWidgets(
+            ref.read(widgetConfigsProvider),
+            ref.read(appearanceProvider),
+          )
+        : refreshPhoneWidgets());
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _router.dispose();
     super.dispose();
   }

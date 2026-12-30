@@ -11,7 +11,7 @@ import 'core/storage/app_storage.dart';
 import 'features/native_widgets/native_widget_bridge.dart';
 
 /// Background refresh entry point (WorkManager). Kept tiny and
-/// battery-friendly: redraws every native-ready widget so dates, the
+/// battery-friendly: redraws every widget so dates, the
 /// battery level and the app's look are fresh. Content on the home
 /// screen is left alone.
 @pragma('vm:entry-point')
@@ -60,20 +60,12 @@ Future<void> main() async {
     FlutterError.presentError(details);
   };
   final storage = await SharedPrefsStorage.create();
-  final (
-    appearance,
-    onboarded,
-    configs,
-    myWidgets,
-    favourites,
-    pixabayKey,
-  ) = await (
+  final (appearance, onboarded, configs, myWidgets, favourites) = await (
     storage.loadAppearance(),
     storage.loadOnboarded(),
     storage.loadWidgetConfigs(),
     storage.loadMyWidgetIds(),
     storage.loadFavourites(),
-    storage.loadPixabayKey(),
   ).wait;
 
   // WorkManager is Android/iOS-only; the web preview skips it.
@@ -101,11 +93,8 @@ Future<void> main() async {
         initialConfigsProvider.overrideWithValue(configs),
         initialMyWidgetsProvider.overrideWithValue(myWidgets),
         initialFavouritesProvider.overrideWithValue(favourites),
-        initialPixabayKeyProvider.overrideWithValue(pixabayKey),
       ],
       child: const WidgetApp(),
     ),
   );
-  // Widgets already placed pick up changes made by an app update.
-  unawaited(restyleNativeWidgets(configs, appearance));
 }

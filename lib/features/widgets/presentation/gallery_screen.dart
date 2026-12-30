@@ -18,9 +18,7 @@ class GalleryScreen extends ConsumerStatefulWidget {
 
 class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   WidgetCategory? _filter;
-  bool _nativeOnly = false;
   String _query = '';
-  static final _nativeCount = kWidgetCatalog.where((w) => w.nativeReady).length;
   final _searchController = TextEditingController();
 
   @override
@@ -37,7 +35,6 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     final designs = kWidgetCatalog
         .where(
           (d) =>
-              (!_nativeOnly || d.nativeReady) &&
               (_filter == null || d.category == _filter) &&
               (_query.isEmpty ||
                   d.name.toLowerCase().contains(_query.toLowerCase()) ||
@@ -50,8 +47,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
     return Scaffold(
       appBar: AppTopBar(
         title: 'Material 0',
-        subtitle:
-            '${kWidgetCatalog.length} widgets · $_nativeCount for your home screen',
+        subtitle: '${kWidgetCatalog.length} widgets for your home screen',
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -144,7 +140,6 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                             _query = '';
                             _searchController.clear();
                             _filter = null;
-                            _nativeOnly = false;
                           }),
                         ),
                       ],
@@ -187,16 +182,8 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   List<Widget> _filterChips() => [
     ChoiceChip(
       label: const Text('All'),
-      selected: !_nativeOnly && _filter == null,
-      onSelected: (_) => setState(() {
-        _nativeOnly = false;
-        _filter = null;
-      }),
-    ),
-    ChoiceChip(
-      label: Text('Home screen ($_nativeCount)'),
-      selected: _nativeOnly,
-      onSelected: (v) => setState(() => _nativeOnly = v),
+      selected: _filter == null,
+      onSelected: (_) => setState(() => _filter = null),
     ),
     for (final c in WidgetCategory.values)
       ChoiceChip(
@@ -255,39 +242,12 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                design.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                            if (design.nativeReady) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: scheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Text(
-                                  'Home screen',
-                                  style: TextStyle(
-                                    color: scheme.onPrimaryContainer,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
+                        Text(
+                          design.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -307,12 +267,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                   ),
                   const SizedBox(width: 8),
                   DepthButton(
-                    label: design.nativeReady ? 'Add' : 'Edit',
-                    icon: design.nativeReady ? Icons.add : Icons.edit_outlined,
+                    label: 'Add',
+                    icon: Icons.add,
                     compact: true,
-                    tone: design.nativeReady
-                        ? DepthTone.accent
-                        : DepthTone.raised,
                     onPressed: () => context.push('/editor/${design.id}'),
                   ),
                 ],

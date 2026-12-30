@@ -117,30 +117,6 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: Text('${ref.watch(favouritesProvider).length} saved'),
             onTap: () => context.push('/favourites'),
           ),
-          if (ref.watch(pixabayKeyProvider).isNotEmpty)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.link_off),
-              title: const Text('Disconnect Pixabay'),
-              subtitle: const Text('Removes your key from the app'),
-              onTap: () {
-                final keys = ref.read(pixabayKeyProvider.notifier);
-                final key = ref.read(pixabayKeyProvider);
-                keys.set('');
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                      persist: false,
-                      content: const Text('Pixabay disconnected'),
-                      action: SnackBarAction(
-                        label: 'Undo',
-                        onPressed: () => keys.set(key),
-                      ),
-                    ),
-                  );
-              },
-            ),
           const Divider(height: 40),
           Text(
             'Credits & privacy',
@@ -148,7 +124,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Wallpaper images are provided by Pixabay contributors; '
+            'Wallpaper photos and videos are provided by Pixabay contributors; '
             'each detail screen credits the contributor and links to the source page. '
             'Download and set-wallpaper stay off until written permission is confirmed.\n\n'
             'Your widget settings, favourites and cache stay on this device. '

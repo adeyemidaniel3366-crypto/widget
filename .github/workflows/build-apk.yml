@@ -69,6 +69,11 @@ jobs:
             echo "::error::BUILDFAIL ${line}"
           done
 
+      # Draws every home-screen widget at every size and checks it.
+      - name: Test home-screen widgets
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest --console=plain
+
       - uses: actions/upload-artifact@v4
         with:
           name: apk

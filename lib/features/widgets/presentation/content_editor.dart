@@ -281,6 +281,30 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
         ),
       ],
       'photo_slideshow' => [_slideshowEditor()],
+      'water_tracker' => [
+        _slider(
+          'Glasses a day',
+          cNum(c, 'goal', 8),
+          1,
+          20,
+          (v) => set('goal', v.round()),
+        ),
+        const _Note(
+          'Tap + on the widget for every glass. It starts again at '
+          'zero each day.',
+        ),
+      ],
+      'year_progress' => [
+        const _Note('Worked out from today’s date. Nothing to fill in.'),
+      ],
+      'agenda' => [
+        _connection(
+          DeviceAccess.calendar,
+          on: 'Events come from your calendar',
+          off: 'Connect your calendar to show your events',
+        ),
+        const _Note('Your calendar is only read on this phone.'),
+      ],
       _ => [const _Note('This widget has no content options.')],
     };
     return Column(

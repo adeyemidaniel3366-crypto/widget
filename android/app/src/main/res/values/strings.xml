@@ -6,4 +6,23 @@
     <string name="countdown_widget_description">Days left until your target date</string>
     <string name="tasks_widget_description">Interactive checklist on your home screen</string>
     <string name="habit_streak_widget_description">One-tap habit check-in and streak counter</string>
+    <string name="stacked_clock_widget_description">Big clock with the date</string>
+    <string name="today_glance_widget_description">Date, next event and temperature</string>
+    <string name="month_calendar_widget_description">This month and what is coming up</string>
+    <string name="weather_now_widget_description">Temperature and the next few hours</string>
+    <string name="photo_frame_widget_description">One photo you chose</string>
+    <string name="quick_toggles_widget_description">Torch and shortcuts to phone settings</string>
+    <string name="world_clock_widget_description">The time in other cities</string>
+    <string name="pomodoro_widget_description">Focus timer you can start here</string>
+    <string name="now_playing_widget_description">The song that is playing, with controls</string>
+    <string name="favourite_contacts_widget_description">Call your favourite people in a tap</string>
+    <string name="app_shortcuts_widget_description">Open the apps you use most</string>
+    <string name="expense_snapshot_widget_description">What you spent today and this week</string>
+    <string name="steps_activity_widget_description">Steps today against your goal</string>
+    <string name="sun_moon_widget_description">Sunrise, sunset and moon phase</string>
+    <string name="search_bar_widget_description">Search the web from your home screen</string>
+    <string name="photo_slideshow_widget_description">Your photos, a new one every half hour</string>
+    <string name="water_tracker_widget_description">Count your glasses of water in a tap</string>
+    <string name="year_progress_widget_description">How much of the year has gone</string>
+    <string name="agenda_widget_description">Your next calendar events</string>
 </resources>

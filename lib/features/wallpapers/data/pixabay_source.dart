@@ -1,17 +1,16 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../../core/storage/app_storage.dart';
 import '../domain/wallpaper.dart';
 
 /// Pixabay implementation of [WallpaperSource].
 ///
-/// Key handling: the user connects their own free key in the Wallpapers
-/// tab and it is saved with the app's data. Development builds may pass one
-/// with `--dart-define=PIXABAY_KEY=...`. Never ship a key inside an
-/// APK or the web preview (it can be extracted) and never commit one.
+/// The app's own key is built in, by the owner's choice, so nobody has
+/// to type one. It is therefore public: anyone can read it here or in the
+/// APK, and all users share its request limit. Replace it below, or build
+/// with `--dart-define=PIXABAY_KEY=...`, if it is ever abused.
 ///
 /// Rules honoured here: safesearch, vertical photos, query capped at
 /// 100 chars, 24h response cache, rate-limit headers read, HTTP 429
@@ -20,60 +19,47 @@ class PixabaySource implements WallpaperSource {
   PixabaySource(this._storage, {Dio? dio, String? apiKey})
     : _dio =
           dio ?? Dio(BaseOptions(connectTimeout: const Duration(seconds: 15))),
-      _apiKey = apiKey ?? const String.fromEnvironment('PIXABAY_KEY');
+      _apiKey = apiKey ?? _builtInKey;
+
+  static const _builtInKey = String.fromEnvironment(
+    'PIXABAY_KEY',
+    defaultValue: '55805255-47f21827207d7bb0a1a141efd',
+  );
 
   final AppStorage _storage;
   final Dio _dio;
   final String _apiKey;
 
-  static const _endpoint = 'https://pixabay.com/api/';
+  static const _photos = 'https://pixabay.com/api/';
+  static const _videos = 'https://pixabay.com/api/videos/';
   static const _perPage = 30;
   static const _cacheTtl = Duration(hours: 24);
 
   @override
   String get name => 'Pixabay';
 
-  @override
-  String get creditLabel => 'Images by Pixabay contributors';
-
-  @override
-  bool get isConfigured => _apiKey.isNotEmpty;
-
-  String _cacheKey(String q, String? c, WallpaperOrder o, int page) =>
-      'pixabay_${q.toLowerCase()}_${c ?? ''}_${o.name}_$page';
-
-  /// Asks Pixabay for a few pictures, skipping the cache, to find out
-  /// whether the key works. Null means it does.
-  Future<String?> checkKey() async {
-    try {
-      await _dio.get<Map<String, Object?>>(
-        _endpoint,
-        queryParameters: {'key': _apiKey, 'per_page': 3},
-      );
-      return null;
-    } on DioException catch (e) {
-      return e.response?.statusCode == 429
-          ? 'Pixabay is busy with this key. Try again in a minute.'
-          : _describe(e);
-    } catch (_) {
-      return 'Pixabay sent an answer the app does not understand.';
-    }
-  }
+  String _cacheKey(
+    WallpaperKind kind,
+    String q,
+    String? c,
+    WallpaperOrder o,
+    int page,
+  ) =>
+      'pixabay_${kind == WallpaperKind.videos ? 'videos_' : ''}'
+      '${q.toLowerCase()}_${c ?? ''}_${o.name}_$page';
 
   static String _describe(DioException e) => switch (e.response) {
-    // Browsers hide Pixabay's error replies, so a bad key looks the same.
-    null when kIsWeb =>
-      'Could not load from Pixabay. Check your key and your connection.',
     null => 'Could not reach Pixabay. Check your connection and try again.',
     // Pixabay answers 400 both for a bad key and a bad parameter, with
     // the reason as plain text.
     Response(statusCode: 400, :final data) when '$data'.contains('key') =>
-      'Pixabay did not accept this key. Copy it again from pixabay.com.',
+      'Pixabay did not accept the app\'s key. Look for an app update.',
     Response(:final statusCode) => 'Pixabay request failed ($statusCode).',
   };
 
   @override
   Future<WallpaperResult> search({
+    WallpaperKind kind = WallpaperKind.photos,
     String query = '',
     String? category,
     WallpaperOrder order = WallpaperOrder.popular,
@@ -81,21 +67,22 @@ class PixabaySource implements WallpaperSource {
   }) async {
     final q = query.trim();
     final capped = q.length > 100 ? q.substring(0, 100) : q;
-    final key = _cacheKey(capped, category, order, page);
+    final key = _cacheKey(kind, capped, category, order, page);
 
     final cached = await _readCache(key);
     if (cached != null) return WallpaperSuccess(cached, fromCache: true);
 
-    if (!isConfigured) return const WallpaperNotConfigured();
-
     try {
       final response = await _dio.get<Map<String, Object?>>(
-        _endpoint,
+        kind == WallpaperKind.photos ? _photos : _videos,
         queryParameters: {
           'key': _apiKey,
           if (capped.isNotEmpty) 'q': capped,
-          'image_type': 'photo',
-          'orientation': 'vertical',
+          // Pixabay cannot filter videos by shape.
+          if (kind == WallpaperKind.photos) ...{
+            'image_type': 'photo',
+            'orientation': 'vertical',
+          },
           'category': ?category,
           'safesearch': 'true',
           'order': order.name,
@@ -126,17 +113,48 @@ class PixabaySource implements WallpaperSource {
     }
   }
 
-  WallpaperItem _parseHit(Map<String, Object?> h) => WallpaperItem(
-    id: '${h['id']}',
-    previewUrl: h['webformatURL'] as String? ?? '',
-    imageUrl:
-        h['largeImageURL'] as String? ?? h['webformatURL'] as String? ?? '',
-    pageUrl: h['pageURL'] as String? ?? 'https://pixabay.com',
-    contributor: h['user'] as String? ?? 'Pixabay contributor',
-    tags: h['tags'] as String? ?? '',
-    width: (h['imageWidth'] as num?)?.toInt() ?? 0,
-    height: (h['imageHeight'] as num?)?.toInt() ?? 0,
-  );
+  WallpaperItem _parseHit(Map<String, Object?> h) {
+    final common = (
+      pageUrl: h['pageURL'] as String? ?? 'https://pixabay.com',
+      contributor: h['user'] as String? ?? 'Pixabay contributor',
+      tags: h['tags'] as String? ?? '',
+    );
+    if (h['videos'] case final Map<Object?, Object?> sizes) {
+      // Medium is sharp on a phone without costing much data. Some clips
+      // miss a size, which then has an empty address.
+      final files = [
+        for (final size in const ['medium', 'small', 'tiny', 'large'])
+          if (sizes[size]
+              case {'url': final String url} && final Map<Object?, Object?> file
+              when url.isNotEmpty)
+            file,
+      ];
+      final file = files.firstOrNull ?? const <Object?, Object?>{};
+      final still = file['thumbnail'] as String? ?? '';
+      return WallpaperItem(
+        id: 'video-${h['id']}',
+        previewUrl: still,
+        imageUrl: still,
+        videoUrl: file['url'] as String? ?? '',
+        pageUrl: common.pageUrl,
+        contributor: common.contributor,
+        tags: common.tags,
+        width: (file['width'] as num?)?.toInt() ?? 0,
+        height: (file['height'] as num?)?.toInt() ?? 0,
+      );
+    }
+    return WallpaperItem(
+      id: '${h['id']}',
+      previewUrl: h['webformatURL'] as String? ?? '',
+      imageUrl:
+          h['largeImageURL'] as String? ?? h['webformatURL'] as String? ?? '',
+      pageUrl: common.pageUrl,
+      contributor: common.contributor,
+      tags: common.tags,
+      width: (h['imageWidth'] as num?)?.toInt() ?? 0,
+      height: (h['imageHeight'] as num?)?.toInt() ?? 0,
+    );
+  }
 
   Future<WallpaperPage?> _readCache(String key) async {
     final raw = await _storage.readCache(key);

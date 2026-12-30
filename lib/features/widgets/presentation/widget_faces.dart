@@ -66,6 +66,9 @@ const _ticking = {
   'pomodoro',
   'photo_slideshow',
   'sun_moon',
+  'water_tracker',
+  'year_progress',
+  'agenda',
 };
 
 class _FaceHost extends ConsumerStatefulWidget {
@@ -119,7 +122,9 @@ class _FaceHostState extends ConsumerState<_FaceHost>
     'now_playing' => const Duration(seconds: 1),
     'quick_toggles' || 'battery_ring' => const Duration(seconds: 30),
     'steps_activity' => const Duration(seconds: 30),
-    'today_glance' || 'month_calendar' => const Duration(minutes: 5),
+    'today_glance' ||
+    'month_calendar' ||
+    'agenda' => const Duration(minutes: 5),
     'weather_now' || 'sun_moon' => const Duration(minutes: 15),
     _ => null,
   };
@@ -143,7 +148,7 @@ class _FaceHostState extends ConsumerState<_FaceHost>
         ref.invalidate(deviceAccessProvider);
         ref.invalidate(deviceCalendarProvider);
         ref.invalidate(weatherProvider(''));
-      case 'month_calendar':
+      case 'month_calendar' || 'agenda':
         ref.invalidate(deviceCalendarProvider);
       case 'weather_now':
         ref.invalidate(deviceAccessProvider);
@@ -643,6 +648,25 @@ class _FaceHostState extends ConsumerState<_FaceHost>
           onChoose: () => unawaited(_choosePhotos(max: kMaxSlides)),
         ),
         chosen: slideshowPhotos(c).isNotEmpty,
+      ),
+      'water_tracker' => waterTrackerFace(
+        c,
+        fg,
+        accent,
+        muted,
+        size,
+        _update,
+        now,
+      ),
+      'year_progress' => yearProgressFace(fg, accent, muted, size, now),
+      'agenda' => agendaFace(
+        fg,
+        accent,
+        muted,
+        size,
+        now,
+        events: _live(deviceCalendarProvider),
+        onConnect: () => _connect(DeviceAccess.calendar),
       ),
       _ => _fallback(widget.design, fg, accent, muted),
     };

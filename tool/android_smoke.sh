@@ -111,6 +111,17 @@ for i in 2 3 4 5; do
   shot "$i-widgets"
 done
 tap "Wallpapers"
+shot 6-photos
+tap "Videos"
+sleep 5
+shot 6-videos
+# The first clip; its label changes with what is popular.
+dev shell input tap 280 1000
+sleep 10
+shot 6-video-playing
+alive "playing a video"
+dev shell input keyevent KEYCODE_BACK
+sleep 2
 tap "My widgets"
 tap "Settings"
 shot 6-settings
@@ -118,6 +129,23 @@ tap "Translucent"
 shot 7-translucent-settings
 tap "Widgets"
 shot 8-translucent-widgets
+
+# Android must offer every widget, and one must really land on the
+# home screen from the app's own button.
+offered=$(dev shell dumpsys appwidget | grep -o "$pkg/$pkg\.[A-Za-z]*WidgetReceiver" | sort -u | wc -l)
+echo "Android offers $offered widgets"
+[ "$offered" -eq 25 ] || fail "Android offers $offered widgets, not 25"
+tap "Add"
+tap "Add to home screen"
+shot 9-pin-dialog
+tap "Add to home screen"
+dev shell input keyevent KEYCODE_HOME
+sleep 6
+shot 10-home-screen
+dev shell dumpsys appwidget > smoke/appwidget.txt
+sed -n '/^Widgets:/,/^Hosts:/p' smoke/appwidget.txt | grep -q "StackedClockWidgetReceiver" ||
+  fail "the clock did not land on the home screen"
+
 dev logcat -d > smoke/logcat.txt
 grep -q "FATAL EXCEPTION" smoke/logcat.txt && fail "a fatal exception was logged"
 grep "E flutter" smoke/logcat.txt | head -20 |

@@ -11,6 +11,7 @@ class WallpaperItem {
     required this.tags,
     required this.width,
     required this.height,
+    this.videoUrl = '',
   });
 
   final String id;
@@ -27,6 +28,10 @@ class WallpaperItem {
   final int width;
   final int height;
 
+  /// The clip to play, or '' for a photo.
+  final String videoUrl;
+  bool get isVideo => videoUrl.isNotEmpty;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'pageUrl': pageUrl,
@@ -34,8 +39,11 @@ class WallpaperItem {
     'tags': tags,
     'width': width,
     'height': height,
+    if (isVideo) 'video': true,
   };
 }
+
+enum WallpaperKind { photos, videos }
 
 enum WallpaperOrder { popular, latest }
 
@@ -61,11 +69,6 @@ class WallpaperSuccess extends WallpaperResult {
   final bool fromCache;
 }
 
-/// No key yet. The UI asks the user to connect their own.
-class WallpaperNotConfigured extends WallpaperResult {
-  const WallpaperNotConfigured();
-}
-
 class WallpaperRateLimited extends WallpaperResult {
   const WallpaperRateLimited(this.retryAfterSeconds);
   final int? retryAfterSeconds;
@@ -78,9 +81,8 @@ class WallpaperFailure extends WallpaperResult {
 
 abstract interface class WallpaperSource {
   String get name;
-  String get creditLabel;
-  bool get isConfigured;
   Future<WallpaperResult> search({
+    WallpaperKind kind = WallpaperKind.photos,
     String query = '',
     String? category,
     WallpaperOrder order = WallpaperOrder.popular,

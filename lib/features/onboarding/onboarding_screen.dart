@@ -23,7 +23,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     (
       Icons.widgets,
       'Welcome to Material 0',
-      '22 expressive widgets — clock, battery, tasks, photos, habits and more. Customise colours, content, opacity and corners. Battery, tasks, notes, quotes, countdowns and habits can go on your Android home screen today; every widget works in the app.',
+      '25 widgets for your Android home screen: clocks, weather, tasks, photos, music, water and more. Change their colours, content, opacity and corners.',
     ),
     (
       Icons.wallpaper,

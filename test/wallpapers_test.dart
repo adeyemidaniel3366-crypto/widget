@@ -31,7 +31,27 @@ class _Pixabay implements HttpClientAdapter {
       );
     }
     return ResponseBody.fromString(
-      jsonEncode({'total': 0, 'totalHits': 0, 'hits': <Object>[]}),
+      jsonEncode({
+        'totalHits': 1,
+        'hits': [
+          if (options.uri.path == '/api/videos/')
+            {
+              'id': 7,
+              'user': 'Ada',
+              'tags': 'sea, waves',
+              'pageURL': 'https://pixabay.com/videos/7/',
+              'videos': {
+                'medium': {'url': '', 'width': 0, 'height': 0},
+                'small': {
+                  'url': 'https://cdn.pixabay.com/small.mp4',
+                  'thumbnail': 'https://cdn.pixabay.com/small.jpg',
+                  'width': 1280,
+                  'height': 720,
+                },
+              },
+            },
+        ],
+      }),
       200,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -56,41 +76,64 @@ void main() {
     expect(_accepted, containsAll(kWallpaperCategories.keys));
   });
 
-  testWidgets('connecting a key loads wallpapers and remembers it', (
+  testWidgets('photos and videos load without asking for a key', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
     final storage = await SharedPrefsStorage.create();
     final server = _Pixabay();
-    final dio = Dio()..httpClientAdapter = server;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           storageProvider.overrideWithValue(storage),
-          pixabayFactoryProvider.overrideWithValue(
-            (key) => PixabaySource(storage, dio: dio, apiKey: key),
+          wallpaperSourceProvider.overrideWithValue(
+            PixabaySource(
+              storage,
+              dio: Dio()..httpClientAdapter = server,
+              apiKey: 'good-key',
+            ),
           ),
         ],
         child: const MaterialApp(home: WallpapersScreen()),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Connect Pixabay'), findsOneWidget);
-    expect(server.requests, isEmpty);
+    expect(find.textContaining('key'), findsNothing);
+    expect(server.requests.single.path, '/api/');
+    expect(server.requests.single.queryParameters['orientation'], 'vertical');
 
-    await tester.enterText(find.byType(TextField), 'wrong');
-    await tester.tap(find.text('Connect'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('did not accept this key'), findsOneWidget);
-    expect(await storage.loadPixabayKey(), '');
+    await tester.tap(find.text('Videos'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(server.requests.last.path, '/api/videos/');
+    expect(find.text('by Ada'), findsOneWidget);
+    expect(find.byIcon(Icons.play_circle), findsOneWidget);
+  });
 
-    await tester.enterText(find.byType(TextField), '  good-key ');
-    await tester.tap(find.text('Connect'));
-    await tester.pumpAndSettle();
-    expect(find.text('Connect Pixabay'), findsNothing);
-    expect(find.text('Nature'), findsOneWidget);
-    expect(await storage.loadPixabayKey(), 'good-key');
-    expect(server.requests.last.queryParameters['orientation'], 'vertical');
+  test('the app has a key of its own', () async {
+    SharedPreferences.setMockInitialValues({});
+    final server = _Pixabay();
+    await PixabaySource(
+      await SharedPrefsStorage.create(),
+      dio: Dio()..httpClientAdapter = server,
+    ).search();
+    expect(server.requests.single.queryParameters['key'], isNotEmpty);
+  });
+
+  test('a video uses a size that exists', () async {
+    SharedPreferences.setMockInitialValues({});
+    final result = await PixabaySource(
+      await SharedPrefsStorage.create(),
+      dio: Dio()..httpClientAdapter = _Pixabay(),
+      apiKey: 'good-key',
+    ).search(kind: WallpaperKind.videos);
+    final video = (result as WallpaperSuccess).page.items.single;
+    expect(video.isVideo, isTrue);
+    expect(video.videoUrl, 'https://cdn.pixabay.com/small.mp4');
+    expect(video.previewUrl, 'https://cdn.pixabay.com/small.jpg');
+    expect((video.width, video.height), (1280, 720));
+    // Links expire, so favourites never keep them.
+    expect(jsonEncode(video.toJson()), isNot(contains('cdn.pixabay')));
   });
 
   test('a rejected key is explained, not shown as a server error', () async {
@@ -103,6 +146,6 @@ void main() {
     final result = await source.search();
     expect(result, isA<WallpaperFailure>());
     expect((result as WallpaperFailure).message, isNot(contains('old')));
-    expect(result.message, contains('did not accept this key'));
+    expect(result.message, contains('did not accept the app'));
   });
 }
