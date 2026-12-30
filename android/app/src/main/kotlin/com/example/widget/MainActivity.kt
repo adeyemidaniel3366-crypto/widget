@@ -78,7 +78,7 @@ class MainActivity : FlutterActivity() {
      * system draws it, the app never reads the image. Blur is best
      * effort (Android 12+ and only when the phone allows window blur).
      */
-    private fun setBackdrop(enabled: Boolean, blurDp: Double): Map<String, Any> {
+    private fun setBackdrop(enabled: Boolean, blurDp: Double): Map<String, Any?> {
         val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             windowManager.isCrossWindowBlurEnabled
         if (enabled) {
