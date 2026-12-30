@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Download photos, and set one as your home screen, lock screen or both.
+  Public domain photos are saved by the app; the others open on Pixabay,
+  where the download is free, and are then set from your gallery.
+
 ## [1.5.0] - 2026-12-30
 
 ### Added

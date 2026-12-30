@@ -39,11 +39,16 @@ class PlatformActions {
   /// Opens the phone's gallery and returns local copies of the chosen
   /// photos. Null when there is no gallery here (web, desktop); empty
   /// when the user backed out.
-  static Future<List<String>?> pickImages({int max = 1}) async {
+  /// Copies are scaled to at most [maxSide] pixels.
+  static Future<List<String>?> pickImages({
+    int max = 1,
+    int maxSide = 1600,
+  }) async {
     if (!_isAndroid) return null;
     try {
       final raw = await _channel.invokeMethod<List<Object?>>('pickImages', {
         'max': max,
+        'maxSide': maxSide,
       });
       return [
         for (final p in raw ?? const [])
@@ -51,6 +56,37 @@ class PlatformActions {
       ];
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Opens [url] in the phone's browser.
+  static Future<bool> openWebPage(String url) =>
+      _ask('openWebPage', {'url': url});
+
+  /// Saves a photo to the phone's gallery. False where the phone is too
+  /// old to do that without access to all files.
+  static Future<bool> savePicture(Uint8List bytes, String name) =>
+      _ask('savePicture', {'bytes': bytes, 'name': name});
+
+  /// Sets a photo, from memory or a file, as the phone's wallpaper.
+  static Future<bool> setWallpaper({
+    Uint8List? bytes,
+    String? path,
+    required bool home,
+    required bool lock,
+  }) => _ask('setWallpaper', {
+    'bytes': bytes,
+    'path': path,
+    'home': home,
+    'lock': lock,
+  });
+
+  static Future<bool> _ask(String method, Map<String, Object?> args) async {
+    if (!_isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>(method, args) ?? false;
+    } catch (_) {
+      return false;
     }
   }
 }

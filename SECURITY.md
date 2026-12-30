@@ -27,8 +27,8 @@ receive an acknowledgement within a few days.
   response cache are stored only on the user's device.
 - Favourites store attribution metadata, never expiring Pixabay URLs.
 - Permissions are requested only when a widget needs one.
-- Download/set-wallpaper remains disabled until written Pixabay
-  permission is confirmed (licence compliance, see README).
+- The app saves or sets a photo only when the user asks for that one.
+  Which photos it may save itself is a licence matter, see README.
 
 ## Supported versions
 

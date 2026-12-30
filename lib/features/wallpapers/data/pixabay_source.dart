@@ -153,6 +153,7 @@ class PixabaySource implements WallpaperSource {
       tags: common.tags,
       width: (h['imageWidth'] as num?)?.toInt() ?? 0,
       height: (h['imageHeight'] as num?)?.toInt() ?? 0,
+      publicDomain: isPublicDomainUpload(h['previewURL'] as String? ?? ''),
     );
   }
 

@@ -126,7 +126,7 @@ class SettingsScreen extends ConsumerWidget {
           const Text(
             'Wallpaper photos and videos are provided by Pixabay contributors; '
             'each detail screen credits the contributor and links to the source page. '
-            'Download and set-wallpaper stay off until written permission is confirmed.\n\n'
+            'Newer photos are downloaded on Pixabay itself, as its terms ask.\n\n'
             'Your widget settings, favourites and cache stay on this device. '
             'Permissions are asked for only when you connect a widget that '
             'needs one. Steps, calendar events, music and app lists are read '

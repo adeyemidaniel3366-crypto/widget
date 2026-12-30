@@ -41,7 +41,7 @@ functional widget designs and a Pixabay wallpaper section, built with
 | 25 home-screen widgets (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ drawn at every size in CI, and one pinned on an emulator; not yet tried on a physical phone |
 | Two widgets of the same design | ⚠️ share one look and content on the home screen |
 | Photos and videos (search/categories/popular/latest, credit, favourites) | ✅ with the built-in Pixabay key (below) |
-| Download / set wallpaper | ⛔ feature-flagged **off** until written Pixabay permission |
+| Download / set as wallpaper | ✅ in the app for public domain photos; others download on Pixabay, then set from the gallery |
 | Weather | Open-Meteo, from the approximate location or a chosen city |
 | Steps | Google Play services step recording; counts from when you connect it |
 | Local storage | SharedPreferences behind an interface, schema-versioned and corruption-tolerant; drift is the planned DB |
@@ -103,10 +103,15 @@ proxy (e.g. a Cloudflare Worker) that:
 3. caches each request + response for 24 hours,
 4. passes through rate-limit headers and 429s.
 
-Download/set-wallpaper additionally stays behind
-`--dart-define=WALLPAPER_DOWNLOAD_ENABLED=true` (default **false**) until
-written Pixabay permission is confirmed — Pixabay's terms prohibit
-distributing its content unchanged and name wallpapers as an example.
+### Downloading photos
+
+[Pixabay's terms](https://pixabay.com/service/terms/) do not allow
+distributing its content unchanged, and name wallpapers as an example.
+Content published before 9 January 2019 is public domain (CC0) and exempt.
+So the app saves and sets those photos itself (`isPublicDomainUpload`),
+and for the rest opens the photo's Pixabay page, where the download is
+free. "Set as wallpaper" then takes the photo from the phone's gallery.
+With written permission from Pixabay, every photo can use the direct way.
 
 ## Getting the APK
 
@@ -183,7 +188,7 @@ to defaults instead of crashing or wiping other widgets.
 - [ ] Build debug APK, install on a real device/launcher
 - [ ] Verify the widgets pin / resize / reboot / editor updates
 - [ ] Decide weather provider (or keep user-entered, labelled)
-- [ ] Obtain written Pixabay permission before enabling download/set
+- [ ] Optional: ask Pixabay for written permission to download every photo in the app
 - [ ] Replace the public Pixabay key, or move it behind a proxy (above)
 - [ ] Add store screenshots (gallery, editor, Quick Toggles)
 - [ ] Bump version in `pubspec.yaml` and update `CHANGELOG.md`

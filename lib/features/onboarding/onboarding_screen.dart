@@ -28,7 +28,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     (
       Icons.wallpaper,
       'Wallpapers with credit',
-      'Browse Pixabay wallpapers with contributor credit on every screen. Download and set-wallpaper unlock once permission is confirmed.',
+      'Browse photos and videos from Pixabay, download the ones you like and set a photo as your home or lock screen.',
     ),
     (
       Icons.palette,

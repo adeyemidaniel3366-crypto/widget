@@ -349,8 +349,16 @@ void main() {
       expect(service.providerName, 'Not configured');
     });
 
-    test('download flag is off by default', () {
-      expect(kWallpaperDownloadEnabled, isFalse);
+    test('only uploads from before the 2019 licence are public domain', () {
+      bool free(String date) => isPublicDomainUpload(
+        'https://cdn.pixabay.com/photo/$date/09/12/flower-195893_150.jpg',
+      );
+      expect(free('2013/10/15'), isTrue);
+      expect(free('2018/09/30'), isTrue);
+      // Uploaded before, but perhaps published after.
+      expect(free('2018/12/31'), isFalse);
+      expect(free('2026/12/18'), isFalse);
+      expect(isPublicDomainUpload(''), isFalse);
     });
 
     test('page hasMore respects 500 cap', () {

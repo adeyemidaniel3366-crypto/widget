@@ -13,7 +13,7 @@ complementing the phase plan here.
 |---|---|
 | Gallery / editor / My Widgets / settings / onboarding | ✅ functional in app + web preview |
 | 25 widgets, in the app and on the home screen | ✅ on-device verification pending |
-| Wallpapers | ✅ Pixabay photos and videos, key built in; download flag off (licence) |
+| Wallpapers | ✅ Pixabay photos and videos, key built in; download and set as wallpaper |
 | Weather | User-entered values, labelled; provider undecided (Phase 4) |
 | Local storage | SharedPreferences behind an interface, schema v2 (drift planned) |
 | Release signing / application ID | Template defaults — owner decisions (Phase 5) |
