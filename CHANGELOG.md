@@ -6,6 +6,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-30
+
+### Added
+- Drag to reorder in My widgets: drag the handle, long-press a card,
+  or use Move up / Move down in its menu. The order is saved and
+  survives restarting the app.
+
 ## [1.6.0] - 2026-12-30
 
 ### Added

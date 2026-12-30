@@ -30,7 +30,9 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
     return Scaffold(
       appBar: AppTopBar(
         title: 'My widgets',
-        subtitle: 'Your saved widgets',
+        subtitle: ids.length > 1
+            ? 'Your saved widgets · drag to reorder'
+            : 'Your saved widgets',
         actions: [
           if (ids.isNotEmpty)
             IconButton(
@@ -73,9 +75,19 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                 ),
               ),
             )
-          : ListView.builder(
+          : ReorderableListView.builder(
               padding: pagePadding(context, top: 16),
               itemCount: ids.length,
+              buildDefaultDragHandles: false,
+              onReorderItem: (oldIndex, newIndex) => ref
+                  .read(myWidgetsProvider.notifier)
+                  .reorder(oldIndex, newIndex),
+              proxyDecorator: (child, index, animation) => Material(
+                elevation: 6,
+                borderRadius: BorderRadius.circular(28),
+                color: Colors.transparent,
+                child: child,
+              ),
               itemBuilder: (context, index) {
                 final id = ids[index];
                 final config = ref
@@ -86,132 +98,144 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
                 return Padding(
                   key: ValueKey(id),
                   padding: const EdgeInsets.only(bottom: 14),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: _compact
-                          ? Row(
-                              children: [
-                                Icon(
-                                  design.icon,
-                                  color: Color(config.accentArgb),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        displayTitle,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
+                  // Long-press anywhere on the card drags it; the handle
+                  // in the action row drags immediately (mouse/touch).
+                  child: ReorderableDelayedDragStartListener(
+                    index: index,
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: _compact
+                            ? Row(
+                                children: [
+                                  Icon(
+                                    design.icon,
+                                    color: Color(config.accentArgb),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          displayTitle,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium,
+                                        ),
+                                        Text(
+                                          '${config.size} · ${config.mode.label}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  _dragHandle(index, displayTitle),
+                                  if (!kIsWeb)
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.add_to_home_screen,
                                       ),
-                                      Text(
-                                        '${config.size} · ${config.mode.label}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
+                                      tooltip:
+                                          'Add $displayTitle to home screen',
+                                      onPressed: () =>
+                                          addToHomeScreen(context, config),
+                                    ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        context.push('/editor/$id'),
+                                    child: const Text('Edit'),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline),
+                                    tooltip: 'Remove $displayTitle',
+                                    onPressed: () =>
+                                        _remove(context, index, id),
+                                  ),
+                                  _moreMenu(
+                                    context,
+                                    index,
+                                    id,
+                                    config,
+                                    displayTitle,
+                                  ),
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  WidgetPreview(
+                                    key: ValueKey('face-$id'),
+                                    design: design,
+                                    config: config,
+                                    onContentChanged: saveContent(
+                                      ref
+                                          .read(widgetConfigsProvider.notifier)
+                                          .save,
+                                      config,
+                                    ),
+                                  ),
+                                  if (!kIsWeb) ...[
+                                    const SizedBox(height: 12),
+                                    DepthButton(
+                                      label: 'Add to home screen',
+                                      icon: Icons.add_to_home_screen,
+                                      expand: true,
+                                      onPressed: () =>
+                                          addToHomeScreen(context, config),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              displayTitle,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleMedium,
+                                            ),
+                                            if (config.label != null)
+                                              Text(
+                                                design.name,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall,
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      _dragHandle(index, displayTitle),
+                                      TextButton(
+                                        onPressed: () =>
+                                            context.push('/editor/$id'),
+                                        child: const Text('Edit'),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete_outline),
+                                        tooltip: 'Remove $displayTitle',
+                                        onPressed: () =>
+                                            _remove(context, index, id),
+                                      ),
+                                      _moreMenu(
+                                        context,
+                                        index,
+                                        id,
+                                        config,
+                                        displayTitle,
                                       ),
                                     ],
                                   ),
-                                ),
-                                if (!kIsWeb)
-                                  IconButton(
-                                    icon: const Icon(Icons.add_to_home_screen),
-                                    tooltip: 'Add $displayTitle to home screen',
-                                    onPressed: () =>
-                                        addToHomeScreen(context, config),
-                                  ),
-                                TextButton(
-                                  onPressed: () => context.push('/editor/$id'),
-                                  child: const Text('Edit'),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete_outline),
-                                  tooltip: 'Remove $displayTitle',
-                                  onPressed: () => _remove(context, index, id),
-                                ),
-                                _moreMenu(
-                                  context,
-                                  index,
-                                  id,
-                                  config,
-                                  displayTitle,
-                                ),
-                              ],
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                WidgetPreview(
-                                  key: ValueKey('face-$id'),
-                                  design: design,
-                                  config: config,
-                                  onContentChanged: saveContent(
-                                    ref
-                                        .read(widgetConfigsProvider.notifier)
-                                        .save,
-                                    config,
-                                  ),
-                                ),
-                                if (!kIsWeb) ...[
-                                  const SizedBox(height: 12),
-                                  DepthButton(
-                                    label: 'Add to home screen',
-                                    icon: Icons.add_to_home_screen,
-                                    expand: true,
-                                    onPressed: () =>
-                                        addToHomeScreen(context, config),
-                                  ),
                                 ],
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            displayTitle,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium,
-                                          ),
-                                          if (config.label != null)
-                                            Text(
-                                              design.name,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall,
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed: () =>
-                                          context.push('/editor/$id'),
-                                      child: const Text('Edit'),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete_outline),
-                                      tooltip: 'Remove $displayTitle',
-                                      onPressed: () =>
-                                          _remove(context, index, id),
-                                    ),
-                                    _moreMenu(
-                                      context,
-                                      index,
-                                      id,
-                                      config,
-                                      displayTitle,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                              ),
+                      ),
                     ),
                   ),
                 );
@@ -219,6 +243,23 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
             ),
     );
   }
+
+  /// Immediate drag handle (48dp target). Long-pressing the card also
+  /// drags; the menu's Move up/down covers keyboard and switch users.
+  Widget _dragHandle(int index, String title) => Semantics(
+    label: 'Drag to reorder $title',
+    child: Tooltip(
+      message: 'Drag to reorder $title',
+      child: ReorderableDragStartListener(
+        index: index,
+        child: const SizedBox(
+          width: 48,
+          height: 48,
+          child: Icon(Icons.drag_handle),
+        ),
+      ),
+    ),
+  );
 
   Widget _moreMenu(
     BuildContext context,
@@ -230,6 +271,22 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
     tooltip: 'More for $title',
     onSelected: (action) => action(),
     itemBuilder: (_) => [
+      PopupMenuItem(
+        enabled: index > 0,
+        value: () => ref.read(myWidgetsProvider.notifier).moveBy(index, -1),
+        child: const ListTile(
+          leading: Icon(Icons.arrow_upward),
+          title: Text('Move up'),
+        ),
+      ),
+      PopupMenuItem(
+        enabled: index < ref.read(myWidgetsProvider).length - 1,
+        value: () => ref.read(myWidgetsProvider.notifier).moveBy(index, 1),
+        child: const ListTile(
+          leading: Icon(Icons.arrow_downward),
+          title: Text('Move down'),
+        ),
+      ),
       PopupMenuItem(
         value: () => _duplicate(index, config, title),
         child: const ListTile(
