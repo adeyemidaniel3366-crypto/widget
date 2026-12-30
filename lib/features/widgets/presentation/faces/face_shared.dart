@@ -7,26 +7,50 @@ import '../../../../core/platform/local_image.dart';
 import '../../../../core/theme/appearance.dart';
 import '../../domain/widget_content.dart';
 
+// The parts every preview is made of. They copy CatalogWidget.kt, which
+// draws the same widgets on the home screen: change both together.
+// preview_match_test.dart compares the two.
+
 /// Called with the full updated content map whenever the user
-/// interacts with a face (ticks a task, flips a toggle, checks in…).
+/// interacts with a face (ticks a task, checks in…).
 typedef ContentChanged = void Function(ContentMap content);
 
 typedef FaceUpdate = void Function(ContentMap patch);
 
-TextStyle faceStyle(
-  Color color,
-  double size, [
-  FontWeight w = FontWeight.w700,
-  List<FontFeature>? features,
-]) => TextStyle(
-  color: color,
-  fontSize: size,
-  fontWeight: w,
-  height: 1.1,
-  fontFeatures: features,
-);
+/// Room each size has on a home screen, in dp. The home-screen tests
+/// draw the widgets at the same sizes.
+Size homeScreenSize(String size) => switch (size) {
+  '2x2' => const Size(168, 168),
+  '4x4' => const Size(352, 352),
+  '4x1' => const Size(352, 64),
+  _ => const Size(352, 168),
+};
 
-Color onColor(Color bg) => readableOn(bg);
+/// What one face is drawn from: its content, colours and room.
+class Face {
+  const Face({
+    required this.content,
+    required this.fg,
+    required this.accent,
+    required this.size,
+  });
+
+  final ContentMap content;
+  final Color fg;
+  final Color accent;
+  final String size;
+
+  bool get wide => size != '2x2';
+  bool get tall => size == '4x4';
+  Color get muted => fg.withValues(alpha: 0.72);
+
+  /// Faint panel or track behind something.
+  Color get tint => fg.withValues(alpha: 0.1);
+
+  /// Text and ticks drawn on the accent colour.
+  Color get onAccent => readableOn(accent);
+  Color get ink => accentInk(accent, fg);
+}
 
 /// [accent] as text: darkened on light cards until it is readable, so
 /// amber on white is not a faint smudge. [fg] says which kind it is.
@@ -39,64 +63,376 @@ Color accentInk(Color accent, Color fg) {
   return ink;
 }
 
-/// Small rounded label, e.g. the date above the clock.
-class FacePill extends StatelessWidget {
-  const FacePill(this.text, {super.key, required this.fg, required this.tint});
+/// One text of a widget.
+class Line extends StatelessWidget {
+  const Line(
+    this.text,
+    this.color,
+    this.size, {
+    super.key,
+    this.weight = FontWeight.w700,
+    this.maxLines = 1,
+    this.align,
+    this.clock = false,
+    this.italic = false,
+    this.struck = false,
+    this.family,
+  });
+
   final String text;
-  final Color fg;
-  final Color tint;
+  final Color color;
+  final double size;
+  final FontWeight weight;
+  final int maxLines;
+  final TextAlign? align;
+
+  /// Clocks sit tight; other Android text has a little air around it.
+  final bool clock;
+  final bool italic;
+  final bool struck;
+  final String? family;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(
-      color: tint.withValues(alpha: 0.2),
-      borderRadius: BorderRadius.circular(99),
-    ),
-    child: Text(
+  Widget build(BuildContext context) {
+    final line = Text(
       text,
-      maxLines: 1,
+      maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
-      style: faceStyle(fg, 12, FontWeight.w800),
+      textAlign: align,
+      style: TextStyle(
+        color: color,
+        fontSize: size,
+        fontWeight: weight,
+        fontStyle: italic ? FontStyle.italic : null,
+        fontFamily: family,
+        decoration: struck ? TextDecoration.lineThrough : null,
+        decorationColor: color,
+      ),
+    );
+    if (clock) return line;
+    final sp = MediaQuery.textScalerOf(context).scale(size);
+    return Padding(
+      padding: EdgeInsets.only(top: sp * 0.128, bottom: sp * 0.027),
+      child: line,
+    );
+  }
+}
+
+/// Text as large as its space allows.
+class FillText extends StatelessWidget {
+  const FillText(this.text, this.color, {super.key});
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.expand(
+    child: FittedBox(
+      child: Text(
+        text,
+        maxLines: 1,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          color: color,
+          fontSize: 100,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     ),
   );
 }
 
-/// The scalloped shape around one highlighted value.
-ShapeDecoration cookieShape(Color color) => ShapeDecoration(
-  color: color,
-  shape: const StarBorder(
-    points: 9,
-    innerRadiusRatio: 0.84,
-    pointRounding: 0.5,
-    valleyRounding: 0.5,
-  ),
-);
-
-/// Thick rounded progress line used by several faces.
-class FaceBar extends StatelessWidget {
-  const FaceBar({
+/// Fills the card. Like Android, cuts off what does not fit, which only
+/// happens with very large system text.
+class Fill extends StatelessWidget {
+  const Fill({
     super.key,
-    required this.value,
-    required this.color,
-    required this.fg,
-    this.height = 8,
+    this.alignment = Alignment.centerLeft,
+    required this.child,
   });
+  final Alignment alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: OverflowBox(
+      alignment: alignment,
+      minHeight: 0,
+      maxHeight: double.infinity,
+      child: child,
+    ),
+  );
+}
+
+/// [Fill] with things under each other, starting at the left.
+class FillColumn extends StatelessWidget {
+  const FillColumn({
+    super.key,
+    this.alignment = Alignment.centerLeft,
+    this.centred = false,
+    required this.children,
+  });
+  final Alignment alignment;
+  final bool centred;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Fill(
+    alignment: alignment,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: centred
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: children,
+    ),
+  );
+}
+
+/// A part of a widget that does something when tapped.
+class Tappable extends StatelessWidget {
+  const Tappable({super.key, required this.onTap, required this.child});
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => onTap == null
+      ? child
+      : Semantics(
+          button: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: child,
+          ),
+        );
+}
+
+/// A round button that is big enough to hit.
+class RoundButton extends StatelessWidget {
+  const RoundButton(
+    this.icon,
+    this.label,
+    this.f, {
+    super.key,
+    required this.onTap,
+    this.filled = false,
+    this.size = 44,
+  });
+  final IconData icon;
+  final String label;
+  final Face f;
+  final VoidCallback onTap;
+  final bool filled;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    child: Material(
+      color: filled ? f.accent : f.tint,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: size,
+          child: Icon(icon, size: 24, color: filled ? f.onAccent : f.fg),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Icon, headline and one line of help: nothing to show yet.
+class Prompt extends StatelessWidget {
+  const Prompt(
+    this.f,
+    this.icon,
+    this.title,
+    this.body, {
+    super.key,
+    this.onTap,
+  });
+  final Face f;
+  final IconData icon;
+  final String title;
+  final String body;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Tappable(
+    onTap: onTap,
+    child: FillColumn(
+      children: [
+        Icon(icon, size: 28, color: f.accent),
+        const SizedBox(height: 8),
+        Line(title, f.fg, 15, maxLines: 2),
+        const SizedBox(height: 2),
+        Line(body, f.muted, 12, weight: FontWeight.w500, maxLines: 2),
+      ],
+    ),
+  );
+}
+
+/// Four in a row, or a square of four on a small widget.
+class Tiles<T> extends StatelessWidget {
+  const Tiles(
+    this.f,
+    this.all, {
+    super.key,
+    required this.tile,
+    this.below = const [],
+  });
+  final Face f;
+  final List<T> all;
+  final Widget Function(T item) tile;
+  final List<Widget> below;
+
+  @override
+  Widget build(BuildContext context) {
+    final across = f.wide ? 4 : 2;
+    final shown = all.take(across * (f.tall || !f.wide ? 2 : 1)).toList();
+    final rows = (shown.length / across).ceil();
+    return FillColumn(
+      children: [
+        for (var row = 0; row < rows; row++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = row * across; i < (row + 1) * across; i++)
+                  if (i < shown.length)
+                    Expanded(
+                      child: Center(heightFactor: 1, child: tile(shown[i])),
+                    )
+                  // A short last row lines up with the one above.
+                  else if (rows > 1)
+                    const Spacer(),
+              ],
+            ),
+          ),
+        ...below,
+      ],
+    );
+  }
+}
+
+/// The name under a tile. Small widgets only have room for the icon.
+class NamedTile extends StatelessWidget {
+  const NamedTile(
+    this.f,
+    this.name, {
+    super.key,
+    required this.onTap,
+    required this.child,
+  });
+  final Face f;
+  final String name;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: f.wide ? null : name,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Column(
+        children: [
+          child,
+          if (f.wide) ...[const SizedBox(height: 4), Line(name, f.fg, 12)],
+        ],
+      ),
+    ),
+  );
+}
+
+/// Thick rounded progress line.
+class FaceBar extends StatelessWidget {
+  const FaceBar(this.f, this.value, {super.key});
+  final Face f;
   final double value;
-  final Color color;
-  final Color fg;
-  final double height;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(99),
-    child: LinearProgressIndicator(
-      value: value.clamp(0.0, 1.0),
-      minHeight: height,
-      backgroundColor: fg.withValues(alpha: 0.12),
-      color: color,
+    borderRadius: BorderRadius.circular(4),
+    child: SizedBox(
+      height: 8,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: f.tint),
+          FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: value.clamp(0.0, 1.0),
+            child: ColoredBox(color: f.accent),
+          ),
+        ],
+      ),
     ),
   );
+}
+
+/// Progress ring with something inside.
+class Ring extends StatelessWidget {
+  const Ring(
+    this.f,
+    this.fraction,
+    this.side, {
+    super.key,
+    this.stroke = 0.11,
+    this.inset = 0.055 + 1 / 240,
+    required this.child,
+  });
+  final Face f;
+  final double fraction;
+  final double side;
+
+  /// Line width and its distance from the edge, as parts of [side].
+  final double stroke;
+  final double inset;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: side,
+    child: CustomPaint(
+      painter: _RingPainter(fraction, f.accent, stroke, inset),
+      child: Center(child: child),
+    ),
+  );
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.fraction, this.color, this.stroke, this.inset);
+  final double fraction;
+  final Color color;
+  final double stroke;
+  final double inset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * stroke
+      ..strokeCap = StrokeCap.round;
+    final box = (Offset.zero & size).deflate(size.width * inset);
+    canvas.drawOval(box, line..color = color.withValues(alpha: 0.24));
+    if (fraction <= 0) return;
+    canvas.drawArc(
+      box,
+      -math.pi / 2,
+      math.pi * 2 * fraction.clamp(0.01, 1),
+      false,
+      line..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.fraction != fraction || old.color != color;
 }
 
 const dayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -123,160 +459,7 @@ const monthLong = [
   'November',
   'December',
 ];
-
-/// Standardised 10sp muted footnote for sample or user-entered values.
-class SampleFootnote extends StatelessWidget {
-  const SampleFootnote(this.text, {super.key, required this.color});
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-    style: faceStyle(color, 10, FontWeight.w600),
-  );
-}
-
-/// What a device-fed face shows until the phone can answer: what is
-/// missing and, where it can be fixed, one button to fix it.
-class ConnectFace extends StatelessWidget {
-  const ConnectFace({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.fg,
-    required this.accent,
-    required this.muted,
-    required this.size,
-    this.action,
-    this.onAction,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final Color fg;
-  final Color accent;
-  final Color muted;
-  final String size;
-  final String? action;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final small = size == '2x2';
-    final button = action == null || onAction == null
-        ? null
-        : FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: accent,
-              foregroundColor: onColor(accent),
-              elevation: 0,
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              shape: const StadiumBorder(),
-            ),
-            onPressed: onAction,
-            child: Text(action!, maxLines: 1, overflow: TextOverflow.ellipsis),
-          );
-    final badge = Container(
-      width: small ? 40 : 52,
-      height: small ? 40 : 52,
-      decoration: BoxDecoration(
-        color: fg.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(small ? 13 : 17),
-      ),
-      child: Icon(icon, color: fg, size: small ? 21 : 26),
-    );
-    final text = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: faceStyle(fg, small ? 14 : 17, FontWeight.w800),
-        ),
-        if (!small || button == null) ...[
-          const SizedBox(height: 4),
-          Text(
-            body,
-            maxLines: small ? 3 : 2,
-            overflow: TextOverflow.ellipsis,
-            style: faceStyle(muted, 12, FontWeight.w600).copyWith(height: 1.25),
-          ),
-        ],
-      ],
-    );
-    if (small) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          badge,
-          Flexible(child: text),
-          ?button,
-        ],
-      );
-    }
-    return Row(
-      children: [
-        badge,
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Flexible(child: text),
-              if (button != null) ...[const SizedBox(height: 10), button],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-IconData weatherConditionIcon(String condition, {bool isDay = true}) {
-  final c = condition.toLowerCase();
-  // No sun after dark.
-  if (!isDay && (c.contains('clear') || c.contains('partly'))) {
-    return Icons.nights_stay_outlined;
-  }
-  if (c.contains('thunder') || c.contains('storm')) {
-    return Icons.thunderstorm_outlined;
-  }
-  if (c.contains('rain') || c.contains('drizzle') || c.contains('shower')) {
-    return Icons.water_drop_outlined;
-  }
-  if (c.contains('snow') || c.contains('sleet') || c.contains('ice')) {
-    return Icons.ac_unit;
-  }
-  if (c.contains('fog') || c.contains('mist') || c.contains('haze')) {
-    return Icons.foggy;
-  }
-  if (c.contains('wind') || c.contains('breeze')) {
-    return Icons.air;
-  }
-  if (c.contains('partly') || c.contains('mostly sunny')) {
-    return Icons.wb_sunny_outlined;
-  }
-  if (c.contains('cloud') || c.contains('overcast')) {
-    return Icons.wb_cloudy_outlined;
-  }
-  if (c.contains('clear') || c.contains('sun') || c.contains('hot')) {
-    return Icons.wb_sunny;
-  }
-  if (c.contains('night')) {
-    return Icons.nights_stay_outlined;
-  }
-  return Icons.wb_cloudy_outlined;
-}
+String monthShort(DateTime d) => monthLong[d.month - 1].substring(0, 3);
 
 /// Expressive crop shapes for Photo Frame and Photo Slideshow.
 enum PhotoShape {
@@ -294,207 +477,16 @@ enum PhotoShape {
   );
 }
 
-class PhotoBox extends StatelessWidget {
-  const PhotoBox({
-    super.key,
-    required this.url,
-    required this.caption,
-    required this.gradient,
-    this.shape = PhotoShape.rounded,
-    this.edgeToEdge = false,
-  });
-
-  final String url;
-  final String caption;
-  final List<Color> gradient;
-  final PhotoShape shape;
-
-  /// Fill the card and take its corners instead of rounding again.
-  final bool edgeToEdge;
-
-  @override
-  Widget build(BuildContext context) {
-    final fallbackGrad = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradient,
-        ),
-      ),
-    );
-    final trimmedUrl = url.trim();
-    // Photos saved as links by older versions still load.
-    final isNetwork = isValidImageUrl(trimmedUrl);
-    final content = Stack(
-      fit: StackFit.expand,
-      children: [
-        if (trimmedUrl.isNotEmpty && isNetwork)
-          CachedNetworkImage(
-            imageUrl: trimmedUrl,
-            fit: BoxFit.cover,
-            memCacheWidth: 800,
-            placeholder: (_, _) => fallbackGrad,
-            errorWidget: (_, _, _) => DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: gradient),
-              ),
-              child: const Center(
-                child: Icon(Icons.broken_image_outlined, color: Colors.white70),
-              ),
-            ),
-          )
-        else if (trimmedUrl.isNotEmpty)
-          buildLocalImage(trimmedUrl, fallback: fallbackGrad)
-        else
-          fallbackGrad,
-        if (caption.isNotEmpty)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0x88000000)],
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
-                child: Text(
-                  caption,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: shape == PhotoShape.circle
-                      ? TextAlign.center
-                      : TextAlign.start,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    shadows: [Shadow(color: Color(0x88000000), blurRadius: 8)],
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-
-    return switch (shape) {
-      PhotoShape.circle => Center(
-        child: AspectRatio(aspectRatio: 1, child: ClipOval(child: content)),
-      ),
-      PhotoShape.arch => ClipPath(clipper: _ArchClipper(), child: content),
-      PhotoShape.squircle => ClipRRect(
-        borderRadius: BorderRadius.circular(32),
-        child: content,
-      ),
-      PhotoShape.rounded => ClipRRect(
-        borderRadius: BorderRadius.circular(edgeToEdge ? 0 : 18),
-        child: content,
-      ),
-    };
-  }
-}
-
-class _ArchClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final r = size.width / 2;
-    return Path()
-      ..moveTo(0, size.height)
-      ..lineTo(0, r.clamp(0, size.height))
-      ..arcToPoint(
-        Offset(size.width, r.clamp(0, size.height)),
-        radius: Radius.circular(r),
-      )
-      ..lineTo(size.width, size.height)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
-}
-
-class Ring extends StatelessWidget {
-  const Ring({
-    super.key,
-    required this.fraction,
-    required this.color,
-    required this.track,
-    required this.label,
-    required this.fg,
-    this.labelSize = 18,
-    this.size = 86,
-    this.icon,
-  });
-
-  final double fraction;
-  final Color color;
-  final Color track;
-  final String label;
-  final Color fg;
-  final double labelSize;
-  final double size;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(
-        painter: RingPainter(fraction, color, track),
-        child: Center(
-          child: icon != null
-              ? Icon(icon, color: fg, size: size * 0.42)
-              : Text(
-                  label,
-                  style: TextStyle(
-                    color: fg,
-                    fontWeight: FontWeight.w800,
-                    fontSize: labelSize,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-class RingPainter extends CustomPainter {
-  RingPainter(this.fraction, this.color, this.track);
-  final double fraction;
-  final Color color;
-  final Color track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width < 60 ? 6 : 10
-      ..strokeCap = StrokeCap.round;
-    final rect = Offset.zero & size;
-    canvas.drawArc(
-      rect.deflate(6),
-      0,
-      math.pi * 2,
-      false,
-      stroke..color = track,
-    );
-    canvas.drawArc(
-      rect.deflate(6),
-      -math.pi / 2,
-      math.pi * 2 * fraction.clamp(0, 1),
-      false,
-      stroke..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(RingPainter old) =>
-      old.fraction != fraction || old.color != color || old.track != track;
+/// A chosen photo, filling its box. Older versions could save a link.
+Widget photoImage(String url) {
+  const blank = ColoredBox(color: Color(0xFF3A3834));
+  return isValidImageUrl(url)
+      ? CachedNetworkImage(
+          imageUrl: url.trim(),
+          fit: BoxFit.cover,
+          memCacheWidth: 800,
+          placeholder: (_, _) => blank,
+          errorWidget: (_, _, _) => blank,
+        )
+      : buildLocalImage(url.trim(), fallback: blank);
 }

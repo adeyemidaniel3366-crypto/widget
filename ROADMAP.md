@@ -13,7 +13,7 @@ complementing the phase plan here.
 |---|---|
 | Gallery / editor / My Widgets / settings / onboarding | ✅ functional in app + web preview |
 | 25 widgets, in the app and on the home screen | ✅ on-device verification pending |
-| Wallpapers | ✅ Pixabay photos and videos, key built in; download flag off (licence) |
+| Wallpapers | ✅ Pixabay photos and videos, key built in; download and set as wallpaper |
 | Weather | User-entered values, labelled; provider undecided (Phase 4) |
 | Local storage | SharedPreferences behind an interface, schema v2 (drift planned) |
 | Release signing / application ID | Template defaults — owner decisions (Phase 5) |
@@ -41,6 +41,9 @@ in the key and an Android configuration screen.
 4. Add it to `HomeScreenWidgetsTest.kt` and render its picture with
    `WIDGET_PREVIEWS` (see that file). `app_test.dart` fails until the
    catalogue, manifest, info file and picture agree.
+5. Make the Dart face match that picture. `PREVIEW_SHOTS=<dir> flutter
+   test test/preview_match_test.dart` draws every face and prints how
+   far off each one is, in percent.
 
 ## Phase 4 — data providers (owner decisions)
 

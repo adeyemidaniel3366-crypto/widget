@@ -10,6 +10,7 @@ import '../../../app/providers.dart';
 import '../../../app/top_bar.dart';
 import '../data/pixabay_source.dart';
 import '../domain/wallpaper.dart';
+import 'wallpaper_actions.dart';
 import 'wallpaper_video.dart';
 
 class WallpapersScreen extends ConsumerStatefulWidget {
@@ -327,8 +328,9 @@ class WallpaperDetailScreen extends ConsumerWidget {
           if (item.isVideo)
             WallpaperVideo(item: item)
           else
-            AspectRatio(
-              aspectRatio: 0.55,
+            // Leaves room for the buttons below without scrolling.
+            SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.6,
               child: CachedNetworkImage(
                 imageUrl: item.imageUrl,
                 fit: BoxFit.cover,
@@ -344,6 +346,8 @@ class WallpaperDetailScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                WallpaperActions(item: item),
+                const SizedBox(height: 20),
                 Text(item.tags, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 // Contributor + source link on the detail screen.
@@ -355,31 +359,6 @@ class WallpaperDetailScreen extends ConsumerWidget {
                   item.pageUrl,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 20),
-                if (kWallpaperDownloadEnabled) ...[
-                  FilledButton.icon(
-                    onPressed: null,
-                    icon: const Icon(Icons.download),
-                    label: const Text('Download (flag on — wiring next phase)'),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: null,
-                    icon: const Icon(Icons.wallpaper),
-                    label: const Text(
-                      'Set as wallpaper (flag on — wiring next phase)',
-                    ),
-                  ),
-                ] else
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                        'Download and set-wallpaper are turned off until written '
-                        'Pixabay permission is confirmed. Browsing and favourites work now.',
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -395,7 +374,7 @@ class FavouritesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final favourites = ref.watch(favouritesProvider);
     return Scaffold(
-      appBar: const AppTopBar(title: 'Favourites & downloads'),
+      appBar: const AppTopBar(title: 'Favourites'),
       body: favourites.isEmpty
           ? Center(
               child: Padding(
@@ -407,8 +386,7 @@ class FavouritesScreen extends ConsumerWidget {
                     const SizedBox(height: 14),
                     const Text(
                       'No favourites yet. Heart a wallpaper and its credit '
-                      'will be kept here. Downloaded images are stored as '
-                      'files on your device, never as expiring links.',
+                      'will be kept here.',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),

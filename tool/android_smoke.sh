@@ -57,12 +57,14 @@ for n in ET.parse('smoke/ui.xml').iter('node'):
 
 # Flutter publishes its labels to the accessibility tree, which
 # uiautomator can read; tap the middle of the first match.
+# With a second argument, a label that only starts like that will do.
+# "EditText" finds a text field: its hint is not in the dump.
 tap() {
   local xy=""
   for _ in 1 2 3 4 5; do
     dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
     dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
-    xy=$(python3 - "$1" <<'PY'
+    xy=$(python3 - "$@" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 want = sys.argv[1]
 try:
@@ -70,8 +72,9 @@ try:
 except Exception:
     sys.exit()
 for n in nodes:
-    label = n.get('content-desc') or n.get('text') or ''
-    if label == want or label.startswith((want + '\n', want + '. ')):
+    label = n.get('content-desc') or n.get('text') or n.get('hint') or ''
+    if n.get('class', '').endswith('.' + want) or label == want or label.startswith((want + '\n', want + '. ')) or (
+            len(sys.argv) > 2 and label.startswith(want)):
         a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
         print((a + c) // 2, (b + d) // 2)
         break
@@ -122,6 +125,60 @@ shot 6-video-playing
 alive "playing a video"
 dev shell input keyevent KEYCODE_BACK
 sleep 2
+
+# A public domain photo is saved and set by the app itself. This search
+# starts with one from 2013.
+front() { dev shell dumpsys activity activities | grep -m1 -i "topResumedActivity"; }
+wallpaper_id() { dev shell dumpsys wallpaper | tr -d '\r' | grep -o "id=[0-9]*" | head -1; }
+tap "Photos"
+tap "EditText"
+dev shell input text "typewriter%santique"
+dev shell input keyevent KEYCODE_ENTER
+sleep 8
+shot 6a-search
+tap "Wallpaper by" prefix
+sleep 5
+shot 6b-public-domain
+tap "Download"
+sleep 6
+saved=$(dev shell ls "/sdcard/Pictures/Material\ 0" | tr -d '\r')
+echo "saved: $saved"
+[[ $saved == *pixabay-*.jpg* ]] || fail "the photo was not saved"
+before=$(wallpaper_id)
+tap "Set as wallpaper"
+tap "Both"
+sleep 8
+shot 6c-after-setting
+echo "wallpaper $before -> $(wallpaper_id)"
+[ "$(wallpaper_id)" != "$before" ] || fail "the wallpaper did not change"
+
+# Any other photo is downloaded on Pixabay, then set from the gallery.
+dev shell am force-stop "$pkg"
+dev shell am start -W -n "$pkg/.MainActivity"
+sleep 8
+tap "Wallpapers"
+sleep 4
+tap "Wallpaper by" prefix
+sleep 4
+shot 6d-newer-photo
+tap "Download from Pixabay"
+echo "browser: $(front)"
+front | grep -q "$pkg" && fail "Pixabay did not open"
+dev shell am start -n "$pkg/.MainActivity"
+sleep 4
+before=$(wallpaper_id)
+tap "Set as wallpaper"
+sleep 4
+shot 6e-picker
+tap "Photo taken" prefix
+sleep 3
+tap "Home screen"
+sleep 8
+echo "wallpaper $before -> $(wallpaper_id)"
+[ "$(wallpaper_id)" != "$before" ] || fail "the picked wallpaper was not set"
+dev shell am force-stop "$pkg"
+dev shell am start -W -n "$pkg/.MainActivity"
+sleep 8
 tap "My widgets"
 tap "Settings"
 shot 6-settings

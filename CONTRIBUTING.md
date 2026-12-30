@@ -8,8 +8,9 @@ Thanks for helping improve Widget.
   `package:flutter/material.dart` (material_3_expressive requires it).
 - **No secrets:** never commit keystores, tokens or further API keys. The
   built-in Pixabay key is the owner's one exception. See README.
-- **Licence gate:** download/set-wallpaper stays feature-flagged off
-  until written Pixabay permission is confirmed. Do not enable it.
+- **Licence gate:** the app saves or sets only public domain photos
+  itself; the rest are downloaded on Pixabay. Do not widen that without
+  Pixabay's written permission. See README.
 - **Every design is a home-screen widget:** follow "How to add a widget"
   in ROADMAP.md, or it will not show up in the phone's widget list.
 - **Appearance spec:** White is exact `#FFFFFF`, OLED is exact

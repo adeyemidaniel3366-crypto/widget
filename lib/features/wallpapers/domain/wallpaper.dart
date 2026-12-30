@@ -12,6 +12,7 @@ class WallpaperItem {
     required this.width,
     required this.height,
     this.videoUrl = '',
+    this.publicDomain = false,
   });
 
   final String id;
@@ -30,6 +31,10 @@ class WallpaperItem {
 
   /// The clip to play, or '' for a photo.
   final String videoUrl;
+
+  /// Free for any use, so the app itself may save it or set it as the
+  /// wallpaper. See [isPublicDomainUpload].
+  final bool publicDomain;
   bool get isVideo => videoUrl.isNotEmpty;
 
   Map<String, Object?> toJson() => {
@@ -90,9 +95,15 @@ abstract interface class WallpaperSource {
   });
 }
 
-/// Download / set-wallpaper gate. OFF by default and in release until
-/// written Pixabay permission is confirmed. Enable for local testing
-/// with --dart-define=WALLPAPER_DOWNLOAD_ENABLED=true.
-const bool kWallpaperDownloadEnabled = bool.fromEnvironment(
-  'WALLPAPER_DOWNLOAD_ENABLED',
-);
+/// Whether the file behind [url] is old enough to be public domain.
+///
+/// Pixabay's terms (pixabay.com/service/terms) put everything published
+/// before 9 January 2019 under CC0, and do not let an app hand out newer
+/// files unchanged as wallpapers. The API gives no publishing date, but
+/// file addresses carry the upload date (`/photo/2013/10/15/`).
+/// Publishing comes some time after uploading, hence the earlier limit.
+bool isPublicDomainUpload(String url) {
+  final date = RegExp(r'/photo/(\d{4})/(\d\d)/').firstMatch(url);
+  if (date == null) return false;
+  return '${date[1]}-${date[2]}'.compareTo('2018-10') < 0;
+}

@@ -2,6 +2,7 @@
     <!-- Wallpaper images (Pixabay). No other permission is requested
          up front; widget permissions are asked only in context. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Requested only in-context when the user enables live location,
          calendar sync, or hardware step counter for a widget. -->

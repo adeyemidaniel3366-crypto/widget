@@ -28,6 +28,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.state.GlanceStateDefinition
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -99,6 +100,7 @@ class DailyQuoteWidget : GlanceAppWidget() {
             kBundledQuotes[idx]
         }
 
+        val font = config.content.optString("style", "serif")
         val size = LocalSize.current
         val tall = size.height > 180.dp
 
@@ -135,7 +137,12 @@ class DailyQuoteWidget : GlanceAppWidget() {
                         color = palette.fg,
                         fontSize = if (tall) 20.sp else 16.sp,
                         fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
+                        fontStyle = if (font == "serif") FontStyle.Italic else FontStyle.Normal,
+                        fontFamily = when (font) {
+                            "sans" -> FontFamily.SansSerif
+                            "mono" -> FontFamily.Monospace
+                            else -> FontFamily.Serif
+                        },
                     ),
                     maxLines = if (tall) 6 else 4,
                 )

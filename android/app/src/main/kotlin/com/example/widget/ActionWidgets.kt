@@ -45,6 +45,8 @@ import android.media.MediaMetadata
 import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
 import android.widget.RemoteViews
@@ -185,7 +187,7 @@ private fun Photo(f: Face, path: String, caption: String, modifier: GlanceModifi
     val picture = photo(path, shape, f.wide)
     if (picture == null) {
         Box(GlanceModifier.fillMaxSize().padding(14.dp)) {
-            Prompt(f, R.drawable.ic_w_photo_library, "Choose a photo", "Open the app to pick one.")
+            Prompt(f, R.drawable.ic_w_photo_library, "Choose a photo", "Tap to pick one.")
         }
         return
     }
@@ -263,7 +265,7 @@ class NowPlayingWidget : CatalogWidget("now_playing") {
     @Composable
     override fun Body(f: Face) {
         if (!f.context.hasNotificationAccess()) {
-            Prompt(f, R.drawable.ic_w_music_note, "Your music here", "Open the app to connect it.")
+            Prompt(f, R.drawable.ic_w_music_note, "Your music here", "Tap to connect it.")
             return
         }
         val player = f.context.mediaController()
@@ -320,7 +322,7 @@ class NowPlayingWidget : CatalogWidget("now_playing") {
 
 // --- Focus timer
 
-/** The same rules as pomodoroFinished in productivity_faces.dart. */
+/** The same rules as pomodoroFinished in action_faces.dart. */
 internal object Pomodoro {
     const val KEY = "pomodoro_config"
     const val DONE = "com.example.widget.POMODORO_DONE"
@@ -483,7 +485,7 @@ class FavouriteContactsWidget : CatalogWidget("favourite_contacts") {
         val people = f.content.optJSONArray("contacts").objects()
             .filter { it.optString("phone").isNotBlank() }
         if (people.isEmpty()) {
-            Prompt(f, R.drawable.ic_w_people, "Your favourite people", "Open the app to choose them.")
+            Prompt(f, R.drawable.ic_w_people, "Your favourite people", "Tap to choose them.")
             return
         }
         Tiles(f, people) { person ->
@@ -509,7 +511,12 @@ class FavouriteContactsWidget : CatalogWidget("favourite_contacts") {
 
 /** Four in a row, or a square of four on a small widget. */
 @Composable
-private fun <T> Tiles(f: Face, all: List<T>, tile: @Composable (T) -> Unit) {
+private fun <T> Tiles(
+    f: Face,
+    all: List<T>,
+    below: @Composable () -> Unit = {},
+    tile: @Composable (T) -> Unit,
+) {
     val across = if (f.wide) 4 else 2
     val rows = all.take(across * if (f.tall || !f.wide) 2 else 1).chunked(across)
     Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -524,6 +531,7 @@ private fun <T> Tiles(f: Face, all: List<T>, tile: @Composable (T) -> Unit) {
                 }
             }
         }
+        below()
     }
 }
 
@@ -547,7 +555,7 @@ class AppShortcutsWidget : CatalogWidget("app_shortcuts") {
             .ifEmpty { f.context.defaultApps().mapNotNull { it["packageName"] } }
         val apps = packages.take(8).mapNotNull { shortcut(f.context, it.trim()) }
         if (apps.isEmpty()) {
-            Prompt(f, R.drawable.ic_w_apps, "Your apps, one tap away", "Open the app to choose them.")
+            Prompt(f, R.drawable.ic_w_apps, "Your apps, one tap away", "Tap to choose them.")
             return
         }
         Tiles(f, apps) { app ->
@@ -623,13 +631,42 @@ class QuickTogglesWidget : CatalogWidget("quick_toggles") {
             ),
             Tile("Location", R.drawable.ic_w_location_on, open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))),
         )
-        Tiles(f, tiles) { tile ->
+        Tiles(f, tiles, below = { if (f.wide) Details(f) }) { tile ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 RoundButton(tile.icon, tile.label, f, tile.action, filled = tile.on, size = 48)
                 TileName(f, tile.label)
             }
         }
     }
+
+    /** What the phone says about itself, on widgets with the room. */
+    @Composable
+    private fun Details(f: Face) {
+        val free = StatFs(Environment.getDataDirectory().path).availableBytes
+        val chip = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else Build.HARDWARE
+        Panels(
+            f,
+            "Storage free" to "%.2fG".format(free / 1_000_000_000.0),
+            "Battery" to (readBattery(f.context).level?.let { "$it%" } ?: "—"),
+            "System" to "Android ${Build.VERSION.RELEASE}",
+        )
+        if (f.tall) Panels(f, "Phone" to Build.MODEL, "Chip" to chip)
+    }
+
+    @Composable
+    private fun Panels(f: Face, vararg panels: Pair<String, String>) =
+        Row(GlanceModifier.fillMaxWidth().padding(top = 6.dp)) {
+            panels.forEachIndexed { i, (label, value) ->
+                if (i > 0) Spacer(GlanceModifier.width(6.dp))
+                Column(
+                    GlanceModifier.defaultWeight().cornerRadius(14.dp).background(f.palette.tint)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Line(label, f.palette.muted, 10)
+                    Line(value, f.palette.fg, 13)
+                }
+            }
+        }
 }
 
 class SearchBarWidgetReceiver : CatalogWidgetReceiver<SearchBarWidget>(SearchBarWidget())
@@ -678,6 +715,7 @@ class ExpenseSnapshotWidget : CatalogWidget("expense_snapshot") {
             if (date == today) day += amount
             if (date >= monday && date < monday.plusDays(7)) week += amount
         }
+        val empty = f.content.optJSONArray("expenses").objects().isEmpty()
         val budget = f.content.optDouble("weeklyBudget", 0.0)
         val money = { amount: Double ->
             f.content.optString("currency", "₦") + "%,d".format(amount.roundToInt())
@@ -687,7 +725,11 @@ class ExpenseSnapshotWidget : CatalogWidget("expense_snapshot") {
             Line(money(day), f.palette.fg, if (f.wide) 32 else 24)
             Spacer(GlanceModifier.height(6.dp))
             Line(
-                if (budget > 0) "${money(week)} of ${money(budget)} this week" else "${money(week)} this week",
+                when {
+                    empty -> "Tap to log what you spend"
+                    budget > 0 -> "${money(week)} of ${money(budget)} this week"
+                    else -> "${money(week)} this week"
+                },
                 f.palette.muted,
                 12,
                 maxLines = 2,
@@ -720,7 +762,7 @@ class StepsActivityWidget : CatalogWidget("steps_activity") {
                 f,
                 R.drawable.ic_w_directions_walk,
                 if (asked) "No steps yet" else "Your steps today",
-                if (asked) "They appear once you start walking." else "Open the app to connect them.",
+                if (asked) "They appear once you start walking." else "Tap to connect them.",
             )
             return
         }

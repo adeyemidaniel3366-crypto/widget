@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
@@ -14,54 +13,38 @@ import '../domain/widget_config.dart';
 import '../domain/widget_content.dart';
 import 'device_pickers.dart';
 import 'device_sources.dart';
-import 'faces/clock_faces.dart';
+import 'face_actions.dart';
+import 'faces/action_faces.dart';
 import 'faces/face_shared.dart';
-import 'faces/glance_faces.dart';
-import 'faces/media_faces.dart';
-import 'faces/productivity_faces.dart';
-import 'faces/sky.dart';
-import 'faces/system_faces.dart';
-import 'faces/wellbeing_faces.dart';
+import 'faces/note_faces.dart';
+import 'faces/time_faces.dart';
 
 export 'faces/face_shared.dart' show ContentChanged, PhotoShape;
 
-/// The face a widget has on a home screen — live and interactive.
+/// What a widget shows on the home screen, drawn the same way, and live:
+/// taps on it work here too.
 /// Content comes from the editor inputs in [WidgetConfig.content].
 Widget buildWidgetFace({
   required WidgetDesign design,
   required WidgetConfig config,
   required Color fg,
   required Color accent,
-  required bool onLight,
-  bool contentColour = false,
+  required String size,
   ContentChanged? onContentChanged,
 }) => _FaceHost(
   design: design,
   config: config,
   fg: fg,
   accent: accent,
-  onLight: onLight,
-  contentColour: contentColour,
+  size: size,
   onContentChanged: onContentChanged,
 );
-
-/// Faces that own the whole card, edge to edge. [WidgetPreview] gives
-/// these no padding; [_FaceHostState._card] puts it back.
-const kEdgeToEdge = {
-  'weather_now',
-  'sun_moon',
-  'now_playing',
-  'photo_frame',
-  'photo_slideshow',
-  'pinned_note',
-};
 
 const _ticking = {
   'stacked_clock',
   'today_glance',
   'month_calendar',
   'countdown',
-  'quick_toggles',
   'world_clock',
   'pomodoro',
   'photo_slideshow',
@@ -77,19 +60,14 @@ class _FaceHost extends ConsumerStatefulWidget {
     required this.config,
     required this.fg,
     required this.accent,
-    required this.onLight,
-    required this.contentColour,
+    required this.size,
     this.onContentChanged,
   });
   final WidgetDesign design;
   final WidgetConfig config;
   final Color fg;
   final Color accent;
-  final bool onLight;
-
-  /// Whether the face may paint the card itself (a sky, an album
-  /// cover). Off when the user picked a colour or wants glass.
-  final bool contentColour;
+  final String size;
   final ContentChanged? onContentChanged;
 
   @override
@@ -253,9 +231,6 @@ class _FaceHostState extends ConsumerState<_FaceHost>
             ? const Duration(seconds: 1)
             : const Duration(seconds: 20),
       'pomodoro' => const Duration(seconds: 1),
-      'photo_slideshow' => Duration(
-        seconds: cNum(_content, 'interval', 4).round().clamp(2, 30),
-      ),
       'countdown' => const Duration(seconds: 20),
       _ => const Duration(seconds: 30),
     };
@@ -342,19 +317,6 @@ class _FaceHostState extends ConsumerState<_FaceHost>
         return;
       }
     }
-    if (id == 'photo_slideshow') {
-      if (MediaQuery.disableAnimationsOf(context)) return;
-      final count = slideshowPhotos(_content).length;
-      if (count > 1) {
-        setState(
-          () => _content = {
-            ..._content,
-            'index': (cNum(_content, 'index').toInt() + 1) % count,
-          },
-        );
-      }
-      return;
-    }
     setState(() {});
   }
 
@@ -367,326 +329,165 @@ class _FaceHostState extends ConsumerState<_FaceHost>
     return saved.isNotEmpty ? saved : _live(defaultAppsProvider) ?? const [];
   }
 
-  String _searchHint() {
-    final hint = cStr(_content, 'hint').trim();
-    // 'Search widgets…' was the default before it searched the phone.
-    return hint.isEmpty || hint == 'Search widgets…'
-        ? 'Search apps and web'
-        : hint;
+  Future<void> _toggleTorch(bool on) async {
+    final changed = await DeviceDataBridge.toggleTorch(on);
+    if (!mounted) return;
+    if (changed) {
+      ref.invalidate(deviceSystemTogglesProvider);
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('The torch works in the Android app.')),
+      );
   }
 
-  Widget _nowPlaying(Color fg, Color accent, Color muted, String size) {
+  Widget _nowPlaying(Face f) {
     final media = _live(deviceMediaProvider) ?? const DeviceMediaState();
-    final art = media.hasSession
-        ? _live(
-            deviceMediaArtProvider(
-              '${media.app}|${media.title}|${media.artist}',
-            ),
-          )
-        : null;
-    // The cover, blurred and darkened, colours the whole card.
-    final cover = widget.contentColour ? art : null;
-    return _card(
-      nowPlayingFace(
-        cover == null ? fg : Sky.ink,
-        accent,
-        cover == null ? muted : Sky.inkMuted,
-        size,
-        media: media,
-        art: art,
-        onConnect: () => _connect(DeviceAccess.media),
-        onOpenMusic: () => unawaited(_openMusic()),
-        onCommand: (command) => unawaited(_mediaCommand(command)),
-      ),
-      cover == null
-          ? null
-          : RepaintBoundary(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Oversized, so the blur's soft edge falls outside.
-                  Transform.scale(
-                    scale: 1.4,
-                    child: ImageFiltered(
-                      imageFilter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                      child: Image.memory(
-                        cover,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                  ),
-                  const ColoredBox(color: Color(0xA8000000)),
-                ],
-              ),
-            ),
-    );
-  }
-
-  Widget _card(Widget child, [Widget? background]) => Stack(
-    fit: StackFit.expand,
-    children: [
-      ?background,
-      Padding(padding: const EdgeInsets.all(14), child: child),
-    ],
-  );
-
-  /// Chosen photos fill the card; other crops and the empty state sit
-  /// inside it.
-  Widget _photo(Widget face, {required bool chosen}) =>
-      chosen && cStr(_content, 'shape', 'rounded') == 'rounded'
-      ? face
-      : _card(face);
-
-  Widget _weather(Color fg, Color accent, Color muted, String size) {
-    final place = cStr(_content, 'place');
-    final reading = _live(weatherProvider(place));
-    final sky = widget.contentColour && reading != null;
-    return _card(
-      weatherNowFace(
-        _content,
-        sky ? Sky.ink : fg,
-        sky ? Sky.sun : accent,
-        sky ? Sky.inkMuted : muted,
-        size,
-        reading: reading,
-        loading: _loading(weatherProvider(place)),
-        locationOn: _has(DeviceAccess.location),
-        onConnectLocation: () => _connect(DeviceAccess.location),
-        onRetry: _refresh,
-      ),
-      sky
-          ? DecoratedBox(
-              decoration: skyDecoration(
-                Sky.forWeather(reading.condition, isDay: reading.isDay),
+    return nowPlayingFace(
+      f,
+      media: media,
+      art: media.hasSession
+          ? _live(
+              deviceMediaArtProvider(
+                '${media.app}|${media.title}|${media.artist}',
               ),
             )
           : null,
+      onConnect: () => _connect(DeviceAccess.media),
+      onOpenMusic: () => unawaited(_openMusic()),
+      onCommand: (command) => unawaited(_mediaCommand(command)),
     );
   }
 
-  Widget _sunMoon(
-    Color fg,
-    Color accent,
-    Color muted,
-    String size,
-    DateTime now,
-  ) {
-    final place = _solarPlace();
-    final sky = widget.contentColour && place != null;
-    final there = place == null
-        ? now
-        : now.toUtc().add(Duration(minutes: (place.tz * 60).round()));
-    return _card(
-      sunMoonFace(
-        sky ? Sky.ink : fg,
-        sky ? Sky.sun : accent,
-        sky ? Sky.inkMuted : muted,
-        size,
-        now,
-        place: place,
-        locationOn: _has(DeviceAccess.location),
-        onConnectLocation: () => _connect(DeviceAccess.location),
-        onRetry: _refresh,
-      ),
-      sky
-          ? DecoratedBox(
-              decoration: skyDecoration(Sky.at(there.hour + there.minute / 60)),
-            )
-          : null,
-    );
-  }
-
-  /// Buttons on a face follow the widget's own colours, not the app's:
-  /// a dark card in a light app still gets light outlines.
-  Widget _buttons(Widget face) {
-    final fg = widget.fg;
-    final accent = widget.accent;
-    final theme = Theme.of(context);
-    return Theme(
-      data: theme.copyWith(
-        colorScheme: theme.colorScheme.copyWith(
-          primary: accent,
-          onPrimary: onColor(accent),
-          secondaryContainer: accent,
-          onSecondaryContainer: onColor(accent),
-          onSurface: fg,
-          onSurfaceVariant: fg,
-          outline: fg.withValues(alpha: 0.4),
-          outlineVariant: fg.withValues(alpha: 0.4),
-        ),
-      ),
-      child: face,
+  Widget _weather(Face f) {
+    final source = weatherProvider(cStr(_content, 'place'));
+    return weatherNowFace(
+      f,
+      reading: _live(source),
+      loading: _loading(source),
+      locationOn: _has(DeviceAccess.location),
+      onConnectLocation: () => _connect(DeviceAccess.location),
+      onRetry: _refresh,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final fg = widget.fg;
-    final accent = widget.accent;
-    final muted = fg.withValues(alpha: 0.68);
-    final size = widget.config.size;
-    final c = _content;
+    final f = Face(
+      content: _content,
+      fg: widget.fg,
+      accent: widget.accent,
+      size: widget.size,
+    );
     final now = DateTime.now();
     return switch (widget.design.id) {
-      'stacked_clock' => stackedClockFace(c, fg, accent, muted, size, now),
+      'stacked_clock' => stackedClockFace(f, now),
       'today_glance' => todayGlanceFace(
-        c,
-        fg,
-        accent,
-        muted,
-        size,
+        f,
         now,
         events: _live(deviceCalendarProvider),
         weather: _live(weatherProvider('')),
-        locationOn: _has(DeviceAccess.location),
         onConnectCalendar: () => _connect(DeviceAccess.calendar),
-        onConnectLocation: () => _connect(DeviceAccess.location),
       ),
       'month_calendar' => monthCalendarFace(
-        c,
-        fg,
-        accent,
-        muted,
-        size,
+        f,
         now,
         events: _live(deviceCalendarProvider),
         onConnectCalendar: () => _connect(DeviceAccess.calendar),
       ),
-      'weather_now' => _weather(fg, accent, muted, size),
+      'weather_now' => _weather(f),
       'battery_ring' => batteryRingFace(
-        c,
-        fg,
-        accent,
-        muted,
-        size,
+        f,
         _live(deviceInfoProvider) ?? DeviceInfo.unavailable,
       ),
-      'tasks' => tasksFace(c, fg, accent, muted, size, _update),
-      'pinned_note' => pinnedNoteFace(c, size),
-      'daily_quote' => dailyQuoteFace(c, fg, accent, muted, size, _update, now),
-      'photo_frame' => _photo(
-        photoFrameFace(c, fg, onChoose: () => unawaited(_choosePhotos())),
-        chosen: cStr(c, 'url').trim().isNotEmpty,
-      ),
-      'countdown' => countdownFace(c, fg, accent, muted, size, now),
-      'quick_toggles' => quickTogglesFace(
-        c,
-        fg,
-        accent,
-        muted,
-        widget.onLight,
-        size,
+      'tasks' => tasksFace(f, _update),
+      'pinned_note' => pinnedNoteFace(f),
+      'daily_quote' => dailyQuoteFace(
+        f,
         now,
+        onNext: () => _update({'index': cNum(_content, 'index').toInt() + 1}),
+      ),
+      'photo_frame' => photoFace(
+        f,
+        url: cStr(_content, 'url'),
+        caption: cStr(_content, 'caption'),
+        onChoose: () => unawaited(_choosePhotos()),
+      ),
+      'countdown' => countdownFace(f, now),
+      'quick_toggles' => quickTogglesFace(
+        f,
         _live(deviceInfoProvider) ?? DeviceInfo.unavailable,
-        systemToggles:
-            _live(deviceSystemTogglesProvider) ?? const DeviceSystemToggles(),
+        torch: _live(deviceSystemTogglesProvider)?.torch ?? false,
+        onTorch: () => unawaited(
+          _toggleTorch(!(_live(deviceSystemTogglesProvider)?.torch ?? false)),
+        ),
         onOpenSettings: (panel) => unawaited(_openSettings(panel)),
       ),
-      'habit_streak' => _buttons(
-        habitStreakFace(c, fg, accent, muted, size, _update, now),
-      ),
+      'habit_streak' => habitStreakFace(f, now, _update),
       'world_clock' => worldClockFace(
-        c,
-        fg,
-        accent,
-        muted,
-        size,
+        f,
         now,
         zoneOffsets: _live(zoneOffsetsProvider) ?? const {},
-        sky: widget.contentColour,
       ),
-      'pomodoro' => _buttons(pomodoroFace(c, fg, accent, muted, size, _update)),
-      'now_playing' => _nowPlaying(fg, accent, muted, size),
+      'pomodoro' => pomodoroFace(f, now, _update),
+      'now_playing' => _nowPlaying(f),
       'favourite_contacts' => favouriteContactsFace(
-        context,
-        c,
-        fg,
-        accent,
-        muted,
-        size,
+        f,
         onChoose: () => unawaited(_chooseContact()),
+        onOpen: (name, phone) => showContactSheet(context, name, phone),
       ),
       'app_shortcuts' => appShortcutsFace(
-        context,
-        fg,
-        accent,
-        muted,
-        size,
+        f,
         shown: _shortcuts(),
         onChoose: () => unawaited(_chooseApps()),
+        onOpen: (app) => unawaited(openShortcut(context, app)),
       ),
-      'expense_snapshot' => _buttons(
-        expenseSnapshotFace(context, c, fg, accent, muted, size, _update),
+      'expense_snapshot' => expenseSnapshotFace(
+        f,
+        now,
+        onAdd: () => unawaited(addExpenseDialog(context, _content, _update)),
       ),
       'steps_activity' => stepsActivityFace(
-        c,
-        fg,
-        accent,
-        muted,
-        size,
+        f,
         steps: _live(deviceStepsProvider),
         activityOn: _has(DeviceAccess.activity),
-        loading: _loading(deviceStepsProvider),
         onConnect: () => _connect(DeviceAccess.activity),
         onRetry: _refresh,
       ),
-      'sun_moon' => _sunMoon(fg, accent, muted, size, now),
-      'search_bar' => SearchFace(
-        hint: _searchHint(),
-        fg: fg,
-        accent: accent,
-        onLight: widget.onLight,
-        size: size,
-      ),
-      'photo_slideshow' => _photo(
-        photoSlideshowFace(
-          c,
-          fg,
-          _update,
-          onChoose: () => unawaited(_choosePhotos(max: kMaxSlides)),
-        ),
-        chosen: slideshowPhotos(c).isNotEmpty,
-      ),
-      'water_tracker' => waterTrackerFace(
-        c,
-        fg,
-        accent,
-        muted,
-        size,
-        _update,
+      'sun_moon' => sunMoonFace(
+        f,
         now,
+        place: _solarPlace(),
+        locationOn: _has(DeviceAccess.location),
+        onConnectLocation: () => _connect(DeviceAccess.location),
+        onRetry: _refresh,
       ),
-      'year_progress' => yearProgressFace(fg, accent, muted, size, now),
+      'search_bar' => searchBarFace(
+        f,
+        onSearch: () => showPhoneSearch(context),
+      ),
+      'photo_slideshow' => photoSlideshowFace(
+        f,
+        now,
+        _update,
+        onChoose: () => unawaited(_choosePhotos(max: kMaxSlides)),
+      ),
+      'water_tracker' => waterTrackerFace(f, now, _update),
+      'year_progress' => yearProgressFace(f, now),
       'agenda' => agendaFace(
-        fg,
-        accent,
-        muted,
-        size,
+        f,
         now,
         events: _live(deviceCalendarProvider),
         onConnect: () => _connect(DeviceAccess.calendar),
       ),
-      _ => _fallback(widget.design, fg, accent, muted),
+      _ => Prompt(
+        f,
+        widget.design.icon,
+        widget.design.name,
+        widget.design.tagline,
+      ),
     };
   }
 }
-
-Widget _fallback(WidgetDesign design, Color fg, Color accent, Color muted) =>
-    Row(
-      children: [
-        Icon(design.icon, color: accent, size: 32),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(design.name, style: faceStyle(fg, 16, FontWeight.w800)),
-              Text(design.tagline, style: faceStyle(muted, 13)),
-            ],
-          ),
-        ),
-      ],
-    );

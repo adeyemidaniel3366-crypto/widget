@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,11 +9,10 @@ import 'package:widget/features/widgets/domain/widget_catalog.dart';
 import 'package:widget/features/widgets/domain/widget_config.dart';
 import 'package:widget/features/widgets/domain/widget_content.dart';
 import 'package:widget/features/widgets/presentation/device_sources.dart';
-import 'package:widget/features/widgets/presentation/faces/clock_faces.dart';
+import 'package:widget/features/widgets/presentation/faces/action_faces.dart';
 import 'package:widget/features/widgets/presentation/faces/face_shared.dart';
-import 'package:widget/features/widgets/presentation/faces/productivity_faces.dart';
-import 'package:widget/features/widgets/presentation/faces/sky.dart';
-import 'package:widget/features/widgets/presentation/faces/system_faces.dart';
+import 'package:widget/features/widgets/presentation/faces/note_faces.dart';
+import 'package:widget/features/widgets/presentation/faces/time_faces.dart';
 import 'package:widget/features/widgets/presentation/widget_preview.dart';
 
 DetailedWeatherReading _weather({bool isDay = true}) => DetailedWeatherReading(
@@ -67,23 +68,6 @@ Future<void> _show(
 }
 
 void main() {
-  test('white text is readable on every sky', () {
-    for (final sky in Sky.all) {
-      for (final stop in sky) {
-        for (final ink in [Sky.ink, Sky.inkMuted]) {
-          expect(
-            contrastRatio(
-              Color.alphaBlend(ink, stop).toARGB32(),
-              stop.toARGB32(),
-            ),
-            greaterThanOrEqualTo(4.5),
-            reason: '$ink on $stop',
-          );
-        }
-      }
-    }
-  });
-
   test('accent text is readable on white for any accent', () {
     for (final accent in const [
       Color(0xFFF0A202),
@@ -102,14 +86,9 @@ void main() {
   });
 
   test('a clear night has no sun', () {
-    expect(weatherConditionIcon('Clear sky'), Icons.wb_sunny);
-    expect(
-      weatherConditionIcon('Clear sky', isDay: false),
-      Icons.nights_stay_outlined,
-    );
-    expect(Sky.forWeather('Clear sky', isDay: false), Sky.night);
-    expect(Sky.forWeather('Partly cloudy', isDay: true), Sky.day);
-    expect(Sky.forWeather('Rain', isDay: false), Sky.rain);
+    expect(weatherIcon('Clear sky'), Icons.wb_sunny);
+    expect(weatherIcon('Clear sky', isDay: false), Icons.nights_stay);
+    expect(weatherIcon('Rain', isDay: false), Icons.water_drop);
     expect(
       DetailedWeatherReading.fromJson(_weather(isDay: false).toJson())!.isDay,
       isFalse,
@@ -122,17 +101,40 @@ void main() {
       cityDifference(DateTime.utc(2026, 12, 29, 22, 30), now),
       'Same time',
     );
-    expect(cityDifference(DateTime.utc(2026, 12, 29, 17, 30), now), '−5h');
     expect(
-      cityDifference(DateTime.utc(2026, 12, 30, 4), now),
-      '+5:30, tomorrow',
+      cityDifference(DateTime.utc(2026, 12, 29, 17, 30), now),
+      '5h behind',
     );
+    expect(cityDifference(DateTime.utc(2026, 12, 30, 4), now), '5h 30m ahead');
+  });
+
+  test('weeks are numbered the ISO way', () {
+    expect(weekOfYear(DateTime(2026, 12, 30)), 53);
+    expect(weekOfYear(DateTime(2027, 1, 3)), 53);
+    expect(weekOfYear(DateTime(2027, 1, 4)), 1);
+  });
+
+  // The app shows a widget at the size Android will place it.
+  test('the first size is the one Android places', () {
+    for (final design in kWidgetCatalog) {
+      final info = File(
+        'android/app/src/main/res/xml/${design.id}_widget_info.xml',
+      ).readAsStringSync();
+      String cells(String side) =>
+          RegExp('targetCell$side="(\\d)"').firstMatch(info)!.group(1)!;
+      expect(
+        design.sizes.first,
+        '${cells('Width')}x${cells('Height')}',
+        reason: design.id,
+      );
+      expect(WidgetConfig(widgetId: design.id).size, design.sizes.first);
+    }
   });
 
   test('battery time reads as hours', () {
-    expect(durationLabel(45), '45 min');
-    expect(durationLabel(120), '2 h');
-    expect(durationLabel(125), '2 h 5 min');
+    expect(durationLabel(45), '45m');
+    expect(durationLabel(120), '2h');
+    expect(durationLabel(125), '2h 5m');
   });
 
   test('pomodoro alternates focus and breaks, longer after four', () {
@@ -148,16 +150,26 @@ void main() {
 
     final fourth = pomodoroFinished({'minutes': 25, 'sessions': 3});
     expect(fourth['remaining'], 15 * 60);
-    expect(pomodoroDots(4, onBreak: true), 4);
-    expect(pomodoroDots(4, onBreak: false), 0);
-    expect(pomodoroDots(5, onBreak: false), 1);
   });
 
   testWidgets('restyled faces fit every size, long text and large text', (
     tester,
   ) async {
     const busy = <String, ContentMap>{
-      'pinned_note': {},
+      'pinned_note': {
+        'textSize': 'large',
+        'body': 'A long note that goes on and on, and then some more',
+      },
+      'tasks': {},
+      'now_playing': {},
+      'app_shortcuts': {},
+      'steps_activity': {},
+      'water_tracker': {},
+      'year_progress': {},
+      'agenda': {},
+      'daily_quote': {'index': 2},
+      'search_bar': {},
+      'photo_frame': {},
       'weather_now': {},
       'today_glance': {},
       'stacked_clock': {'hour24': false, 'showWeek': true},
@@ -215,10 +227,10 @@ void main() {
 
   testWidgets('new widgets do not open on a zero', (tester) async {
     await _show(tester, 'habit_streak', '4x2');
-    expect(find.text('Day 1 starts today'), findsOneWidget);
+    expect(find.text('Start today'), findsOneWidget);
     expect(find.textContaining('0 day'), findsNothing);
     await _show(tester, 'expense_snapshot', '4x2');
-    expect(find.text('Tap + to log what you spend'), findsOneWidget);
+    expect(find.text('Tap to log what you spend'), findsOneWidget);
     await _show(
       tester,
       'countdown',
@@ -229,7 +241,7 @@ void main() {
             .toIso8601String(),
       },
     );
-    expect(find.text('day to go'), findsOneWidget);
+    expect(find.text('1 day to go'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -6,6 +6,26 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
+### Added
+- Download photos, and set one as your home screen, lock screen or both.
+  Public domain photos are saved by the app; the others open on Pixabay,
+  where the download is free, and are then set from your gallery.
+- Countdown shows how much of the wait is over when it has a start date.
+- Quick Toggles shows free storage, battery and system on the home screen.
+
+### Changed
+- The widgets in the app now look the same as on the home screen: same
+  layout, sizes, text, icons and colours.
+- A widget starts at the size your phone places it at.
+
+### Fixed
+- The quote's font, the note's paper colour and the note's text size now
+  reach the home screen.
+- Screen readers can find and press Add on every widget card, and the
+  app's other large buttons.
+
 ## [1.5.0] - 2026-12-30
 
 ### Added

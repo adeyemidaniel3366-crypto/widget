@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/theme/appearance.dart';
+import 'widget_catalog.dart';
 
 /// Per-widget-instance customisation, edited in the widget editor and
 /// mirrored to the native widget as a JSON snapshot (home_widget
@@ -20,7 +21,7 @@ class WidgetConfig {
     this.backgroundArgb,
     double? opacity,
     this.cornerRadius = 28,
-    this.size = '4x2',
+    String? size,
     this.content = const {},
   }) : instanceId = (instanceId == null || instanceId == '')
            ? widgetId
@@ -28,6 +29,7 @@ class WidgetConfig {
        customMode = mode,
        customAccentArgb = accentArgb,
        customOpacity = opacity,
+       customSize = size,
        _appMode = kDefaultMode,
        _appAccentArgb = 0xFFF0A202;
 
@@ -40,7 +42,7 @@ class WidgetConfig {
     required this.backgroundArgb,
     required this.customOpacity,
     required this.cornerRadius,
-    required this.size,
+    required this.customSize,
     required this.content,
     required this._appMode,
     required this._appAccentArgb,
@@ -82,8 +84,14 @@ class WidgetConfig {
   /// Corner radius in dp, within the system widget radius.
   final double cornerRadius;
 
-  /// One of 2x2, 4x2, 4x4.
-  final String size;
+  /// The size to preview, or null for the one Android places.
+  final String? customSize;
+
+  /// One of the design's own sizes.
+  String get size {
+    final sizes = widgetById(widgetId).sizes;
+    return sizes.contains(customSize) ? customSize! : sizes.first;
+  }
 
   /// Widget-specific content the user typed/chose in the editor
   /// (to-do items, note text, countdown target, toggle states, …).
@@ -117,7 +125,7 @@ class WidgetConfig {
         : backgroundArgb(),
     customOpacity: opacity == null ? customOpacity : opacity(),
     cornerRadius: cornerRadius ?? this.cornerRadius,
-    size: size ?? this.size,
+    customSize: size ?? customSize,
     content: content ?? this.content,
     appMode: appMode ?? _appMode,
     appAccentArgb: appAccentArgb ?? _appAccentArgb,
@@ -162,7 +170,7 @@ class WidgetConfig {
     'background': ?backgroundArgb,
     'opacity': ?customOpacity,
     'cornerRadius': cornerRadius,
-    'size': size,
+    'size': ?customSize,
     'content': content,
   };
 
@@ -179,7 +187,7 @@ class WidgetConfig {
 
   /// Tolerant decode: corrupt or old saves degrade to defaults field
   /// by field instead of throwing (one bad entry must never wipe or
-  /// crash the whole app). Unknown sizes fall back to 4x2; non-finite
+  /// crash the whole app). Unknown sizes fall back to the first; non-finite
   /// numbers and non-JSON content values are dropped.
   factory WidgetConfig.fromJson(Map<String, Object?> json) {
     double numOr(Object? v, double fallback) =>
@@ -211,7 +219,7 @@ class WidgetConfig {
           ? opacity.toDouble().clamp(0.0, 1.0)
           : null,
       cornerRadius: numOr(json['cornerRadius'], 28).clamp(0, 40),
-      size: const {'2x2', '4x2', '4x4'}.contains(size) ? size as String : '4x2',
+      size: size is String ? size : null,
       content: sanitiseContent(json['content']),
     );
   }

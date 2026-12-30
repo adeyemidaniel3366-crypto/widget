@@ -91,7 +91,7 @@ void main() {
       for (final w in kWidgetCatalog) {
         expect(w.sizes, isNotEmpty);
         expect(
-          w.sizes.every((s) => ['2x2', '4x2', '4x4'].contains(s)),
+          w.sizes.every((s) => ['2x2', '4x2', '4x4', '4x1'].contains(s)),
           isTrue,
           reason: w.id,
         );
@@ -349,8 +349,16 @@ void main() {
       expect(service.providerName, 'Not configured');
     });
 
-    test('download flag is off by default', () {
-      expect(kWallpaperDownloadEnabled, isFalse);
+    test('only uploads from before the 2019 licence are public domain', () {
+      bool free(String date) => isPublicDomainUpload(
+        'https://cdn.pixabay.com/photo/$date/09/12/flower-195893_150.jpg',
+      );
+      expect(free('2013/10/15'), isTrue);
+      expect(free('2018/09/30'), isTrue);
+      // Uploaded before, but perhaps published after.
+      expect(free('2018/12/31'), isFalse);
+      expect(free('2026/12/18'), isFalse);
+      expect(isPublicDomainUpload(''), isFalse);
     });
 
     test('page hasMore respects 500 cap', () {
@@ -385,6 +393,9 @@ void main() {
       final p = countdownProgress(start, target, now);
       expect(p, greaterThan(0.4));
       expect(p, lessThan(0.6));
+      // No start date, no bar.
+      expect(countdownProgress(null, target, now), isNull);
+      expect(countdownProgress(target, target, now), isNull);
     });
 
     test('multi-instance WidgetConfig preserves instanceId and label', () {

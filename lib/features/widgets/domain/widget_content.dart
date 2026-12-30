@@ -104,7 +104,6 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
       'urls': <String>[],
       'captions': <String>[],
       'index': 0,
-      'interval': 4,
       'shape': 'rounded',
     },
     // [count] is for [day]; any other day starts at zero.
@@ -399,18 +398,13 @@ DateTime effectiveCountdownTarget(
   return next;
 }
 
-/// Real elapsed/total progress (0..1) when [start] is before [target].
-double countdownProgress(DateTime? start, DateTime target, DateTime now) {
-  if (!target.isAfter(now)) return 1.0;
-  if (start != null && start.isBefore(target)) {
-    final total = target.difference(start).inMinutes;
-    if (total > 0) {
-      final elapsed = now.difference(start).inMinutes.clamp(0, total);
-      return (elapsed / total).clamp(0.04, 1.0);
-    }
-  }
-  final days = target.difference(now).inDays;
-  return (1 - (days / 60)).clamp(0.05, 1.0);
+/// How much of the wait from [start] to [target] is over, or null when
+/// there is no earlier start. A sliver shows even on the first day.
+double? countdownProgress(DateTime? start, DateTime target, DateTime now) {
+  if (start == null || !start.isBefore(target)) return null;
+  final passed =
+      now.difference(start).inMinutes / target.difference(start).inMinutes;
+  return passed.clamp(0.04, 1);
 }
 
 /// Format UTC offset for a world clock city, e.g. `UTC+1` or `UTC+5:30`.

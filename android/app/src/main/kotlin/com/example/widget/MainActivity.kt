@@ -51,6 +51,7 @@ import kotlin.concurrent.thread
 class MainActivity : FlutterActivity() {
     private var pendingImageResult: MethodChannel.Result? = null
     private var pendingImageMax = 1
+    private var pendingImageSide = 1600
     private var pendingContactResult: MethodChannel.Result? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
 
@@ -149,6 +150,24 @@ class MainActivity : FlutterActivity() {
                             result.success(false)
                         }
                     }
+                    "openWebPage" -> {
+                        val url = call.argument<String>("url").orEmpty()
+                        result.success(
+                            url.startsWith("https://") && launchUriIntent(Intent.ACTION_VIEW, url),
+                        )
+                    }
+                    "savePicture" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val name = call.argument<String>("name") ?: "photo"
+                        inBackground(result) { bytes != null && savePicture(this, bytes, name) }
+                    }
+                    "setWallpaper" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val path = call.argument<String>("path")
+                        val home = call.argument<Boolean>("home") == true
+                        val lock = call.argument<Boolean>("lock") == true
+                        inBackground(result) { applyWallpaper(this, bytes, path, home, lock) }
+                    }
                     "pickImages" -> {
                         if (pendingImageResult != null) {
                             result.success(emptyList<String>())
@@ -157,6 +176,7 @@ class MainActivity : FlutterActivity() {
                         val max = (call.argument<Int>("max") ?: 1).coerceIn(1, 20)
                         pendingImageResult = result
                         pendingImageMax = max
+                        pendingImageSide = call.argument<Int>("maxSide") ?: 1600
                         if (!openGallery(max)) {
                             pendingImageResult = null
                             result.success(emptyList<String>())
@@ -320,9 +340,10 @@ class MainActivity : FlutterActivity() {
                 }
             }
             val chosen = uris.take(pendingImageMax)
+            val maxSide = pendingImageSide
             // Copying full camera photos takes a moment; keep the UI free.
             thread {
-                val paths = chosen.mapIndexedNotNull { i, uri -> importPhoto(uri, i) }
+                val paths = chosen.mapIndexedNotNull { i, uri -> importPhoto(uri, i, maxSide) }
                 runOnUiThread { callback?.success(paths) }
             }
         } else if (requestCode == pickContactRequestCode) {
@@ -394,8 +415,8 @@ class MainActivity : FlutterActivity() {
         return false
     }
 
-    /** Copies a picked photo into the app, scaled to at most 1600 px. */
-    private fun importPhoto(uri: Uri, index: Int): String? = try {
+    /** Copies a picked photo into the app, scaled to at most [maxSide] px. */
+    private fun importPhoto(uri: Uri, index: Int, maxSide: Int): String? = try {
         val dir = File(filesDir, "widget_photos").apply { mkdirs() }
         val dest = File(dir, "photo_${System.currentTimeMillis()}_$index.jpg")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -404,10 +425,10 @@ class MainActivity : FlutterActivity() {
             ) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 val longest = maxOf(info.size.width, info.size.height)
-                if (longest > 1600) {
+                if (longest > maxSide) {
                     decoder.setTargetSize(
-                        (info.size.width * 1600 / longest).coerceAtLeast(1),
-                        (info.size.height * 1600 / longest).coerceAtLeast(1),
+                        (info.size.width * maxSide / longest).coerceAtLeast(1),
+                        (info.size.height * maxSide / longest).coerceAtLeast(1),
                     )
                 }
             }

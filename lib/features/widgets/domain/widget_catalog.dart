@@ -30,6 +30,8 @@ class WidgetDesign {
   final WidgetCategory category;
   final String tagline;
   final IconData icon;
+
+  /// The one Android places first, then what it can be resized to.
   final List<String> sizes;
 
   /// Human-readable permission note, requested only when needed.
@@ -60,7 +62,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.clock,
     tagline: 'Hour over minutes, huge numerals',
     icon: Icons.schedule,
-    sizes: ['2x2', '4x2'],
+    sizes: ['4x2', '2x2'],
     permissions: 'None',
   ),
   WidgetDesign(
@@ -87,7 +89,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.glance,
     tagline: 'Temperature hero, hourly strip',
     icon: Icons.wb_sunny,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'Location, only if you use it instead of a city',
   ),
   WidgetDesign(
@@ -123,7 +125,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.glance,
     tagline: 'A typographic card a day',
     icon: Icons.format_quote,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'None',
   ),
   WidgetDesign(
@@ -139,9 +141,9 @@ const List<WidgetDesign> kWidgetCatalog = [
     id: 'countdown',
     name: 'Countdown',
     category: WidgetCategory.clock,
-    tagline: 'Days left, ring or dot grid',
+    tagline: 'Days left and how far along you are',
     icon: Icons.hourglass_bottom,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'None',
   ),
   WidgetDesign(
@@ -159,7 +161,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.wellbeing,
     tagline: 'Streak ring, one-tap check-in',
     icon: Icons.local_fire_department,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'None',
   ),
   WidgetDesign(
@@ -177,7 +179,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.productivity,
     tagline: 'Focus ring, start from the widget',
     icon: Icons.timer,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'None; it does not post notifications',
   ),
   WidgetDesign(
@@ -195,7 +197,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.glance,
     tagline: 'Call or message in a tap',
     icon: Icons.people,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'None; you choose each contact',
   ),
   WidgetDesign(
@@ -204,7 +206,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.system,
     tagline: 'Customisable app tiles',
     icon: Icons.apps,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'None; you choose the apps',
   ),
   WidgetDesign(
@@ -213,7 +215,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.wellbeing,
     tagline: 'Today and this week, stored locally',
     icon: Icons.payments,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'None',
   ),
   WidgetDesign(
@@ -222,7 +224,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.wellbeing,
     tagline: 'Step ring and active minutes',
     icon: Icons.directions_walk,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'Physical activity, only if you connect steps',
   ),
   WidgetDesign(
@@ -231,7 +233,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.glance,
     tagline: 'Sunrise arc and moon phase',
     icon: Icons.nights_stay,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'Location, only if you use it instead of a city',
   ),
   WidgetDesign(
@@ -240,7 +242,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.system,
     tagline: 'Find apps or search the web',
     icon: Icons.search,
-    sizes: ['4x2', '2x2', '4x4'],
+    sizes: ['4x1'],
     permissions: 'None',
   ),
   WidgetDesign(
@@ -249,7 +251,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.media,
     tagline: 'Rotating photos in M3E shapes',
     icon: Icons.slideshow,
-    sizes: ['2x2', '4x2', '4x4'],
+    sizes: ['4x2', '2x2', '4x4'],
     permissions: 'None; you choose the photos',
   ),
   WidgetDesign(
@@ -276,7 +278,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     category: WidgetCategory.productivity,
     tagline: 'Your next calendar events in a list',
     icon: Icons.event_note,
-    sizes: ['4x4', '4x2', '2x2'],
+    sizes: ['4x2', '4x4', '2x2'],
     permissions: 'Calendar, only if you connect your events',
   ),
 ];

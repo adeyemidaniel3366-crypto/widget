@@ -37,7 +37,8 @@ final deviceCalendarProvider = FutureProvider<List<DeviceCalendarEvent>?>((
   final now = DateTime.now();
   return DeviceDataBridge.getCalendarEvents(
     DateTime(now.year, now.month),
-    DateTime(now.year, now.month + 1, 8),
+    // The whole month, and the two weeks Agenda looks ahead.
+    DateTime(now.year, now.month + 1, 15),
   );
 });
 

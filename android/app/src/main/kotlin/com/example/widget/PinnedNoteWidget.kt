@@ -52,7 +52,7 @@ import org.json.JSONObject
  * Appearance mirrors the Flutter preview: a mode frame (custom
  * background wins, exact White/OLED colours, translucent simulated
  * with a tinted fill — Glance/RemoteViews cannot backdrop-blur)
- * holding the cream paper note face from widget_faces.dart.
+ * holding the paper note face from note_faces.dart.
  */
 class PinnedNoteWidgetReceiver : HomeWidgetGlanceWidgetReceiver<PinnedNoteWidget>() {
     override val glanceAppWidget = PinnedNoteWidget()
@@ -96,6 +96,18 @@ class PinnedNoteWidget : GlanceAppWidget() {
         val tall = size.height > 180.dp
         val title = config.content.optString("title").ifBlank { "NOTE" }.uppercase()
         val body = config.content.optString("body").ifBlank { "Tap to add your note" }
+        // The same papers and sizes as in note_faces.dart.
+        val (paper, heading, ink) = when (config.content.optString("paper")) {
+            "white" -> Triple(0xFFFFFFFF, 0xFF6B655B, 0xFF1C1B19)
+            "kraft" -> Triple(0xFFE0C49A, 0xFF5D4220, 0xFF2D1E0C)
+            "slate" -> Triple(0xFF242830, 0xFF9EA7B8, 0xFFF1F3F7)
+            else -> Triple(0xFFF6E7C1, 0xFF8A6232, 0xFF3A2A16)
+        }
+        val (small, large) = when (config.content.optString("textSize")) {
+            "small" -> 13 to 15
+            "large" -> 20 to 24
+            else -> 16 to 18
+        }
 
         Box(
             modifier = GlanceModifier
@@ -111,11 +123,10 @@ class PinnedNoteWidget : GlanceAppWidget() {
                 )
                 .padding(14.dp),
         ) {
-            // The cream paper face from widget_faces.dart (_pinnedNote).
             Box(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(Color(0xFFF6E7C1))
+                    .background(Color(paper))
                     .cornerRadius(16.dp)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 contentAlignment = Alignment.CenterStart,
@@ -124,7 +135,7 @@ class PinnedNoteWidget : GlanceAppWidget() {
                     Text(
                         title,
                         style = TextStyle(
-                            color = ColorProvider(day = Color(0xFF8A6232), night = Color(0xFF8A6232)),
+                            color = ColorProvider(day = Color(heading), night = Color(heading)),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                         ),
@@ -134,8 +145,8 @@ class PinnedNoteWidget : GlanceAppWidget() {
                     Text(
                         body,
                         style = TextStyle(
-                            color = ColorProvider(day = Color(0xFF3A2A16), night = Color(0xFF3A2A16)),
-                            fontSize = if (tall) 18.sp else 16.sp,
+                            color = ColorProvider(day = Color(ink), night = Color(ink)),
+                            fontSize = (if (tall) large else small).sp,
                             fontWeight = FontWeight.Bold,
                         ),
                         maxLines = if (tall) 6 else 4,

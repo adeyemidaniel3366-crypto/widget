@@ -204,7 +204,7 @@ void main() {
         harness(
           WidgetPreview(
             design: widgetById('quick_toggles'),
-            config: const WidgetConfig(widgetId: 'quick_toggles'),
+            config: const WidgetConfig(widgetId: 'quick_toggles', size: '4x4'),
           ),
           _androidInfo,
         ),
@@ -226,14 +226,14 @@ void main() {
         harness(
           WidgetPreview(
             design: widgetById('quick_toggles'),
-            config: const WidgetConfig(widgetId: 'quick_toggles'),
+            config: const WidgetConfig(widgetId: 'quick_toggles', size: '4x4'),
           ),
           const DeviceInfo(source: DeviceInfoSource.web),
         ),
       );
       await tester.pump();
-      expect(find.text('—%'), findsOneWidget);
-      expect(find.textContaining('Web preview'), findsWidgets);
+      // Storage, battery, system, phone and chip are all unknown.
+      expect(find.text('—'), findsNWidgets(5));
       expect(find.text('34.01G'), findsNothing);
       expect(find.text('NOTE Edge'), findsNothing);
       expect(tester.takeException(), isNull);

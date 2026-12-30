@@ -148,9 +148,12 @@ class _DepthButtonState extends State<DepthButton> {
       ),
     );
     return Semantics(
+      // Its own item for screen readers, not part of the card around it.
+      container: true,
       button: true,
       enabled: enabled,
       label: widget.label,
+      onTap: widget.onPressed,
       child: ExcludeSemantics(
         child: enabled ? button : Opacity(opacity: 0.6, child: button),
       ),
