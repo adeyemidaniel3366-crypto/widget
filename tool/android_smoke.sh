@@ -95,6 +95,45 @@ tap() {
   alive "tapping $1"
 }
 
+# Tap a label in a specific window package ("!" prefix = any other
+# package). The pin dialog and the app behind it share button
+# labels, so plain tap() can hit the wrong window's button.
+tap_pkg() {
+  local xy=""
+  for _ in 1 2 3 4 5; do
+    dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
+    xy=$(python3 - "$1" "$2" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+want, want_pkg = sys.argv[1], sys.argv[2]
+try:
+    nodes = list(ET.parse('smoke/ui.xml').iter('node'))
+except Exception:
+    sys.exit()
+for n in nodes:
+    label = n.get('content-desc') or n.get('text') or n.get('hint') or ''
+    if label != want:
+        continue
+    pkg = n.get('package', '')
+    if want_pkg.startswith('!'):
+        if pkg == want_pkg[1:]:
+            continue
+    elif pkg != want_pkg:
+        continue
+    a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
+    print((a + c) // 2, (b + d) // 2)
+    break
+PY
+)
+    [ -n "$xy" ] && break
+    sleep 2
+  done
+  [ -n "$xy" ] || fail "could not find \"$1\" (package $2) on screen"
+  # shellcheck disable=SC2086
+  dev shell input tap $xy
+  sleep 3
+}
+
 scroll() {
   dev shell input swipe 500 1800 500 400 400
   sleep 3
@@ -320,9 +359,10 @@ dev shell am force-stop "$pkg"
 dev shell am start -W -n "$pkg/.MainActivity"
 sleep 8
 tap "Add"
-tap "Add to home screen"
+tap_pkg "Add to home screen" "$pkg"
 # The launcher answers with a dialog of its own, whose button has the
-# same name as the app's: wait until it is the one on screen.
+# same name as the app's: wait until it is the one on screen, then
+# confirm in that window (not the app's button behind it).
 for _ in 1 2 3 4 5 6; do
   where "Add to home screen" > /dev/null
   grep -q "launcher" smoke/ui.xml && break
@@ -330,7 +370,17 @@ for _ in 1 2 3 4 5 6; do
 done
 shot 9-pin-dialog
 on_screen
-tap "Add to home screen"
+tap_pkg "Add to home screen" "!$pkg"
+for _ in 1 2 3 4 5; do
+  where "Add to home screen" > /dev/null
+  grep -q "Place it, then tap it to choose" smoke/ui.xml || break
+  tap_pkg "Add to home screen" "!$pkg"
+done
+where "Add to home screen" > /dev/null
+if grep -q "Place it, then tap it to choose" smoke/ui.xml; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
+  fail "the pin dialog would not confirm; visible: $visible"
+fi
 dev shell input keyevent KEYCODE_HOME
 sleep 8
 shot 10-home-screen
