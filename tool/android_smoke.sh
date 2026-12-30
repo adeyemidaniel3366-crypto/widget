@@ -254,6 +254,42 @@ on_screen() { echo "on screen: $(grep -o ' \(text\|content-desc\)="[^"]\+"' smok
 # a neighbouring home-screen page, and only the visible page reaches
 # the accessibility tree. Sweep both ways until the label shows up;
 # arguments are where()'s. Prints the coordinates when found.
+# Like sweep_to_label but logs what each page shows (for the placed
+# Wide widget, whose face texts depend on what the app pinned).
+# Diagnostics go to stderr so they reach the job log as annotations.
+sweep_report() {
+  local xy="" i
+  for i in 1 2 3 4 5 6 7 8; do
+    xy=$(where "Wide widget" prefix)
+    python3 - <<'PY' >&2
+import re, xml.etree.ElementTree as ET
+try:
+    nodes = list(ET.parse('smoke/ui.xml').iter('node'))
+except Exception:
+    print('::error::SMOKE-DIAG unparseable dump')
+    raise SystemExit
+texts = []
+big = None
+for n in nodes:
+    label = n.get('content-desc') or n.get('text') or ''
+    if label:
+        texts.append(label)
+    if n.get('clickable') == 'true':
+        a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds') or '0,0,0,0'))
+        area = (c - a) * (d - b)
+        if big is None or area > big[0]:
+            big = (area, (a, b, c, d), label[:40])
+print(f"::error::SMOKE-DIAG texts={texts[:12]}")
+print(f"::error::SMOKE-DIAG biggest_clickable={big}")
+PY
+    echo "::error::SMOKE-DIAG step=$i xy=[$xy]" >&2
+    [ -n "$xy" ] && { echo "$xy"; return 0; }
+    dev shell input swipe 900 1200 300 1200 300
+    sleep 2
+  done
+  return 1
+}
+
 sweep_to_label() {
   local xy="" i
   xy=$(where "$@")
@@ -392,7 +428,7 @@ dev shell am kill "$pkg"
 sleep 2
 on_screen
 echo "app running: $(dev shell pidof "$pkg")"
-xy=$(sweep_to_label "Wide widget" prefix)
+xy=$(sweep_report)
 [ -n "$xy" ] || fail "the placed widget is not on screen"
 # shellcheck disable=SC2086
 dev shell input tap $xy
