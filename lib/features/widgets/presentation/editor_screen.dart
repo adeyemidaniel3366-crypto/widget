@@ -40,9 +40,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   @override
   void initState() {
     super.initState();
+    final resolvedId = widgetById(widget.widgetId).id;
     _config = ref
         .read(widgetConfigsProvider.notifier)
-        .configFor(widget.widgetId)
+        .configFor(resolvedId)
         .copyWith(size: widget.size);
     _savedSnapshot = _config.encode();
   }

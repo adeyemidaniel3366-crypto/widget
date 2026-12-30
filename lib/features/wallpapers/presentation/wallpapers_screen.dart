@@ -127,6 +127,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                           label: Text(label),
                           selected: _kind == kind,
                           onSelected: (_) {
+                            _debounce?.cancel();
                             _kind = kind;
                             unawaited(_load(reset: true));
                           },
@@ -138,6 +139,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                         label: const Text('Popular'),
                         selected: _order == WallpaperOrder.popular,
                         onSelected: (_) {
+                          _debounce?.cancel();
                           _order = WallpaperOrder.popular;
                           unawaited(_load(reset: true));
                         },
@@ -147,6 +149,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                         label: const Text('Latest'),
                         selected: _order == WallpaperOrder.latest,
                         onSelected: (_) {
+                          _debounce?.cancel();
                           _order = WallpaperOrder.latest;
                           unawaited(_load(reset: true));
                         },
@@ -156,6 +159,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                         label: const Text('All categories'),
                         selected: _category == null,
                         onSelected: (_) {
+                          _debounce?.cancel();
                           _category = null;
                           unawaited(_load(reset: true));
                         },
@@ -167,6 +171,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                           label: Text(label),
                           selected: _category == c,
                           onSelected: (_) {
+                            _debounce?.cancel();
                             _category = c;
                             unawaited(_load(reset: true));
                           },
@@ -237,13 +242,16 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
       itemCount: _items.length + (_hasMore || _loading ? 1 : 0),
       itemBuilder: (context, i) {
         if (i == _items.length) {
+          if (_loading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final failedMore =
+              result is WallpaperRateLimited || result is WallpaperFailure;
           return Center(
-            child: _loading
-                ? const CircularProgressIndicator()
-                : OutlinedButton(
-                    onPressed: () => unawaited(_load()),
-                    child: const Text('Load more'),
-                  ),
+            child: OutlinedButton(
+              onPressed: () => unawaited(_load()),
+              child: Text(failedMore ? 'Retry loading more' : 'Load more'),
+            ),
           );
         }
         final item = _items[i];

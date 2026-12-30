@@ -80,11 +80,13 @@ abstract class CatalogWidget(val id: String) {
     }
 }
 
+private val contentLock = Any()
+
 /**
  * Changes a widget's content from the home screen and marks it, so the
  * app takes the change over the next time it opens.
  */
-internal fun editContent(context: Context, key: String, change: (JSONObject) -> Unit) {
+internal fun editContent(context: Context, key: String, change: (JSONObject) -> Unit) = synchronized(contentLock) {
     val prefs = HomeWidgetPlugin.getData(context)
     val json = try {
         JSONObject(prefs.getString(key, null) ?: "{}")

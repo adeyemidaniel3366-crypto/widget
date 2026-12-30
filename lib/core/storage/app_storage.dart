@@ -214,18 +214,37 @@ class SharedPrefsStorage implements AppStorage {
   Future<void> saveFavourites(List<Map<String, Object?>> favourites) =>
       _prefs.setString(_kFavourites, jsonEncode(favourites));
 
-  @override
-  Future<String?> readCache(String key) async =>
-      _prefs.getString('$_cachePrefix$key');
+  static const String _kCacheIndex = '_cache_index';
+  static const int _maxCacheEntries = 60;
 
   @override
-  Future<void> writeCache(String key, String value) =>
-      _prefs.setString('$_cachePrefix$key', value);
+  Future<String?> readCache(String key) async {
+    try {
+      return _prefs.getString('$_cachePrefix$key');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> writeCache(String key, String value) async {
+    final fullKey = '$_cachePrefix$key';
+    await _prefs.setString(fullKey, value);
+    final index =
+        List<String>.from(_prefs.getStringList(_kCacheIndex) ?? const [])
+          ..remove(fullKey)
+          ..add(fullKey);
+    while (index.length > _maxCacheEntries) {
+      await _prefs.remove(index.removeAt(0));
+    }
+    await _prefs.setStringList(_kCacheIndex, index);
+  }
 
   @override
   Future<void> clearCache() async {
     for (final k in _prefs.getKeys().where((k) => k.startsWith(_cachePrefix))) {
       await _prefs.remove(k);
     }
+    await _prefs.remove(_kCacheIndex);
   }
 }

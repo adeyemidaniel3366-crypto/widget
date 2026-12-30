@@ -37,30 +37,51 @@ Iterable<WidgetConfig> _all(Map<String, WidgetConfig> configs) => {
       config.instanceId: config,
 }.values;
 
+Future<void>? _bridgeActive;
+
+Future<T> _serialized<T>(Future<T> Function() action) {
+  final prev = _bridgeActive;
+  final run = prev == null
+      ? action()
+      : prev.then((_) => action(), onError: (_) => action());
+  final done = run.then((_) {}, onError: (_) {});
+  _bridgeActive = done;
+  unawaited(
+    done.whenComplete(() {
+      if (identical(_bridgeActive, done)) _bridgeActive = null;
+    }),
+  );
+  return run;
+}
+
 /// Writes [config] for the home screen and redraws it wherever it is
 /// shown. Does nothing where there is no home screen (web, tests).
-Future<void> publishWidget(WidgetConfig config) async {
-  if (kIsWeb) return;
-  try {
-    await _write(config.instanceId, _toJson(config));
-    await _redraw();
-  } catch (_) {
-    // No home-screen widgets here (tests, desktop).
-  }
+Future<void> publishWidget(WidgetConfig config) {
+  if (kIsWeb) return Future.value();
+  return _serialized(() async {
+    try {
+      await _write(config.instanceId, _toJson(config));
+      await _redraw();
+    } catch (_) {
+      // No home-screen widgets here (tests, desktop).
+    }
+  });
 }
 
 /// Makes the placed widget [slot] show [config]. False when it could
 /// not be saved.
-Future<bool> showInSlot(int slot, WidgetConfig config) async {
-  if (kIsWeb) return false;
-  try {
-    await _write(config.instanceId, _toJson(config));
-    await HomeWidget.saveWidgetData<String>('slot_$slot', config.instanceId);
-    await _redraw();
-    return true;
-  } catch (_) {
-    return false;
-  }
+Future<bool> showInSlot(int slot, WidgetConfig config) {
+  if (kIsWeb) return Future.value(false);
+  return _serialized(() async {
+    try {
+      await _write(config.instanceId, _toJson(config));
+      await HomeWidget.saveWidgetData<String>('slot_$slot', config.instanceId);
+      await _redraw();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
 }
 
 /// Asks the launcher for a new home-screen widget that shows [config],
@@ -79,52 +100,56 @@ Future<bool> pinWidget(WidgetConfig config) async {
 Future<void> restyleNativeWidgets(
   Map<String, WidgetConfig> configs,
   AppearanceSettings app,
-) async {
-  if (kIsWeb) return;
-  try {
-    for (final config in _all(configs)) {
-      final json = _toJson(config.withApp(app));
-      if (await _read(config.instanceId)
-          case {'content': final Map<Object?, Object?> content} &&
-              final current) {
-        json['content'] = {
-          ...json['content']! as Map<String, Object?>,
-          ...content.cast<String, Object?>(),
-        };
-        // Still to be read back by the app.
-        if (current['touched'] == true) json['touched'] = true;
+) {
+  if (kIsWeb) return Future.value();
+  return _serialized(() async {
+    try {
+      for (final config in _all(configs)) {
+        final json = _toJson(config.withApp(app));
+        if (await _read(config.instanceId)
+            case {'content': final Map<Object?, Object?> content} &&
+                final current) {
+          json['content'] = {
+            ...json['content']! as Map<String, Object?>,
+            ...content.cast<String, Object?>(),
+          };
+          // Still to be read back by the app.
+          if (current['touched'] == true) json['touched'] = true;
+        }
+        await _write(config.instanceId, json);
       }
-      await _write(config.instanceId, json);
+      // Widgets nothing was chosen for yet look like the app too.
+      await _write(
+        'blank',
+        const WidgetConfig(widgetId: 'blank').withApp(app).toNativeJson(),
+      );
+      await _redraw();
+    } catch (_) {
+      // No home-screen widgets here (tests, desktop).
     }
-    // Widgets nothing was chosen for yet look like the app too.
-    await _write(
-      'blank',
-      const WidgetConfig(widgetId: 'blank').withApp(app).toNativeJson(),
-    );
-    await _redraw();
-  } catch (_) {
-    // No home-screen widgets here (tests, desktop).
-  }
+  });
 }
 
 /// What was ticked, counted or started on the home screen since the app
 /// last looked: the saved widgets with their new content.
 Future<List<WidgetConfig>> readHomeScreenChanges(
   Map<String, WidgetConfig> configs,
-) async {
-  if (kIsWeb) return const [];
-  try {
-    return [
-      for (final config in _all(configs))
-        if (await _read(config.instanceId) case {
-          'touched': true,
-          'content': final Map<Object?, Object?> content,
-        })
-          config.copyWith(content: WidgetConfig.sanitiseContent(content)),
-    ];
-  } catch (_) {
-    return const [];
-  }
+) {
+  if (kIsWeb) return Future.value(const []);
+  return _serialized(() async {
+    try {
+      return [
+        for (final config in _all(configs))
+          if (await _read(config.instanceId) case {
+            'touched': true,
+            'content': final Map<Object?, Object?> content,
+          })
+            config.copyWith(content: WidgetConfig.sanitiseContent(content)),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  });
 }
 
 /// Redraws the widgets, because what the phone tells them may have

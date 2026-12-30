@@ -82,6 +82,8 @@ class OpenMeteoWeatherService implements WeatherService {
   final AppStorage _storage;
   final Dio _dio;
 
+  final Map<String, Future<DetailedWeatherReading?>> _inFlight = {};
+
   @override
   String get providerName => 'Open-Meteo';
 
@@ -89,23 +91,39 @@ class OpenMeteoWeatherService implements WeatherService {
   Future<WeatherReading?> current({String? manualCity}) =>
       fetchDetailed(city: manualCity);
 
-  Future<DetailedWeatherReading?> fetchDetailed({String? city}) async {
-    final query = (city ?? '').trim();
-    if (query.isEmpty) return null;
-
-    final cacheKey = 'weather_${query.toLowerCase()}';
-    final cachedRaw = await _storage.readCache(cacheKey);
-    if (cachedRaw != null) {
-      try {
-        final decoded = DetailedWeatherReading.fromJson(
-          (jsonDecode(cachedRaw) as Map).cast<String, Object?>(),
-        );
-        if (decoded != null &&
-            DateTime.now().difference(decoded.fetchedAt).inMinutes < 30) {
-          return decoded;
-        }
-      } catch (_) {}
+  Future<DetailedWeatherReading?> _readCached(String key) async {
+    final cachedRaw = await _storage.readCache(key);
+    if (cachedRaw == null) return null;
+    try {
+      return DetailedWeatherReading.fromJson(
+        (jsonDecode(cachedRaw) as Map).cast<String, Object?>(),
+      );
+    } catch (_) {
+      return null;
     }
+  }
+
+  bool _isFresh(DetailedWeatherReading reading) {
+    final diff = DateTime.now().difference(reading.fetchedAt);
+    return !diff.isNegative && diff.inMinutes < 30;
+  }
+
+  Future<DetailedWeatherReading?> fetchDetailed({String? city}) {
+    final query = (city ?? '').trim();
+    if (query.isEmpty) return Future.value();
+    final cacheKey = 'weather_${query.toLowerCase()}';
+    return _inFlight[cacheKey] ??= _fetchDetailed(
+      query,
+      cacheKey,
+    ).whenComplete(() => _inFlight.remove(cacheKey));
+  }
+
+  Future<DetailedWeatherReading?> _fetchDetailed(
+    String query,
+    String cacheKey,
+  ) async {
+    final cached = await _readCached(cacheKey);
+    if (cached != null && _isFresh(cached)) return cached;
 
     try {
       final geo = await _dio.get<Map<String, Object?>>(
@@ -120,14 +138,15 @@ class OpenMeteoWeatherService implements WeatherService {
       final place = first['name'] as String? ?? query;
       if (lat == null || lon == null) return null;
 
-      return await fetchByCoordinates(
+      return await _fetchByCoordinates(
         lat,
         lon,
         placeName: place,
-        cacheKey: cacheKey,
+        key: cacheKey,
+        staleFallback: cached,
       );
     } catch (_) {
-      return null;
+      return cached;
     }
   }
 
@@ -141,19 +160,26 @@ class OpenMeteoWeatherService implements WeatherService {
     final key =
         cacheKey ??
         'weather_${lat.toStringAsFixed(2)}_${lon.toStringAsFixed(2)}';
-    final cachedRaw = await _storage.readCache(key);
-    if (cachedRaw != null) {
-      try {
-        final decoded = DetailedWeatherReading.fromJson(
-          (jsonDecode(cachedRaw) as Map).cast<String, Object?>(),
-        );
-        if (decoded != null &&
-            DateTime.now().difference(decoded.fetchedAt).inMinutes < 30) {
-          return decoded;
-        }
-      } catch (_) {}
-    }
+    return _inFlight[key] ??= () async {
+      final cached = await _readCached(key);
+      if (cached != null && _isFresh(cached)) return cached;
+      return _fetchByCoordinates(
+        lat,
+        lon,
+        placeName: placeName,
+        key: key,
+        staleFallback: cached,
+      );
+    }().whenComplete(() => _inFlight.remove(key));
+  }
 
+  Future<DetailedWeatherReading?> _fetchByCoordinates(
+    double lat,
+    double lon, {
+    required String key,
+    String? placeName,
+    DetailedWeatherReading? staleFallback,
+  }) async {
     try {
       final forecast = await _dio.get<Map<String, Object?>>(
         'https://api.open-meteo.com/v1/forecast',
@@ -168,16 +194,16 @@ class OpenMeteoWeatherService implements WeatherService {
         },
       );
       final data = forecast.data;
-      if (data == null) return null;
+      if (data == null) return staleFallback;
 
       final current = (data['current'] as Map?)?.cast<String, Object?>();
       final daily = (data['daily'] as Map?)?.cast<String, Object?>();
       final hourlyMap = (data['hourly'] as Map?)?.cast<String, Object?>();
-      if (current == null) return null;
+      if (current == null) return staleFallback;
 
       final temp = (current['temperature_2m'] as num?)?.toDouble();
       final code = (current['weather_code'] as num?)?.toInt() ?? 0;
-      if (temp == null) return null;
+      if (temp == null) return staleFallback;
 
       double pickDaily(String k, double fallback) {
         final list = daily?[k];
@@ -196,7 +222,7 @@ class OpenMeteoWeatherService implements WeatherService {
       // Compare in the place's own time, which may not be the phone's.
       final nowAt = current['time'] is String
           ? (current['time'] as String).split(':').first
-          : '';
+          : DateTime.now().toIso8601String().split(':').first;
       final hourlySlots = <String>[];
       for (var i = 0; i < times.length && i < temps.length; i++) {
         final tStr = times[i];
@@ -204,11 +230,12 @@ class OpenMeteoWeatherService implements WeatherService {
         if (tStr is! String || v is! num) continue;
         final hourPart = tStr.split('T').last.split(':').first;
         final h = int.tryParse(hourPart) ?? -1;
-        if (tStr.compareTo(nowAt) >= 0 && hourlySlots.length < 5) {
+        if (tStr.compareTo(nowAt) >= 0) {
           final label = hourlySlots.isEmpty
               ? 'Now'
               : '${h.toString().padLeft(2, '0')}:00';
           hourlySlots.add('$label|${v.round()}');
+          if (hourlySlots.length == 5) break;
         }
       }
 
@@ -225,7 +252,7 @@ class OpenMeteoWeatherService implements WeatherService {
       await _storage.writeCache(key, jsonEncode(reading.toJson()));
       return reading;
     } catch (_) {
-      return null;
+      return staleFallback;
     }
   }
 }

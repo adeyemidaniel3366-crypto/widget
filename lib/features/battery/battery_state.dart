@@ -15,13 +15,15 @@ class BatterySnapshot {
   final bool isFull;
   final int? minutesRemaining;
 
-  bool get isLow => (levelPercent ?? 100) <= 20 && !isCharging;
+  int? get _clampedLevel => levelPercent?.clamp(0, 100);
 
-  String get levelLabel => levelPercent == null ? '—' : '$levelPercent%';
+  bool get isLow => (_clampedLevel ?? 100) <= 20 && !isCharging;
+
+  String get levelLabel => _clampedLevel == null ? '—' : '$_clampedLevel%';
 
   String get statusLabel {
-    if (levelPercent == null) return 'Battery unknown';
-    if (isFull || (levelPercent == 100 && isCharging)) return 'Fully charged';
+    if (_clampedLevel == null) return 'Battery unknown';
+    if (isFull || (_clampedLevel == 100 && isCharging)) return 'Fully charged';
     if (isCharging) return 'Charging';
     if (isLow) return 'Low battery';
     return 'On battery';

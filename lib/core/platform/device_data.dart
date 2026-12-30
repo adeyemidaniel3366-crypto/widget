@@ -259,7 +259,7 @@ class DeviceDataBridge {
       );
       final lat = raw?['latitude'];
       final lon = raw?['longitude'];
-      if (lat is num && lon is num) {
+      if (lat is num && lon is num && lat.isFinite && lon.isFinite) {
         return (lat: lat.toDouble(), lon: lon.toDouble());
       }
       return null;

@@ -58,7 +58,13 @@ class MainActivity : FlutterActivity() {
     private val pickContactRequestCode = 9043
     private val permissionRequestCode = 9044
 
-    private var torchEnabled = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var destroyed = false
+    private val torchCallback = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            Torch.sync(enabled)
+        }
+    }
 
     /** Until the app asks for it, which it does each time it is shown. */
     private var openedSlot: Map<String, Any?>? = null
@@ -72,6 +78,16 @@ class MainActivity : FlutterActivity() {
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
         if (fresh) openedSlot = slotOf(intent)
         super.onCreate(savedInstanceState)
+        (getSystemService(Context.CAMERA_SERVICE) as? CameraManager)
+            ?.registerTorchCallback(torchCallback, mainHandler)
+    }
+
+    override fun onDestroy() {
+        destroyed = true
+        mainHandler.removeCallbacksAndMessages(null)
+        (getSystemService(Context.CAMERA_SERVICE) as? CameraManager)
+            ?.unregisterTorchCallback(torchCallback)
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -397,7 +413,7 @@ class MainActivity : FlutterActivity() {
             // Copying full camera photos takes a moment; keep the UI free.
             thread {
                 val paths = chosen.mapIndexedNotNull { i, uri -> importPhoto(uri, i, maxSide) }
-                runOnUiThread { callback?.success(paths) }
+                runOnUiThread { if (!destroyed) callback?.success(paths) }
             }
         } else if (requestCode == pickContactRequestCode) {
             val callback = pendingContactResult
@@ -433,7 +449,7 @@ class MainActivity : FlutterActivity() {
             } catch (_: Exception) {
                 null
             }
-            runOnUiThread { result.success(value) }
+            runOnUiThread { if (!destroyed) result.success(value) }
         }
     }
 
@@ -592,8 +608,8 @@ class MainActivity : FlutterActivity() {
                 @Suppress("DEPRECATION")
                 lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
             }
-            Handler(Looper.getMainLooper()).postDelayed({
-                if (!replied) {
+            mainHandler.postDelayed({
+                if (!replied && !destroyed) {
                     cancel.cancel()
                     lm.removeUpdates(listener)
                     reply(fallback)
@@ -699,12 +715,13 @@ class MainActivity : FlutterActivity() {
             return
         }
         var replied = false
-        StepRecorder.readToday(this) { steps ->
-            if (!replied) {
-                replied = true
-                result.success(steps)
-            }
+        fun reply(steps: Int?) {
+            if (replied || destroyed) return
+            replied = true
+            result.success(steps)
         }
+        mainHandler.postDelayed({ reply(null) }, 15_000)
+        StepRecorder.readToday(this) { steps -> reply(steps) }
     }
 
     private fun globalSwitch(name: String): Boolean? = try {
@@ -740,36 +757,39 @@ class MainActivity : FlutterActivity() {
             "data" to dataOn,
             "bluetooth" to bluetoothOn,
             "location" to locationOn,
-            "torch" to torchEnabled,
+            "torch" to Torch.on,
         )
     }
 
-    private fun setTorch(on: Boolean): Boolean {
-        return try {
-            val cm = getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return false
-            val cameraId = cm.cameraIdList.firstOrNull() ?: return false
-            cm.setTorchMode(cameraId, on)
-            torchEnabled = on
-            true
-        } catch (_: Exception) {
-            false
-        }
-    }
+    private fun setTorch(on: Boolean): Boolean = Torch.set(this, on)
 
     private fun openSystemSettings(panel: String): Boolean {
-        val action = when (panel) {
+        val intent = when (panel) {
             "wifi" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                Settings.Panel.ACTION_WIFI
+                resolveSettingsIntent(this, Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS)
             } else {
-                Settings.ACTION_WIFI_SETTINGS
+                resolveSettingsIntent(this, Settings.ACTION_WIFI_SETTINGS)
             }
-            "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
-            "location" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
-            "data" -> Settings.ACTION_DATA_ROAMING_SETTINGS
-            else -> Settings.ACTION_SETTINGS
+            "bluetooth" -> resolveSettingsIntent(this, Settings.ACTION_BLUETOOTH_SETTINGS)
+            "location" -> resolveSettingsIntent(this, Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            "data" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                resolveSettingsIntent(
+                    this,
+                    Settings.Panel.ACTION_INTERNET_CONNECTIVITY,
+                    Settings.ACTION_DATA_ROAMING_SETTINGS,
+                    Settings.ACTION_WIRELESS_SETTINGS,
+                )
+            } else {
+                resolveSettingsIntent(
+                    this,
+                    Settings.ACTION_DATA_ROAMING_SETTINGS,
+                    Settings.ACTION_WIRELESS_SETTINGS,
+                )
+            }
+            else -> Intent(Settings.ACTION_SETTINGS)
         }
         return try {
-            startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         } catch (_: Exception) {
             false

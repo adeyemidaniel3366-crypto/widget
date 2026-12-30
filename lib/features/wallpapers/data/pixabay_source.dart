@@ -93,6 +93,7 @@ class PixabaySource implements WallpaperSource {
       final data = response.data ?? const {};
       final hits = (data['hits'] as List? ?? const [])
           .map((h) => _parseHit((h as Map).cast<String, Object?>()))
+          .whereType<WallpaperItem>()
           .toList();
       final total = (data['totalHits'] as num?)?.toInt() ?? hits.length;
       final result = WallpaperPage(
@@ -113,7 +114,7 @@ class PixabaySource implements WallpaperSource {
     }
   }
 
-  WallpaperItem _parseHit(Map<String, Object?> h) {
+  WallpaperItem? _parseHit(Map<String, Object?> h) {
     final common = (
       pageUrl: h['pageURL'] as String? ?? 'https://pixabay.com',
       contributor: h['user'] as String? ?? 'Pixabay contributor',
@@ -129,13 +130,17 @@ class PixabaySource implements WallpaperSource {
               when url.isNotEmpty)
             file,
       ];
-      final file = files.firstOrNull ?? const <Object?, Object?>{};
+      final file = files.firstOrNull;
+      final videoUrl = file?['url'] as String?;
+      if (file == null || videoUrl == null || videoUrl.isEmpty) {
+        return null;
+      }
       final still = file['thumbnail'] as String? ?? '';
       return WallpaperItem(
         id: 'video-${h['id']}',
         previewUrl: still,
         imageUrl: still,
-        videoUrl: file['url'] as String? ?? '',
+        videoUrl: videoUrl,
         pageUrl: common.pageUrl,
         contributor: common.contributor,
         tags: common.tags,
@@ -167,6 +172,7 @@ class PixabaySource implements WallpaperSource {
       final data = (decoded['data'] as Map).cast<String, Object?>();
       final hits = (data['hits'] as List? ?? const [])
           .map((h) => _parseHit((h as Map).cast<String, Object?>()))
+          .whereType<WallpaperItem>()
           .toList();
       final page = int.tryParse(key.split('_').last) ?? 1;
       final total = (data['totalHits'] as num?)?.toInt() ?? hits.length;

@@ -151,7 +151,7 @@ internal object Slots {
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         val placed = PendingIntent.getBroadcast(
             context,
-            0,
+            instance.hashCode(),
             Intent(context, WidgetEvents::class.java).setAction(WidgetEvents.PLACED)
                 .putExtra(EXTRA_INSTANCE, instance),
             PendingIntent.FLAG_UPDATE_CURRENT or mutable,

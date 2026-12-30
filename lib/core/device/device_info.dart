@@ -83,14 +83,19 @@ class DeviceInfo {
     int? asInt(Object? v) => v is num && v.isFinite ? v.toInt() : null;
     String? asString(Object? v) =>
         v is String && v.trim().isNotEmpty ? v.trim() : null;
+    int? asNonNegInt(Object? v) {
+      final n = asInt(v);
+      return n != null && n >= 0 ? n : null;
+    }
+
     final level = asInt(map['batteryLevel']);
     return DeviceInfo(
       source: DeviceInfoSource.android,
       batteryLevel: level?.clamp(0, 100),
       isCharging: map['isCharging'] is bool ? map['isCharging'] as bool : null,
       chargeTimeRemainingMinutes: asInt(map['chargeTimeRemainingMinutes']),
-      storageFreeBytes: asInt(map['storageFreeBytes']),
-      storageTotalBytes: asInt(map['storageTotalBytes']),
+      storageFreeBytes: asNonNegInt(map['storageFreeBytes']),
+      storageTotalBytes: asNonNegInt(map['storageTotalBytes']),
       deviceModel: asString(map['deviceModel']),
       manufacturer: asString(map['manufacturer']),
       androidVersion: asString(map['androidVersion']),

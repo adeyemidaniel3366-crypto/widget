@@ -99,8 +99,10 @@ class SettingsScreen extends ConsumerWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.cached),
-            title: const Text('Clear wallpaper cache'),
-            subtitle: const Text('Pixabay responses are cached for 24 hours'),
+            title: const Text('Clear cached data'),
+            subtitle: const Text(
+              'Weather and Pixabay responses are cached locally',
+            ),
             onTap: () async {
               await ref.read(storageProvider).clearCache();
               if (context.mounted) {

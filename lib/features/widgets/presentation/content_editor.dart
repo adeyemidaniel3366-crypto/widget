@@ -716,14 +716,20 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
               icon: const Icon(Icons.calendar_month),
               label: const Text('Target date'),
               onPressed: () async {
+                final minDate = DateTime.now().subtract(
+                  const Duration(days: 3650),
+                );
+                final maxDate = DateTime.now().add(const Duration(days: 3650));
+                final initial = target.isBefore(minDate)
+                    ? minDate
+                    : (target.isAfter(maxDate) ? maxDate : target);
                 final picked = await showDatePicker(
                   context: context,
-                  initialDate: target,
-                  firstDate: DateTime.now().subtract(
-                    const Duration(days: 3650),
-                  ),
-                  lastDate: DateTime.now().add(const Duration(days: 3650)),
+                  initialDate: initial,
+                  firstDate: minDate,
+                  lastDate: maxDate,
                 );
+                if (!mounted) return;
                 if (picked != null) {
                   set('target', picked.toIso8601String());
                 }
@@ -744,14 +750,20 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
               icon: const Icon(Icons.flag_outlined, size: 18),
               label: const Text('Start date'),
               onPressed: () async {
+                final minDate = DateTime.now().subtract(
+                  const Duration(days: 3650),
+                );
+                final lastDate = target.isBefore(minDate) ? minDate : target;
+                final initial = start.isBefore(minDate)
+                    ? minDate
+                    : (start.isAfter(lastDate) ? lastDate : start);
                 final picked = await showDatePicker(
                   context: context,
-                  initialDate: start,
-                  firstDate: DateTime.now().subtract(
-                    const Duration(days: 3650),
-                  ),
-                  lastDate: target,
+                  initialDate: initial,
+                  firstDate: minDate,
+                  lastDate: lastDate,
                 );
+                if (!mounted) return;
                 if (picked != null) {
                   set('start', picked.toIso8601String());
                 }
@@ -939,7 +951,7 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
               tooltip: 'Add expense',
               onPressed: () {
                 final value = double.tryParse(_expenseAmount.text.trim());
-                if (value == null || value <= 0) return;
+                if (value == null || !value.isFinite || value <= 0) return;
                 set('expenses', [
                   ...expenses,
                   {
@@ -1150,8 +1162,11 @@ class _ContentFieldState extends State<_ContentField> {
   @override
   void didUpdateWidget(_ContentField old) {
     super.didUpdateWidget(old);
-    if (!_focus.hasFocus && _controller.text != widget.initial) {
+    if (old.initial != widget.initial &&
+        !_focus.hasFocus &&
+        _controller.text != widget.initial) {
       _controller.text = widget.initial;
+      _error = null;
     }
   }
 

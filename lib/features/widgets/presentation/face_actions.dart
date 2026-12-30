@@ -86,9 +86,10 @@ void showContactSheet(BuildContext context, String name, String phone) {
               leading: const Icon(Icons.copy),
               title: const Text('Copy phone number'),
               onTap: () {
+                final messenger = ScaffoldMessenger.of(context);
                 unawaited(Clipboard.setData(ClipboardData(text: phone)));
                 Navigator.pop(sheetCtx);
-                ScaffoldMessenger.of(context)
+                messenger
                   ..hideCurrentSnackBar()
                   ..showSnackBar(SnackBar(content: Text('Copied $phone')));
               },
@@ -100,69 +101,93 @@ void showContactSheet(BuildContext context, String name, String phone) {
   );
 }
 
+class _ExpenseDialogResult {
+  const _ExpenseDialogResult(this.label, this.amount);
+  final String label;
+  final String amount;
+}
+
+class _AddExpenseDialog extends StatefulWidget {
+  const _AddExpenseDialog();
+
+  @override
+  State<_AddExpenseDialog> createState() => _AddExpenseDialogState();
+}
+
+class _AddExpenseDialogState extends State<_AddExpenseDialog> {
+  final _label = TextEditingController();
+  final _amount = TextEditingController();
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Add expense'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _label,
+          decoration: const InputDecoration(labelText: 'What was it?'),
+        ),
+        TextField(
+          controller: _amount,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Amount'),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(
+          context,
+          _ExpenseDialogResult(_label.text, _amount.text),
+        ),
+        child: const Text('Add'),
+      ),
+    ],
+  );
+}
+
 Future<void> addExpenseDialog(
   BuildContext context,
   ContentMap c,
   FaceUpdate update,
 ) async {
-  final label = TextEditingController();
-  final amount = TextEditingController();
-  final ok = await showDialog<bool>(
+  final res = await showDialog<_ExpenseDialogResult>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Add expense'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: label,
-            decoration: const InputDecoration(labelText: 'What was it?'),
-          ),
-          TextField(
-            controller: amount,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Amount'),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Add'),
-        ),
-      ],
-    ),
+    builder: (_) => const _AddExpenseDialog(),
   );
-  final value = double.tryParse(amount.text.trim());
-  final labelText = label.text.trim();
-  label.dispose();
-  amount.dispose();
-  if (ok == true && (value == null || value <= 0 || !value.isFinite)) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Enter an amount above zero')),
-        );
-    }
+  if (res == null || !context.mounted) return;
+  final value = double.tryParse(res.amount.trim());
+  final labelText = res.label.trim();
+  if (value == null || value <= 0 || !value.isFinite) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Enter an amount above zero')),
+      );
     return;
   }
-  if (ok == true && value != null && value > 0) {
-    update({
-      'expenses': [
-        ...cMaps(c, 'expenses'),
-        {
-          'label': labelText.isEmpty ? 'Expense' : labelText,
-          'amount': value,
-          'date': DateTime.now().toIso8601String(),
-        },
-      ],
-    });
-  }
+  update({
+    'expenses': [
+      ...cMaps(c, 'expenses'),
+      {
+        'label': labelText.isEmpty ? 'Expense' : labelText,
+        'amount': value,
+        'date': DateTime.now().toIso8601String(),
+      },
+    ],
+  });
 }
 
 /// Searches the phone's apps and the web, then this app's widgets.

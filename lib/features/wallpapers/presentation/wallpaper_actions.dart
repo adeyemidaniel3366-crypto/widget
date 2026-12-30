@@ -10,17 +10,26 @@ import '../../../core/platform/platform_actions.dart';
 import '../domain/wallpaper.dart';
 
 /// Fetches one photo the user asked for.
-final photoBytesProvider = Provider<Future<Uint8List> Function(String url)>(
-  (ref) => (url) async {
-    final response = await Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 30),
-      ),
-    ).get<List<int>>(url, options: Options(responseType: ResponseType.bytes));
-    return Uint8List.fromList(response.data!);
-  },
-);
+final photoBytesProvider = Provider<Future<Uint8List> Function(String url)>((
+  ref,
+) {
+  final dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 30),
+    ),
+  );
+  ref.onDispose(dio.close);
+  return (url) async {
+    final response = await dio.get<List<int>>(
+      url,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final data = response.data;
+    if (data == null) throw StateError('Empty image response');
+    return Uint8List.fromList(data);
+  };
+});
 
 enum _Screen { home, lock, both }
 
@@ -39,6 +48,7 @@ class WallpaperActions extends ConsumerStatefulWidget {
 
 class _WallpaperActionsState extends ConsumerState<WallpaperActions> {
   bool _busy = false;
+  bool _picking = false;
 
   WallpaperItem get item => widget.item;
   bool get _direct => item.publicDomain && !item.isVideo;
@@ -51,6 +61,7 @@ class _WallpaperActionsState extends ConsumerState<WallpaperActions> {
   }
 
   Future<void> _run(Future<void> Function() work) async {
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       await work();
@@ -80,25 +91,46 @@ class _WallpaperActionsState extends ConsumerState<WallpaperActions> {
   }
 
   Future<void> _setDirect() async {
-    final screen = await _askScreen();
-    if (screen == null) return;
+    if (_busy || _picking) return;
+    _picking = true;
+    final _Screen? screen;
+    try {
+      screen = await _askScreen();
+    } finally {
+      _picking = false;
+    }
+    if (screen == null || !mounted) return;
+    final chosen = screen;
     await _run(() async {
       final bytes = await ref.read(photoBytesProvider)(item.imageUrl);
-      await _apply(screen, bytes: bytes);
+      if (!mounted) return;
+      await _apply(chosen, bytes: bytes);
     });
   }
 
   Future<void> _setFromGallery() async {
-    final picked = await PlatformActions.pickImages(maxSide: 3200);
-    if (picked == null || picked.isEmpty) return;
+    if (_busy || _picking) return;
+    _picking = true;
+    List<String>? picked;
+    _Screen? screen;
     try {
-      final screen = await _askScreen();
-      if (screen != null) {
-        await _run(() => _apply(screen, path: picked.first));
+      picked = await PlatformActions.pickImages(maxSide: 3200);
+      if (picked == null || picked.isEmpty || !mounted) return;
+      screen = await _askScreen();
+    } finally {
+      _picking = false;
+    }
+    final chosen = screen;
+    final path = picked.firstOrNull;
+    try {
+      if (chosen != null && path != null && mounted) {
+        await _run(() => _apply(chosen, path: path));
       }
     } finally {
       // Android keeps its own copy of the wallpaper.
-      await File(picked.first).delete().catchError((_) => File(''));
+      if (path != null) {
+        await File(path).delete().catchError((_) => File(''));
+      }
     }
   }
 

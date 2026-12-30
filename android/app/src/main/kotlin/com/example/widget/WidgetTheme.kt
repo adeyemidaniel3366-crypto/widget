@@ -33,7 +33,7 @@ internal data class WidgetBaseConfig(
                     widgetId = json.optString("widgetId"),
                     mode = mode,
                     accent = json.optLong("accent", 0xFFF0A202L),
-                    background = if (json.has("background")) json.optLong("background") else null,
+                    background = if (!json.isNull("background")) json.optLong("background") else null,
                     opacity = json.optDouble("opacity", untouched).toFloat().coerceIn(0f, 1f),
                     cornerRadius = json.optDouble("cornerRadius", 28.0).toFloat().coerceIn(0f, 40f),
                     content = json.optJSONObject("content") ?: JSONObject(),

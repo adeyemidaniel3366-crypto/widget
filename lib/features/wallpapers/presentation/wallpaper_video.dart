@@ -17,29 +17,47 @@ class WallpaperVideo extends StatefulWidget {
 }
 
 class _WallpaperVideoState extends State<WallpaperVideo> {
-  late final _player = VideoPlayerController.networkUrl(
-    Uri.parse(widget.item.videoUrl),
-    // Leaves the user's music alone.
-    videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-  );
+  late VideoPlayerController _player;
   bool _failed = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_start());
+    _initPlayer(widget.item.videoUrl);
   }
 
-  Future<void> _start() async {
+  void _initPlayer(String url) {
+    _failed = false;
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(url),
+      // Leaves the user's music alone.
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+    );
+    _player = controller;
+    unawaited(_start(controller));
+  }
+
+  @override
+  void didUpdateWidget(WallpaperVideo old) {
+    super.didUpdateWidget(old);
+    if (old.item.videoUrl != widget.item.videoUrl) {
+      unawaited(_player.dispose());
+      _initPlayer(widget.item.videoUrl);
+    }
+  }
+
+  Future<void> _start(VideoPlayerController controller) async {
     try {
-      await _player.initialize();
-      await _player.setVolume(0);
-      await _player.setLooping(true);
-      if (!mounted) return;
+      await controller.initialize();
+      if (!mounted || controller != _player) return;
+      await controller.setVolume(0);
+      if (!mounted || controller != _player) return;
+      await controller.setLooping(true);
+      if (!mounted || controller != _player) return;
       setState(() {});
-      if (!MediaQuery.disableAnimationsOf(context)) await _player.play();
+      if (!MediaQuery.disableAnimationsOf(context)) await controller.play();
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted && controller == _player) setState(() => _failed = true);
     }
   }
 
@@ -83,7 +101,7 @@ class _WallpaperVideoState extends State<WallpaperVideo> {
                       errorWidget: (_, _, _) =>
                           const ColoredBox(color: Color(0xFF1C1B19)),
                     ),
-                  if (_failed)
+                  if (_failed || video.hasError)
                     const Center(
                       child: Card(
                         child: Padding(

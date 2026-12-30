@@ -171,7 +171,7 @@ private fun photo(path: String, shape: String, wide: Boolean): Bitmap? {
         }
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             .also { Canvas(it).drawPath(outline, paint) }
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         null
     }
 }
@@ -270,7 +270,17 @@ class NowPlayingWidget : CatalogWidget("now_playing") {
         val art = (
             track?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                 ?: track?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            )?.let { Bitmap.createScaledBitmap(it, 240, 240, true) }
+            )?.let {
+            if (it.isRecycled) {
+                null
+            } else {
+                try {
+                    Bitmap.createScaledBitmap(it, 240, 240, true)
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+        }
 
         Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -385,9 +395,12 @@ class PomodoroWidget : CatalogWidget("pomodoro") {
     @Composable
     override fun Body(f: Face) {
         val c = f.content
+        val endsAt = c.optLong("endsAt")
         Pomodoro.finish(c)
-        Pomodoro.schedule(f.context, f.key, c)
         val running = c.optBoolean("running")
+        androidx.compose.runtime.remember(f.key, running, endsAt) {
+            Pomodoro.schedule(f.context, f.key, c)
+        }
         val left = Pomodoro.remaining(c)
         val state = when {
             c.optBoolean("onBreak") -> if (running) "On a break" else "Time for a break"
@@ -547,11 +560,11 @@ class AppShortcutsWidget : CatalogWidget("app_shortcuts") {
         pm.getLaunchIntentForPackage(pkg)?.let {
             Shortcut(
                 pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(),
-                pm.getApplicationIcon(pkg).toBitmap(108, 108),
+                pm.getApplicationIcon(pkg).toBitmap(72, 72),
                 it,
             )
         }
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         null
     }
 }
@@ -564,18 +577,37 @@ internal object Torch {
     var on = false
         private set
 
-    fun toggle(context: Context) {
-        try {
-            val cameras = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+    fun sync(enabled: Boolean) {
+        on = enabled
+    }
+
+    fun set(context: Context, enable: Boolean): Boolean {
+        return try {
+            val cameras = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return false
             val flash = cameras.cameraIdList.firstOrNull {
                 cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            } ?: return
-            cameras.setTorchMode(flash, !on)
-            on = !on
+            } ?: return false
+            cameras.setTorchMode(flash, enable)
+            on = enable
+            true
         } catch (_: Exception) {
             // The camera is in use, or there is no flash.
+            false
         }
     }
+
+    fun toggle(context: Context) {
+        set(context, !on)
+    }
+}
+
+internal fun resolveSettingsIntent(context: Context, vararg actions: String): Intent {
+    val pm = context.packageManager
+    for (action in actions) {
+        val intent = Intent(action)
+        if (pm.resolveActivity(intent, 0) != null) return intent
+    }
+    return Intent(Settings.ACTION_SETTINGS)
 }
 
 class QuickTogglesWidget : CatalogWidget("quick_toggles") {
@@ -584,25 +616,40 @@ class QuickTogglesWidget : CatalogWidget("quick_toggles") {
     @Composable
     override fun Body(f: Face) {
         val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            Settings.Panel.ACTION_WIFI
+            resolveSettingsIntent(f.context, Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS)
         } else {
-            Settings.ACTION_WIFI_SETTINGS
+            resolveSettingsIntent(f.context, Settings.ACTION_WIFI_SETTINGS)
         }
+        val bluetooth = resolveSettingsIntent(f.context, Settings.ACTION_BLUETOOTH_SETTINGS)
+        val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            resolveSettingsIntent(
+                f.context,
+                Settings.Panel.ACTION_INTERNET_CONNECTIVITY,
+                Settings.ACTION_DATA_ROAMING_SETTINGS,
+                Settings.ACTION_WIRELESS_SETTINGS,
+            )
+        } else {
+            resolveSettingsIntent(
+                f.context,
+                Settings.ACTION_DATA_ROAMING_SETTINGS,
+                Settings.ACTION_WIRELESS_SETTINGS,
+            )
+        }
+        val location = resolveSettingsIntent(f.context, Settings.ACTION_LOCATION_SOURCE_SETTINGS)
         // No on/off colours for these: a widget is not told when they
         // change, and a wrong light is worse than none.
         val tiles = listOf(
             Tile("Torch", R.drawable.ic_w_flashlight_on, tap(f, "torch"), Torch.on),
-            Tile("Wi-Fi", R.drawable.ic_w_wifi, open(Intent(wifi))),
-            Tile("Bluetooth", R.drawable.ic_w_bluetooth, open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))),
-            Tile(
-                "Data",
-                R.drawable.ic_w_signal_cellular_alt,
-                open(Intent(Settings.ACTION_DATA_ROAMING_SETTINGS)),
-            ),
-            Tile("Location", R.drawable.ic_w_location_on, open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))),
+            Tile("Wi-Fi", R.drawable.ic_w_wifi, open(wifi)),
+            Tile("Bluetooth", R.drawable.ic_w_bluetooth, open(bluetooth)),
+            Tile("Data", R.drawable.ic_w_signal_cellular_alt, open(data)),
+            Tile("Location", R.drawable.ic_w_location_on, open(location)),
         )
         Tiles(f, tiles, below = { if (f.wide) Details(f) }) { tile ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = GlanceModifier.clickable(tile.action),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 RoundButton(tile.icon, tile.label, f, tile.action, filled = tile.on, size = 48)
                 TileName(f, tile.label)
             }

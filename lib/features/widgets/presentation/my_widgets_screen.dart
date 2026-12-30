@@ -342,9 +342,10 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
 
   void _remove(BuildContext context, int index, String id) {
     final configs = ref.read(widgetConfigsProvider);
+    final myWidgets = ref.read(myWidgetsProvider.notifier);
     final config = configs[id];
     final name = config?.label ?? widgetById(config?.widgetId ?? id).name;
-    ref.read(myWidgetsProvider.notifier).remove(id);
+    myWidgets.remove(id);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -353,8 +354,7 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
           content: Text('$name removed'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () =>
-                ref.read(myWidgetsProvider.notifier).restore(index, id),
+            onPressed: () => myWidgets.restore(index, id),
           ),
         ),
       );

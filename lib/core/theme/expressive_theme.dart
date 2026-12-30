@@ -14,7 +14,8 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
   ButtonStyle depth({required bool filled}) {
     return ButtonStyle(
       elevation: WidgetStateProperty.resolveWith(
-        (states) => frosted && !filled
+        (states) =>
+            states.contains(WidgetState.disabled) || (frosted && !filled)
             ? 0
             : states.contains(WidgetState.pressed)
             ? 1
@@ -31,11 +32,15 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
       textStyle: const WidgetStatePropertyAll(
         TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.15),
       ),
-      foregroundColor: WidgetStatePropertyAll(
-        filled ? onAccent : scheme.onSurface,
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? scheme.onSurface.withValues(alpha: 0.38)
+            : (filled ? onAccent : scheme.onSurface),
       ),
-      backgroundColor: WidgetStatePropertyAll(
-        filled ? accent : scheme.surfaceContainerHigh,
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? scheme.onSurface.withValues(alpha: 0.12)
+            : (filled ? accent : scheme.surfaceContainerHigh),
       ),
     );
   }

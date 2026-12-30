@@ -125,9 +125,20 @@ class _WidgetAppState extends ConsumerState<WidgetApp> {
   }
 
   late final AppLifecycleListener _lifecycle;
+  Future<void>? _syncing;
 
   /// Reads back what was ticked on the home screen, then refreshes it.
-  Future<void> _syncHomeScreen({bool restyle = false}) async {
+  Future<void> _syncHomeScreen({bool restyle = false}) {
+    final active = _syncing;
+    if (active != null) return active;
+    final run = _runSyncHomeScreen(restyle: restyle).whenComplete(() {
+      _syncing = null;
+    });
+    _syncing = run;
+    return run;
+  }
+
+  Future<void> _runSyncHomeScreen({required bool restyle}) async {
     await ref.read(widgetConfigsProvider.notifier).syncFromHomeScreen();
     final opened = await PlatformActions.takeOpenedSlot();
     if (!mounted) return;
@@ -346,12 +357,15 @@ class _BackdropState extends ConsumerState<_Backdrop>
     }
   }
 
+  int _syncSeq = 0;
+
   Future<void> _sync() async {
+    final seq = ++_syncSeq;
     final phone = await DeviceDataBridge.setBackdrop(
       enabled: _on,
       blur: widget.settings.translucentBlur,
     );
-    if (!mounted || !_on) return;
+    if (!mounted || !_on || seq != _syncSeq) return;
     ref.read(backdropSupportProvider.notifier).set((
       real: phone != null,
       // The painted stand-in is blurred by the app itself.
