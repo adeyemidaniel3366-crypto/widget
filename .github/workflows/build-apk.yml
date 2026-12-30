@@ -69,6 +69,13 @@ jobs:
             echo "::error::BUILDFAIL ${line}"
           done
 
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('tool/fetch_robolectric.sh') }}
+      - name: Fetch the Android versions the widget tests draw on
+        run: tool/fetch_robolectric.sh
+
       # Draws every home-screen widget at every size and checks it.
       - name: Test home-screen widgets
         working-directory: android
