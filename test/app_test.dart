@@ -25,12 +25,15 @@ void main() {
         const AppearanceSettings(mode: AppearanceMode.oled).scaffoldBackground,
         const Color(0xFF000000),
       );
-      expect(const AppearanceSettings().scaffoldBackground, isNull);
+      expect(
+        const AppearanceSettings(mode: AppearanceMode.system)
+            .scaffoldBackground,
+        isNull,
+      );
     });
 
     test('settings round-trip and clamp', () {
       const s = AppearanceSettings(
-        mode: AppearanceMode.translucent,
         translucentOpacity: 0.8,
         translucentBlur: 24,
       );
@@ -38,8 +41,9 @@ void main() {
       expect(back.mode, AppearanceMode.translucent);
       expect(back.translucentOpacity, 0.8);
       expect(back.translucentBlur, 24);
-      expect(s.copyWith(translucentOpacity: 2).translucentOpacity, 0.95);
-      expect(AppearanceMode.fromName('nope'), AppearanceMode.system);
+      expect(s.copyWith(translucentOpacity: 2).translucentOpacity, 1);
+      expect(s.copyWith(translucentOpacity: 0).translucentOpacity, 0);
+      expect(AppearanceMode.fromName('nope'), AppearanceMode.translucent);
     });
   });
 
@@ -93,6 +97,7 @@ void main() {
     test('encode/decode round-trip', () {
       const c = WidgetConfig(
         widgetId: 'battery_ring',
+        mode: AppearanceMode.oled,
         accentArgb: 0xFF00696D,
         opacity: 0.85,
         cornerRadius: 32,
@@ -115,8 +120,45 @@ void main() {
         'tasks',
       );
       const c = WidgetConfig(widgetId: 'tasks');
-      expect(c.copyWith(opacity: 0).opacity, 0.4);
+      expect(c.copyWith(opacity: 0).opacity, 0);
+      expect(c.copyWith(opacity: -1).opacity, 0);
       expect(c.copyWith(cornerRadius: 99).cornerRadius, 40);
+    });
+  });
+
+  group('widgets follow the app', () {
+    const teal = AppearanceSettings(seedColor: Color(0xFF0E8A86));
+
+    test('a new install is translucent at 0% with widgets at 30%', () {
+      const app = AppearanceSettings();
+      expect(app.mode, AppearanceMode.translucent);
+      expect(app.translucentOpacity, 0);
+      final c = const WidgetConfig(widgetId: 'tasks').withApp(app);
+      expect(c.mode, AppearanceMode.translucent);
+      expect(c.opacity, 0.3);
+      expect(c.copyWith(mode: AppearanceMode.oled).opacity, 1);
+    });
+
+    test('accent changes with the app until the widget has its own', () {
+      const c = WidgetConfig(widgetId: 'tasks');
+      expect(c.withApp(teal).accentArgb, 0xFF0E8A86);
+      final own = c.copyWith(accentArgb: 0xFFE91E63).withApp(teal);
+      expect(own.accentArgb, 0xFFE91E63);
+      expect(own.copyWith(followAppAccent: true).accentArgb, 0xFF0E8A86);
+    });
+
+    test('saving other changes does not freeze the look', () {
+      final saved = const WidgetConfig(widgetId: 'tasks')
+          .withApp(teal)
+          .copyWith(size: '2x2');
+      final back = WidgetConfig.decode(saved.encode(), fallbackId: 'x');
+      expect(back.customAccentArgb, isNull);
+      expect(back.customMode, isNull);
+      expect(back.customOpacity, isNull);
+      // The home-screen widget is told the actual values.
+      expect(saved.toNativeJson()['accent'], 0xFF0E8A86);
+      expect(saved.toNativeJson()['opacity'], 0.3);
+      expect(saved.toNativeJson()['mode'], 'translucent');
     });
   });
 

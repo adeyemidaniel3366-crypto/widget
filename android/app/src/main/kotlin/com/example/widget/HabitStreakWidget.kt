@@ -116,7 +116,7 @@ class HabitStreakWidget : GlanceAppWidget() {
     @Composable
     private fun HabitContent(config: WidgetBaseConfig) {
         val context = LocalContext.current
-        val palette = resolveGlancePalette(config)
+        val palette = resolveGlancePalette(config, context)
         val arr = config.content.optJSONArray("checkins") ?: JSONArray()
         val days = mutableSetOf<String>()
         for (i in 0 until arr.length()) {
@@ -172,7 +172,7 @@ class HabitStreakWidget : GlanceAppWidget() {
                         Text(
                             if (checkedToday) "Checked ✓" else "Check in",
                             style = TextStyle(
-                                color = palette.frame,
+                                color = palette.onAccent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             ),

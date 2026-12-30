@@ -6,21 +6,45 @@ import '../../../core/theme/appearance.dart';
 /// mirrored to the native widget as a JSON snapshot (home_widget
 /// SharedPreferences). The app DB/settings are the source of truth;
 /// the snapshot is a projection Glance can read.
+///
+/// Appearance, accent and opacity follow the app until the user picks
+/// their own: only a chosen value is stored, and [withApp] supplies the
+/// rest.
 class WidgetConfig {
   const WidgetConfig({
     required this.widgetId,
     String? instanceId,
     this.label,
-    this.mode = AppearanceMode.oled,
-    this.accentArgb = 0xFFF0A202,
+    AppearanceMode? mode,
+    int? accentArgb,
     this.backgroundArgb,
-    this.opacity = 1.0,
+    double? opacity,
     this.cornerRadius = 28,
     this.size = '4x2',
     this.content = const {},
   }) : instanceId = (instanceId == null || instanceId == '')
            ? widgetId
-           : instanceId;
+           : instanceId,
+       customMode = mode,
+       customAccentArgb = accentArgb,
+       customOpacity = opacity,
+       _appMode = kDefaultMode,
+       _appAccentArgb = 0xFFF0A202;
+
+  const WidgetConfig._({
+    required this.widgetId,
+    required this.instanceId,
+    required this.label,
+    required this.customMode,
+    required this.customAccentArgb,
+    required this.backgroundArgb,
+    required this.customOpacity,
+    required this.cornerRadius,
+    required this.size,
+    required this.content,
+    required this._appMode,
+    required this._appAccentArgb,
+  });
 
   /// Catalog design id (e.g. `pinned_note`, `tasks`).
   final String widgetId;
@@ -31,17 +55,29 @@ class WidgetConfig {
   /// Optional user-chosen name for this instance in My Widgets.
   final String? label;
 
-  final AppearanceMode mode;
+  /// What the user chose for this widget, or null to follow the app.
+  final AppearanceMode? customMode;
+  final int? customAccentArgb;
+
+  /// What the user chose, or null for the appearance's own default.
+  final double? customOpacity;
+
+  final AppearanceMode _appMode;
+  final int _appAccentArgb;
+
+  AppearanceMode get mode => customMode ?? _appMode;
 
   /// Any colour the user picks — never remapped.
-  final int accentArgb;
+  int get accentArgb => customAccentArgb ?? _appAccentArgb;
+
+  /// Background opacity, 0 (nothing behind the content) to 1.
+  double get opacity =>
+      customOpacity ??
+      (mode == AppearanceMode.translucent ? kTranslucentWidgetOpacity : 1);
 
   /// Custom widget background colour, or null to use the appearance
   /// mode's default surface.
   final int? backgroundArgb;
-
-  /// Background opacity 0.4–1.0 (translucent simulation on widgets).
-  final double opacity;
 
   /// Corner radius in dp, within the system widget radius.
   final double cornerRadius;
@@ -54,51 +90,92 @@ class WidgetConfig {
   /// Values must stay JSON-encodable.
   final Map<String, Object?> content;
 
+  /// This config with the app's current look behind its own choices.
+  WidgetConfig withApp(AppearanceSettings app) =>
+      _copy(appMode: app.mode, appAccentArgb: app.seedColor.toARGB32());
+
+  WidgetConfig _copy({
+    String? instanceId,
+    String? Function()? label,
+    AppearanceMode? Function()? mode,
+    int? Function()? accentArgb,
+    int? Function()? backgroundArgb,
+    double? Function()? opacity,
+    double? cornerRadius,
+    String? size,
+    Map<String, Object?>? content,
+    AppearanceMode? appMode,
+    int? appAccentArgb,
+  }) => WidgetConfig._(
+    widgetId: widgetId,
+    instanceId: instanceId ?? this.instanceId,
+    label: label == null ? this.label : label(),
+    customMode: mode == null ? customMode : mode(),
+    customAccentArgb: accentArgb == null ? customAccentArgb : accentArgb(),
+    backgroundArgb: backgroundArgb == null
+        ? this.backgroundArgb
+        : backgroundArgb(),
+    customOpacity: opacity == null ? customOpacity : opacity(),
+    cornerRadius: cornerRadius ?? this.cornerRadius,
+    size: size ?? this.size,
+    content: content ?? this.content,
+    appMode: appMode ?? _appMode,
+    appAccentArgb: appAccentArgb ?? _appAccentArgb,
+  );
+
   WidgetConfig copyWith({
     String? instanceId,
     String? label,
     bool clearLabel = false,
     AppearanceMode? mode,
+    bool followAppMode = false,
     int? accentArgb,
+    bool followAppAccent = false,
     int? backgroundArgb,
     bool clearBackground = false,
     double? opacity,
     double? cornerRadius,
     String? size,
     Map<String, Object?>? content,
-  }) => WidgetConfig(
-    widgetId: widgetId,
-    instanceId: instanceId ?? this.instanceId,
-    label: clearLabel ? null : (label ?? this.label),
-    mode: mode ?? this.mode,
-    accentArgb: accentArgb ?? this.accentArgb,
-    backgroundArgb: clearBackground
-        ? null
-        : (backgroundArgb ?? this.backgroundArgb),
-    opacity: (opacity?.isFinite ?? false)
-        ? opacity!.clamp(0.4, 1.0)
-        : this.opacity,
+  }) => _copy(
+    instanceId: instanceId,
+    label: () => clearLabel ? null : (label ?? this.label),
+    mode: () => followAppMode ? null : (mode ?? customMode),
+    accentArgb: () => followAppAccent ? null : (accentArgb ?? customAccentArgb),
+    backgroundArgb: () =>
+        clearBackground ? null : (backgroundArgb ?? this.backgroundArgb),
+    opacity: () =>
+        (opacity?.isFinite ?? false) ? opacity!.clamp(0.0, 1.0) : customOpacity,
     cornerRadius: (cornerRadius?.isFinite ?? false)
         ? cornerRadius!.clamp(0, 40)
         : this.cornerRadius,
-    size: size ?? this.size,
-    content: content ?? this.content,
+    size: size,
+    content: content,
   );
 
   Map<String, Object?> toJson() => {
     'widgetId': widgetId,
     if (instanceId != widgetId) 'instanceId': instanceId,
     if (label != null && label!.trim().isNotEmpty) 'label': label!.trim(),
-    'mode': mode.name,
-    'accent': accentArgb,
-    if (backgroundArgb != null) 'background': backgroundArgb,
-    'opacity': opacity,
+    'mode': ?customMode?.name,
+    'accent': ?customAccentArgb,
+    'background': ?backgroundArgb,
+    'opacity': ?customOpacity,
     'cornerRadius': cornerRadius,
     'size': size,
     'content': content,
   };
 
   String encode() => jsonEncode(toJson());
+
+  /// Everything spelled out, for the home-screen widget: it cannot look
+  /// up the app's appearance itself.
+  Map<String, Object?> toNativeJson() => {
+    ...toJson(),
+    'mode': mode.name,
+    'accent': accentArgb,
+    'opacity': opacity,
+  };
 
   /// Tolerant decode: corrupt or old saves degrade to defaults field
   /// by field instead of throwing (one bad entry must never wipe or
@@ -110,6 +187,7 @@ class WidgetConfig {
     int? argbOrNull(Object? v) =>
         v is num && v.isFinite ? v.toInt() & 0xFFFFFFFF : null;
     final size = json['size'];
+    final opacity = json['opacity'];
     final widgetId =
         json['widgetId'] is String && (json['widgetId'] as String).isNotEmpty
         ? json['widgetId'] as String
@@ -126,12 +204,12 @@ class WidgetConfig {
       widgetId: widgetId,
       instanceId: instanceId,
       label: label,
-      mode: AppearanceMode.fromName(
-        json['mode'] is String ? json['mode'] as String : null,
-      ),
-      accentArgb: argbOrNull(json['accent']) ?? 0xFFF0A202,
+      mode: AppearanceMode.values.asNameMap()[json['mode']],
+      accentArgb: argbOrNull(json['accent']),
       backgroundArgb: argbOrNull(json['background']),
-      opacity: numOr(json['opacity'], 1.0).clamp(0.4, 1.0),
+      opacity: opacity is num && opacity.isFinite
+          ? opacity.toDouble().clamp(0.0, 1.0)
+          : null,
       cornerRadius: numOr(json['cornerRadius'], 28).clamp(0, 40),
       size: const {'2x2', '4x2', '4x4'}.contains(size) ? size as String : '4x2',
       content: sanitiseContent(json['content']),

@@ -39,7 +39,7 @@ functional widget designs and a Pixabay wallpaper section, built with
 | Gallery / editor / My Widgets / settings / onboarding | ✅ functional in app + web preview |
 | Six home-screen widgets (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ compiled in CI; not yet tried on a physical phone |
 | Other 16 widgets | ✅ work inside the app; they do **not** pin yet (order in [ROADMAP.md](ROADMAP.md)) |
-| Wallpapers (search/categories/popular/latest, credit, favourites) | ✅ UI + Pixabay client; needs a key/proxy (below) |
+| Wallpapers (search/categories/popular/latest, credit, favourites) | ✅ after connecting your own free Pixabay key (below) |
 | Download / set wallpaper | ⛔ feature-flagged **off** until written Pixabay permission |
 | Weather | Open-Meteo, from the approximate location or a chosen city |
 | Steps | Google Play services step recording; counts from when you connect it |
@@ -62,7 +62,7 @@ Web-preview limits: this is the real Flutter UI in a browser, but
 home-screen pinning, Glance widget updates and live battery state are
 Android-only — the app says so where relevant and saving a widget in
 the browser only stores its configuration locally. Wallpapers still
-need a Pixabay key/proxy (below); none is baked into the web build.
+need your own Pixabay key (below); none is baked into the web build.
 
 ## Setup
 
@@ -75,21 +75,26 @@ flutter test
 flutter run
 ```
 
-### Pixabay key (local development only)
+### Pixabay key
 
-Never commit a key, and never paste one in chat.
+Never commit a key: this repository is public. In the app, open the
+Wallpapers tab, paste your own free key from
+[pixabay.com/api/docs](https://pixabay.com/api/docs/) and tap Connect. The
+key is tried once and saved with the app's data; Settings can disconnect it.
+
+For development a key can also be passed at build time:
 
 ```bash
 flutter run --dart-define=PIXABAY_KEY=your_key_here
 ```
 
-Without a key the Wallpapers tab shows a not-configured state — no fake results.
+Do not publish an APK or web build made that way: the key can be extracted.
 Responses are cached for 24 hours, search is debounced, and HTTP 429 shows
 a friendly retry message.
 
-### Release: use a proxy
+### Optional: a proxy, so users need no key
 
-A key inside an APK can be extracted. For release, point the wallpaper
+To give everyone wallpapers without connecting a key, point the wallpaper
 source at a small proxy (e.g. a Cloudflare Worker) that:
 
 1. holds `PIXABAY_KEY` as a server secret,
@@ -178,7 +183,7 @@ to defaults instead of crashing or wiping other widgets.
 - [ ] Verify Battery Ring + Pinned Note pin / resize / reboot / editor updates
 - [ ] Decide weather provider (or keep user-entered, labelled)
 - [ ] Obtain written Pixabay permission before enabling download/set
-- [ ] Deploy the Pixabay proxy; confirm no key in repo or APK
+- [ ] Confirm no Pixabay key in repo or APK (proxy optional)
 - [ ] Add store screenshots (gallery, editor, Quick Toggles)
 - [ ] Bump version in `pubspec.yaml` and update `CHANGELOG.md`
 

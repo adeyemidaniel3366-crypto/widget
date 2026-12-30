@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:home_widget/home_widget.dart';
 
+import '../../core/theme/appearance.dart';
 import '../widgets/domain/widget_config.dart';
 
 /// Dart side of a native (Kotlin/Jetpack Glance) home-screen widget:
@@ -80,6 +83,24 @@ const Map<String, NativeWidgetTarget> kNativeWidgetTargets = {
 NativeWidgetTarget? nativeWidgetTarget(String widgetId) =>
     kNativeWidgetTargets[widgetId];
 
+/// Repaints every home-screen widget in the app's current look.
+Future<void> restyleNativeWidgets(
+  Map<String, WidgetConfig> configs,
+  AppearanceSettings app,
+) async {
+  if (kIsWeb) return;
+  for (final target in kNativeWidgetTargets.values) {
+    final config =
+        configs[target.widgetId] ?? WidgetConfig(widgetId: target.widgetId);
+    try {
+      await NativeWidgetBridge(target).publishStyle(config.withApp(app));
+    } catch (_) {
+      // No home-screen widgets here (tests, desktop).
+      return;
+    }
+  }
+}
+
 class NativeWidgetBridge {
   NativeWidgetBridge(this.target);
   final NativeWidgetTarget target;
@@ -88,7 +109,28 @@ class NativeWidgetBridge {
     // Home-screen widgets are Android-only; the web preview has no
     // native widget to update.
     if (kIsWeb) return;
-    await HomeWidget.saveWidgetData<String>(target.configKey, config.encode());
+    await _publish(config.toNativeJson());
+  }
+
+  /// Updates the look but keeps the content already on the home screen:
+  /// tasks and habits are ticked there, and the app's copy is older.
+  Future<void> publishStyle(WidgetConfig config) async {
+    if (kIsWeb) return;
+    final json = config.toNativeJson();
+    final current = await HomeWidget.getWidgetData<String>(target.configKey);
+    if (current != null) {
+      try {
+        final content = (jsonDecode(current) as Map)['content'];
+        if (content is Map) json['content'] = content;
+      } catch (_) {
+        // A damaged snapshot is replaced whole.
+      }
+    }
+    await _publish(json);
+  }
+
+  Future<void> _publish(Map<String, Object?> json) async {
+    await HomeWidget.saveWidgetData<String>(target.configKey, jsonEncode(json));
     await HomeWidget.updateWidget(
       name: target.receiverName,
       qualifiedAndroidName: target.qualifiedReceiver,

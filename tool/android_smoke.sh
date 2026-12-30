@@ -36,6 +36,25 @@ alive() {
   echo "ok: $1"
 }
 
+# A slow emulator can cover the app with "Pixel Launcher isn't
+# responding". Close that, but never one about this app.
+dismiss_other_app() {
+  grep -q "isn't responding\|isn&apos;t responding" smoke/ui.xml 2> /dev/null || return 0
+  grep -q "Material 0 isn" smoke/ui.xml && return 0
+  echo "closing another app's not-responding dialog"
+  local close_at
+  close_at=$(python3 -c "
+import re, xml.etree.ElementTree as ET
+for n in ET.parse('smoke/ui.xml').iter('node'):
+    if n.get('text') == 'Close app':
+        a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
+        print((a + c) // 2, (b + d) // 2)
+")
+  # shellcheck disable=SC2086
+  [ -n "$close_at" ] && dev shell input tap $close_at
+  sleep 3
+}
+
 # Flutter publishes its labels to the accessibility tree, which
 # uiautomator can read; tap the middle of the first match.
 tap() {
@@ -59,6 +78,7 @@ for n in nodes:
 PY
 )
     [ -n "$xy" ] && break
+    dismiss_other_app
     alive "looking for $1"
     sleep 2
   done

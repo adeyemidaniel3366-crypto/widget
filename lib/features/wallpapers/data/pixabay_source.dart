@@ -1,16 +1,17 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../../core/storage/app_storage.dart';
 import '../domain/wallpaper.dart';
 
 /// Pixabay implementation of [WallpaperSource].
 ///
-/// Key handling: local development only via
-/// `--dart-define=PIXABAY_KEY=...`. Release builds must call a proxy
-/// (e.g. Cloudflare Worker) that holds the key and the 24h cache —
-/// a key inside an APK can be extracted. No key is ever committed.
+/// Key handling: the user connects their own free key in the Wallpapers
+/// tab and it is saved with the app's data. Development builds may pass one
+/// with `--dart-define=PIXABAY_KEY=...`. Never ship a key inside an
+/// APK or the web preview (it can be extracted) and never commit one.
 ///
 /// Rules honoured here: safesearch, vertical photos, query capped at
 /// 100 chars, 24h response cache, rate-limit headers read, HTTP 429
@@ -40,6 +41,36 @@ class PixabaySource implements WallpaperSource {
 
   String _cacheKey(String q, String? c, WallpaperOrder o, int page) =>
       'pixabay_${q.toLowerCase()}_${c ?? ''}_${o.name}_$page';
+
+  /// Asks Pixabay for a few pictures, skipping the cache, to find out
+  /// whether the key works. Null means it does.
+  Future<String?> checkKey() async {
+    try {
+      await _dio.get<Map<String, Object?>>(
+        _endpoint,
+        queryParameters: {'key': _apiKey, 'per_page': 3},
+      );
+      return null;
+    } on DioException catch (e) {
+      return e.response?.statusCode == 429
+          ? 'Pixabay is busy with this key. Try again in a minute.'
+          : _describe(e);
+    } catch (_) {
+      return 'Pixabay sent an answer the app does not understand.';
+    }
+  }
+
+  static String _describe(DioException e) => switch (e.response) {
+    // Browsers hide Pixabay's error replies, so a bad key looks the same.
+    null when kIsWeb =>
+      'Could not load from Pixabay. Check your key and your connection.',
+    null => 'Could not reach Pixabay. Check your connection and try again.',
+    // Pixabay answers 400 both for a bad key and a bad parameter, with
+    // the reason as plain text.
+    Response(statusCode: 400, :final data) when '$data'.contains('key') =>
+      'Pixabay did not accept this key. Copy it again from pixabay.com.',
+    Response(:final statusCode) => 'Pixabay request failed ($statusCode).',
+  };
 
   @override
   Future<WallpaperResult> search({
@@ -89,12 +120,7 @@ class PixabaySource implements WallpaperSource {
         final reset = e.response?.headers.value('x-ratelimit-reset');
         return WallpaperRateLimited(int.tryParse(reset ?? ''));
       }
-      return WallpaperFailure(
-        e.type == DioExceptionType.connectionError ||
-                e.type == DioExceptionType.connectionTimeout
-            ? 'You appear to be offline. Cached wallpapers still work.'
-            : 'Pixabay request failed (${e.response?.statusCode ?? 'network'}).',
-      );
+      return WallpaperFailure(_describe(e));
     } catch (_) {
       return const WallpaperFailure('Something went wrong loading wallpapers.');
     }
@@ -145,15 +171,17 @@ class PixabaySource implements WallpaperSource {
       );
 }
 
-const List<String> kWallpaperCategories = [
-  'nature',
-  'animals',
-  'travel',
-  'architecture',
-  'backgrounds',
-  'abstract',
-  'food',
-  'people',
-  'technology',
-  'places',
-];
+/// Categories from the Pixabay API documentation, and their labels.
+const Map<String, String> kWallpaperCategories = {
+  'backgrounds': 'Backgrounds',
+  'nature': 'Nature',
+  'animals': 'Animals',
+  'travel': 'Travel',
+  'places': 'Places',
+  'buildings': 'Buildings',
+  'food': 'Food',
+  'people': 'People',
+  'sports': 'Sports',
+  'science': 'Science',
+  'music': 'Music',
+};

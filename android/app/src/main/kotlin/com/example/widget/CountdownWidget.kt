@@ -79,7 +79,7 @@ class CountdownWidget : GlanceAppWidget() {
     @Composable
     private fun CountdownContent(config: WidgetBaseConfig) {
         val context = LocalContext.current
-        val palette = resolveGlancePalette(config)
+        val palette = resolveGlancePalette(config, context)
         val today = LocalDate.now()
         val rawTarget = config.content.optString("target", "").take(10)
         var target = try {

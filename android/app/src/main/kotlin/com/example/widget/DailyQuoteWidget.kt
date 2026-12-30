@@ -88,7 +88,7 @@ class DailyQuoteWidget : GlanceAppWidget() {
     @Composable
     private fun DailyQuoteContent(config: WidgetBaseConfig) {
         val context = LocalContext.current
-        val palette = resolveGlancePalette(config)
+        val palette = resolveGlancePalette(config, context)
         val custom = config.content.optString("quote", "").trim()
         val (quote, author) = if (custom.isNotEmpty()) {
             custom to config.content.optString("author", "You").ifBlank { "You" }

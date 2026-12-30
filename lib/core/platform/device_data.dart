@@ -172,7 +172,7 @@ class DeviceDataBridge {
 
   /// Shows the phone's wallpaper behind the app window. Returns what
   /// the phone supports, or null where there is no real wallpaper.
-  static Future<({bool blur})?> setBackdrop({
+  static Future<({bool blur, Color wallpaper})?> setBackdrop({
     required bool enabled,
     double blur = 0,
   }) async {
@@ -181,7 +181,12 @@ class DeviceDataBridge {
       'blur': blur,
     });
     if (raw?['wallpaper'] != true) return null;
-    return (blur: raw?['blur'] == true);
+    final color = raw?['wallpaperColor'];
+    return (
+      blur: raw?['blur'] == true,
+      // Unknown wallpapers count as white, the hardest to read on.
+      wallpaper: Color(color is int ? color : 0xFFFFFFFF),
+    );
   }
 
   static Future<bool> webSearch(String query) async =>

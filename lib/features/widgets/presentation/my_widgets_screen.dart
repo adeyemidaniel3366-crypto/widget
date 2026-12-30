@@ -23,7 +23,8 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
   @override
   Widget build(BuildContext context) {
     final ids = ref.watch(myWidgetsProvider);
-    final configs = ref.watch(widgetConfigsProvider);
+    ref.watch(widgetConfigsProvider);
+    ref.watch(appearanceProvider);
     return Scaffold(
       appBar: AppTopBar(
         title: 'My widgets',
@@ -75,9 +76,9 @@ class _MyWidgetsScreenState extends ConsumerState<MyWidgetsScreen> {
               itemCount: ids.length,
               itemBuilder: (context, index) {
                 final id = ids[index];
-                final config =
-                    configs[id] ??
-                    ref.read(widgetConfigsProvider.notifier).configFor(id);
+                final config = ref
+                    .read(widgetConfigsProvider.notifier)
+                    .configFor(id);
                 final design = widgetById(config.widgetId);
                 final displayTitle = config.label ?? design.name;
                 return Padding(

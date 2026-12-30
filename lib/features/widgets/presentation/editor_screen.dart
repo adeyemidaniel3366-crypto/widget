@@ -318,10 +318,16 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         spacing: 8,
         runSpacing: 8,
         children: [
+          ChoiceChip(
+            label: const Text('Same as app'),
+            selected: _config.customMode == null,
+            onSelected: (_) =>
+                setState(() => _config = _config.copyWith(followAppMode: true)),
+          ),
           for (final m in AppearanceMode.values)
             ChoiceChip(
               label: Text(m.label),
-              selected: _config.mode == m,
+              selected: _config.customMode == m,
               onSelected: (_) =>
                   setState(() => _config = _config.copyWith(mode: m)),
             ),
@@ -352,12 +358,17 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         onChanged: (c) => setState(
           () => _config = _config.copyWith(accentArgb: c.toARGB32()),
         ),
+        onClear: _config.customAccentArgb == null
+            ? null
+            : () => setState(
+                () => _config = _config.copyWith(followAppAccent: true),
+              ),
+        clearLabel: 'Use app accent',
       ),
       const SizedBox(height: 20),
       Text('Background opacity  ${(_config.opacity * 100).round()}%'),
       M3ESlider(
         value: _config.opacity,
-        min: 0.4,
         onChanged: (v) =>
             setState(() => _config = _config.copyWith(opacity: v)),
       ),

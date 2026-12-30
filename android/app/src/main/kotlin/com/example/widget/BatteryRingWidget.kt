@@ -62,8 +62,8 @@ import org.json.JSONObject
  *
  * Config: JSON snapshot written by Dart (BatteryWidgetBridge) under
  * "battery_config": mode, accent, opacity, cornerRadius, content flags.
- * Translucent mode is simulated with a tinted translucent fill + border
- * colour choice — Glance/RemoteViews cannot backdrop-blur.
+ * Colours come from resolveGlancePalette, like every other widget.
+ * Translucent is a see-through fill: Glance/RemoteViews cannot blur.
  */
 class BatteryRingWidgetReceiver : HomeWidgetGlanceWidgetReceiver<BatteryRingWidget>() {
     override val glanceAppWidget = BatteryRingWidget()
@@ -80,41 +80,6 @@ class BatteryRingWidgetReceiver : HomeWidgetGlanceWidgetReceiver<BatteryRingWidg
                 CoroutineScope(Dispatchers.Default).launch {
                     BatteryRingWidget().updateAll(context)
                 }
-            }
-        }
-    }
-}
-
-private data class BatteryConfig(
-    val mode: String = "system",
-    val accent: Long = 0xFFF0A202,
-    val background: Long? = null,
-    val opacity: Float = 1f,
-    val cornerRadius: Float = 28f,
-    val showRemaining: Boolean = true,
-    val showCharging: Boolean = true,
-) {
-    companion object {
-        fun parse(raw: String?): BatteryConfig {
-            if (raw.isNullOrBlank()) return BatteryConfig()
-            return try {
-                val json = JSONObject(raw)
-                val content = json.optJSONObject("content")
-                BatteryConfig(
-                    mode = json.optString("mode", "system"),
-                    accent = json.optLong("accent", 0xFFF0A202),
-                    background = if (json.has("background")) {
-                        json.optLong("background")
-                    } else {
-                        null
-                    },
-                    opacity = json.optDouble("opacity", 1.0).toFloat().coerceIn(0.4f, 1f),
-                    cornerRadius = json.optDouble("cornerRadius", 28.0).toFloat().coerceIn(0f, 40f),
-                    showRemaining = content?.optBoolean("showRemaining", true) ?: true,
-                    showCharging = content?.optBoolean("showCharging", true) ?: true,
-                )
-            } catch (_: Exception) {
-                BatteryConfig()
             }
         }
     }
@@ -145,11 +110,6 @@ private data class BatteryReading(
             return if (charging) "$span to full" else "$span left"
         }
 }
-
-// Preview flips text by WCAG luminance > 0.45; this weighted sum is
-// the RemoteViews-safe approximation (no backdrop/colour-space APIs).
-private fun isLight(color: Color): Boolean =
-    0.2126f * color.red + 0.7152f * color.green + 0.0722f * color.blue > 0.45f
 
 private fun readBattery(context: Context): BatteryReading {
     val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -209,7 +169,7 @@ class BatteryRingWidget : GlanceAppWidget() {
         val reading = readBattery(context)
         provideContent {
             val state = currentState<HomeWidgetGlanceState>()
-            val config = BatteryConfig.parse(
+            val config = WidgetBaseConfig.parse(
                 state.preferences.getString("battery_config", null),
             )
             BatteryContent(reading, config)
@@ -217,31 +177,18 @@ class BatteryRingWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun BatteryContent(reading: BatteryReading, config: BatteryConfig) {
+    private fun BatteryContent(reading: BatteryReading, config: WidgetBaseConfig) {
         val context = LocalContext.current
-        val accent = Color(config.accent)
-        val customBackground = config.background?.let { Color(it) }
-        val background = customBackground ?: when (config.mode) {
-            "white" -> Color.White
-            "oled" -> Color.Black
-            "translucent" -> accent.copy(alpha = 0.35f * config.opacity + 0.2f)
-            else -> accent.copy(alpha = 0.16f)
-        }
-        val backgroundWithOpacity = background.copy(alpha = background.alpha * config.opacity)
-        val dark = config.mode == "oled"
-        val foreground = when {
-            customBackground != null ->
-                if (isLight(customBackground)) Color(0xFF1C1B19) else Color(0xFFF4F1EA)
-            dark -> Color.White
-            else -> Color(0xFF1B1B1F)
-        }
+        val palette = resolveGlancePalette(config, context)
+        val showRemaining = config.content.optBoolean("showRemaining", true)
+        val showCharging = config.content.optBoolean("showCharging", true)
         val wide = LocalSize.current.width > 180.dp
         val tall = LocalSize.current.height > 180.dp
 
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(ColorProvider(day = backgroundWithOpacity, night = backgroundWithOpacity))
+                .background(palette.frame)
                 .cornerRadius(config.cornerRadius.dp)
                 .clickable(
                     actionStartActivity(
@@ -255,36 +202,33 @@ class BatteryRingWidget : GlanceAppWidget() {
         ) {
             if (wide || tall) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Ring(reading, accent, foreground)
+                    Ring(reading, palette)
                     Spacer(GlanceModifier.width(16.dp))
                     Column {
                         Text(
                             reading.status,
                             style = TextStyle(
-                                color = ColorProvider(day = foreground, night = foreground),
+                                color = palette.fg,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
                         )
-                        if (config.showRemaining && reading.remaining != null) {
+                        if (showRemaining && reading.remaining != null) {
                             Spacer(GlanceModifier.height(4.dp))
                             Text(
                                 reading.remaining!!,
                                 style = TextStyle(
-                                    color = ColorProvider(
-                                        day = foreground.copy(alpha = 0.75f),
-                                        night = foreground.copy(alpha = 0.75f),
-                                    ),
+                                    color = palette.muted,
                                     fontSize = 14.sp,
                                 ),
                             )
                         }
-                        if (config.showCharging && reading.charging) {
+                        if (showCharging && reading.charging) {
                             Spacer(GlanceModifier.height(4.dp))
                             Text(
                                 "Charging now",
                                 style = TextStyle(
-                                    color = ColorProvider(day = accent, night = accent),
+                                    color = ColorProvider(day = palette.accent, night = palette.accent),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                 ),
@@ -293,17 +237,17 @@ class BatteryRingWidget : GlanceAppWidget() {
                     }
                 }
             } else {
-                Ring(reading, accent, foreground)
+                Ring(reading, palette)
             }
         }
     }
 
     @Composable
-    private fun Ring(reading: BatteryReading, accent: Color, foreground: Color) {
+    private fun Ring(reading: BatteryReading, palette: GlancePalette) {
         Box(contentAlignment = Alignment.Center) {
             Image(
                 provider = ImageProvider(
-                    ringBitmap(reading.level, accent, foreground.copy(alpha = 0.15f)),
+                    ringBitmap(reading.level, palette.accent, palette.accent.copy(alpha = 0.24f)),
                 ),
                 contentDescription = "Battery ${reading.level ?: "unknown"} percent, ${reading.status}",
                 modifier = GlanceModifier.size(96.dp),
@@ -311,7 +255,7 @@ class BatteryRingWidget : GlanceAppWidget() {
             Text(
                 reading.level?.let { "$it%" } ?: "—",
                 style = TextStyle(
-                    color = ColorProvider(day = foreground, night = foreground),
+                    color = palette.fg,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                 ),

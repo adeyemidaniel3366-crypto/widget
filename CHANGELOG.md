@@ -6,6 +6,34 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Connect your own free Pixabay key in the Wallpapers tab to browse photos.
+  Settings can disconnect it.
+
+### Changed
+- New installs start in Translucent with panels at 0% opacity.
+- Widget background opacity goes down to 0%, and the number on the slider
+  is now the real opacity. Translucent widgets start at 30%.
+- Widgets follow the app's accent and appearance until you give them
+  their own in the editor, including those on the home screen. "Same as
+  app" and "Use app accent" switch back.
+- The shade over the wallpaper adapts to how bright the wallpaper is, so
+  dark wallpapers show through almost untouched.
+- Home-screen widget text turns dark or light to suit the wallpaper when
+  the background is see-through.
+
+### Fixed
+- Wallpaper categories match Pixabay's documented list, which has no
+  architecture, abstract or technology.
+- Wallpaper blur works in the web preview, and Settings says so when a
+  phone has blur turned off instead of leaving a slider that does nothing.
+- The 12-hour refresh no longer resets tasks and habits ticked on the home
+  screen.
+- Battery Ring and Pinned Note use the same colours as the other widgets.
+- Changing the appearance repaints the whole page at once. The old page
+  colour used to stay behind the new text, which made Translucent
+  unreadable when switched on from light mode.
+
 ## [1.4.0] - 2026-12-29
 
 ### Added
