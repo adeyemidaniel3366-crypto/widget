@@ -37,8 +37,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nav: [blur, plain]
-        window: ['on', 'off']
+        include:
+          - {nav: blur, window: 'on', gpu: swiftshader_indirect}
+          - {nav: plain, window: 'on', gpu: swiftshader_indirect}
+          - {nav: blur, window: 'off', gpu: swiftshader_indirect}
+          - {nav: blur, window: 'on', gpu: swangle_indirect}
+          - {nav: blur, window: 'on', gpu: lavapipe}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
@@ -57,4 +61,5 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: false
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
           script: bash tool/translucent_debug.sh dist/app-release.apk ${{ matrix.window }}

@@ -34,6 +34,25 @@ watch_for() { # seconds, label
   done
   say "ok $2"
 }
+# A slow emulator can cover the app with "Pixel Launcher isn't
+# responding". Close that, but never one about this app.
+dismiss_other_app() {
+  grep -q "isn't responding\|isn&apos;t responding" debug/ui.xml 2> /dev/null || return 0
+  grep -q "Material 0 isn" debug/ui.xml && return 0
+  echo "closing another app's not-responding dialog"
+  local wait_at
+  wait_at=$(python3 -c "
+import re, xml.etree.ElementTree as ET
+for n in ET.parse('debug/ui.xml').iter('node'):
+    if n.get('text') == 'Wait':
+        a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
+        print((a + c) // 2, (b + d) // 2)
+")
+  # shellcheck disable=SC2086
+  [ -n "$wait_at" ] && dev shell input tap $wait_at
+  sleep 3
+}
+
 tap() {
   local xy
   for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -55,6 +74,7 @@ for n in nodes:
 PY
 )
     [ -n "$xy" ] && break
+    dismiss_other_app
     gone && finish "emulator lost looking for: $1"
     sleep 2
   done
