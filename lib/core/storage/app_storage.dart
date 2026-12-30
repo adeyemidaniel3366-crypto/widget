@@ -20,6 +20,11 @@ abstract interface class AppStorage {
   Future<void> saveMyWidgetIds(List<String> ids);
   Future<List<Map<String, Object?>>> loadFavourites();
   Future<void> saveFavourites(List<Map<String, Object?>> favourites);
+
+  /// The user's own Pixabay key, or '' when not connected. Saved
+  /// with the app's data, never in the app itself.
+  Future<String> loadPixabayKey();
+  Future<void> savePixabayKey(String key);
   Future<String?> readCache(String key);
   Future<void> writeCache(String key, String value);
   Future<void> clearCache();
@@ -40,6 +45,7 @@ class SharedPrefsStorage implements AppStorage {
   static const _kConfigs = 'widget_configs';
   static const _kMyWidgets = 'my_widgets';
   static const _kFavourites = 'favourites';
+  static const _kPixabayKey = 'pixabay_key';
   static const _cachePrefix = 'cache_';
 
   /// Storage schema version. v1 = unversioned keys (pre-1.1 saves);
@@ -210,6 +216,20 @@ class SharedPrefsStorage implements AppStorage {
   @override
   Future<void> saveFavourites(List<Map<String, Object?>> favourites) =>
       _prefs.setString(_kFavourites, jsonEncode(favourites));
+
+  @override
+  Future<String> loadPixabayKey() async {
+    try {
+      return _prefs.getString(_kPixabayKey) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  @override
+  Future<void> savePixabayKey(String key) => key.isEmpty
+      ? _prefs.remove(_kPixabayKey)
+      : _prefs.setString(_kPixabayKey, key);
 
   @override
   Future<String?> readCache(String key) async =>

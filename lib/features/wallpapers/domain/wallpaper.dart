@@ -61,8 +61,7 @@ class WallpaperSuccess extends WallpaperResult {
   final bool fromCache;
 }
 
-/// No key configured (local dev needs --dart-define=PIXABAY_KEY=...;
-/// release goes through a proxy). UI shows a configure state.
+/// No key yet. The UI asks the user to connect their own.
 class WallpaperNotConfigured extends WallpaperResult {
   const WallpaperNotConfigured();
 }

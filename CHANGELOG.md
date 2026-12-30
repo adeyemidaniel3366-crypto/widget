@@ -6,6 +6,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Connect your own free Pixabay key in the Wallpapers tab to browse photos.
+  Settings can disconnect it.
+
 ### Changed
 - New installs start in Translucent with panels at 0% opacity.
 - Widget background opacity goes down to 0%, and the number on the slider
@@ -19,6 +23,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   the background is see-through.
 
 ### Fixed
+- Wallpaper categories use only names Pixabay accepts; architecture,
+  abstract and technology are not on its list.
 - Wallpaper blur works in the web preview, and Settings says so when a
   phone has blur turned off instead of leaving a slider that does nothing.
 - The 12-hour refresh no longer resets tasks and habits ticked on the home

@@ -47,8 +47,33 @@ final weatherServiceProvider = Provider<WeatherService>(
   (ref) => OpenMeteoWeatherService(ref.watch(storageProvider)),
 );
 
+final initialPixabayKeyProvider = Provider<String>((ref) => '');
+
+/// The Pixabay key the user connected in the app ('' when none).
+class PixabayKeyNotifier extends Notifier<String> {
+  @override
+  String build() => ref.watch(initialPixabayKeyProvider);
+
+  void set(String key) {
+    state = key.trim();
+    _persist(ref.read(storageProvider).savePixabayKey(state));
+  }
+}
+
+final pixabayKeyProvider = NotifierProvider<PixabayKeyNotifier, String>(
+  PixabayKeyNotifier.new,
+);
+
+/// Builds a source for a key, so a new one can be tried before saving.
+final pixabayFactoryProvider = Provider<PixabaySource Function(String key)>((
+  ref,
+) {
+  final storage = ref.watch(storageProvider);
+  return (key) => PixabaySource(storage, apiKey: key.isEmpty ? null : key);
+});
+
 final wallpaperSourceProvider = Provider<WallpaperSource>(
-  (ref) => PixabaySource(ref.watch(storageProvider)),
+  (ref) => ref.watch(pixabayFactoryProvider)(ref.watch(pixabayKeyProvider)),
 );
 
 class AppearanceNotifier extends Notifier<AppearanceSettings> {

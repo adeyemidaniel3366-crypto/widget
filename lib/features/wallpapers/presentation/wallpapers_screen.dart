@@ -85,6 +85,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
   @override
   Widget build(BuildContext context) {
     final source = ref.watch(wallpaperSourceProvider);
+    ref.listen(pixabayKeyProvider, (_, _) => unawaited(_load(reset: true)));
     return Scaffold(
       appBar: AppTopBar(
         title: 'Wallpapers',
@@ -142,10 +143,11 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
                             unawaited(_load(reset: true));
                           },
                         ),
-                        for (final c in kWallpaperCategories) ...[
+                        for (final MapEntry(key: c, value: label)
+                            in kWallpaperCategories.entries) ...[
                           const SizedBox(width: 8),
                           ChoiceChip(
-                            label: Text(c),
+                            label: Text(label),
                             selected: _category == c,
                             onSelected: (_) {
                               _category = c;
@@ -176,12 +178,11 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     final result = _result;
+    if (_items.isEmpty && result is WallpaperNotConfigured) {
+      return const _ConnectPixabay();
+    }
     if (_items.isEmpty) {
       final message = switch (result) {
-        WallpaperNotConfigured() =>
-          'Wallpapers are not available in this build yet. '
-              'The photo service has not been connected — '
-              'everything else in the app works as normal.',
         WallpaperRateLimited(:final retryAfterSeconds) =>
           'Pixabay rate limit reached. Please retry${retryAfterSeconds != null ? ' in about $retryAfterSeconds seconds' : ' shortly'}.',
         WallpaperFailure(:final message) => message,
@@ -196,8 +197,7 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
               const Icon(Icons.wallpaper, size: 48),
               const SizedBox(height: 16),
               Text(message, textAlign: TextAlign.center),
-              if (result is! WallpaperNotConfigured &&
-                  result is! WallpaperSuccess) ...[
+              if (result is! WallpaperSuccess) ...[
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () => _load(reset: true),
@@ -272,6 +272,95 @@ class _WallpapersScreenState extends ConsumerState<WallpapersScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Wallpapers need a free Pixabay key. The user pastes their own; it is
+/// tried once and then saved with the app's data.
+class _ConnectPixabay extends ConsumerStatefulWidget {
+  const _ConnectPixabay();
+  @override
+  ConsumerState<_ConnectPixabay> createState() => _ConnectPixabayState();
+}
+
+class _ConnectPixabayState extends ConsumerState<_ConnectPixabay> {
+  final _key = TextEditingController();
+  bool _checking = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _key.dispose();
+    super.dispose();
+  }
+
+  Future<void> _connect() async {
+    final key = _key.text.trim();
+    if (key.isEmpty) {
+      setState(() => _error = 'Paste your Pixabay key first.');
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+    final error = await ref.read(pixabayFactoryProvider)(key).checkKey();
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _error = error;
+    });
+    if (error == null) ref.read(pixabayKeyProvider.notifier).set(key);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ListView(
+      padding: pagePadding(context, top: 24),
+      children: [
+        const Icon(Icons.wallpaper, size: 48),
+        const SizedBox(height: 16),
+        Text(
+          'Connect Pixabay',
+          textAlign: TextAlign.center,
+          style: text.titleLarge,
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Wallpaper photos come from Pixabay, which gives everyone a free '
+          'key. Sign in at pixabay.com/api/docs, copy the key shown next to '
+          '"key (required)", and paste it here.',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 20),
+        TextField(
+          controller: _key,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _checking ? null : unawaited(_connect()),
+          decoration: InputDecoration(
+            labelText: 'Pixabay key',
+            errorText: _error,
+            errorMaxLines: 3,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          onPressed: _checking ? null : _connect,
+          child: Text(_checking ? 'Checking…' : 'Connect'),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'The key is saved with the app\'s data and sent only to Pixabay. '
+          'You can disconnect it in Settings.',
+          textAlign: TextAlign.center,
+          style: text.bodySmall,
+        ),
+      ],
     );
   }
 }

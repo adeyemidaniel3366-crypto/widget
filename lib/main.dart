@@ -60,12 +60,20 @@ Future<void> main() async {
     FlutterError.presentError(details);
   };
   final storage = await SharedPrefsStorage.create();
-  final (appearance, onboarded, configs, myWidgets, favourites) = await (
+  final (
+    appearance,
+    onboarded,
+    configs,
+    myWidgets,
+    favourites,
+    pixabayKey,
+  ) = await (
     storage.loadAppearance(),
     storage.loadOnboarded(),
     storage.loadWidgetConfigs(),
     storage.loadMyWidgetIds(),
     storage.loadFavourites(),
+    storage.loadPixabayKey(),
   ).wait;
 
   // WorkManager is Android/iOS-only; the web preview skips it.
@@ -93,6 +101,7 @@ Future<void> main() async {
         initialConfigsProvider.overrideWithValue(configs),
         initialMyWidgetsProvider.overrideWithValue(myWidgets),
         initialFavouritesProvider.overrideWithValue(favourites),
+        initialPixabayKeyProvider.overrideWithValue(pixabayKey),
       ],
       child: const WidgetApp(),
     ),

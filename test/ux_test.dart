@@ -13,6 +13,7 @@ import 'package:widget/features/widgets/presentation/editor_screen.dart';
 import 'package:widget/features/widgets/presentation/widget_preview.dart';
 
 class _FakeStorage implements AppStorage {
+  String pixabayKey = '';
   Map<String, WidgetConfig> configs = {};
   List<String> myIds = [];
 
@@ -38,6 +39,10 @@ class _FakeStorage implements AppStorage {
   Future<List<Map<String, Object?>>> loadFavourites() async => [];
   @override
   Future<void> saveFavourites(List<Map<String, Object?>> favourites) async {}
+  @override
+  Future<String> loadPixabayKey() async => '';
+  @override
+  Future<void> savePixabayKey(String key) async => pixabayKey = key;
   @override
   Future<String?> readCache(String key) async => null;
   @override
