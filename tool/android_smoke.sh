@@ -211,6 +211,29 @@ placed() {
 }
 on_screen() { echo "on screen: $(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ')"; }
 
+# A widget dropped from the picker (or pinned by the app) can land on
+# a neighbouring home-screen page, and only the visible page reaches
+# the accessibility tree. Sweep both ways until the label shows up;
+# arguments are where()'s. Prints the coordinates when found.
+sweep_to_label() {
+  local xy="" i
+  xy=$(where "$@")
+  [ -n "$xy" ] && { echo "$xy"; return 0; }
+  for i in 1 2 3; do
+    dev shell input swipe 900 1200 300 1200 300
+    sleep 2
+    xy=$(where "$@")
+    if [ -n "$xy" ]; then echo "$xy"; return 0; fi
+  done
+  for i in 1 2 3 4 5 6; do
+    dev shell input swipe 300 1200 900 1200 300
+    sleep 2
+    xy=$(where "$@")
+    if [ -n "$xy" ]; then echo "$xy"; return 0; fi
+  done
+  return 1
+}
+
 # Drag the small one from the launcher's list. It arrives blank, and
 # tapping it asks what to show.
 dev shell input keyevent KEYCODE_HOME
@@ -246,8 +269,15 @@ sleep 5
 shot 8c-blank-widget
 on_screen
 [ "$(placed Small)" -ge 1 ] || fail "the blank widget was not placed"
-tap "Tap to choose a widget"
+xy=$(sweep_to_label "Tap to choose a widget")
+if [ -z "$xy" ]; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
+  fail "could not find the blank widget on any page; visible: $visible"
+fi
+# shellcheck disable=SC2086
+dev shell input tap $xy
 sleep 4
+alive "tapping the blank widget"
 shot 8d-chooser
 where "Choose a widget" > /dev/null
 on_screen
@@ -290,7 +320,7 @@ dev shell am kill "$pkg"
 sleep 2
 on_screen
 echo "app running: $(dev shell pidof "$pkg")"
-xy=$(where "Wide widget" prefix)
+xy=$(sweep_to_label "Wide widget" prefix)
 [ -n "$xy" ] || fail "the placed widget is not on screen"
 # shellcheck disable=SC2086
 dev shell input tap $xy
