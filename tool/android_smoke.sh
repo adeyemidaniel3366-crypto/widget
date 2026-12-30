@@ -154,8 +154,9 @@ shot 10-home-screen
 dev shell dumpsys appwidget | tr -d '\r' > smoke/appwidget.txt
 placed=$(sed -n '/^Widgets:/,/^Hosts:/p' smoke/appwidget.txt)
 echo "$placed" | head -40
-echo "$placed" | grep -q "StackedClockWidgetReceiver" ||
-  fail "the clock did not land on the home screen"
+# Whichever design was on screen when "Add" was tapped.
+echo "$placed" | grep -q "provider=.*$pkg\.[A-Za-z]*WidgetReceiver" ||
+  fail "the widget did not land on the home screen"
 
 dev logcat -d > smoke/logcat.txt
 grep -q "FATAL EXCEPTION" smoke/logcat.txt && fail "a fatal exception was logged"
