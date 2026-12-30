@@ -257,12 +257,22 @@ if [ -z "$material_xy" ]; then
   visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
   fail "could not find \"Material 0\" in the widget list; visible: $visible"
 fi
+# The list may still be flinging from the last swipe: let it settle
+# and take fresh coordinates before tapping.
+sleep 2
+fresh_xy=$(where "Material 0" prefix)
+[ -n "$fresh_xy" ] && material_xy=$fresh_xy
 # shellcheck disable=SC2086
 dev shell input tap $material_xy
 sleep 3
 shot 8b-three-sizes
 on_screen
-read -r x y <<< "$(where "Small widget" prefix)"
+x=""; y=""
+for _ in 1 2 3 4 5; do
+  read -r x y <<< "$(where "Small widget" prefix)"
+  [ -n "$x" ] && break
+  sleep 2
+done
 [ -n "$x" ] || fail "the small widget is not in the list"
 dev shell input draganddrop "$x" $((y - 150)) 540 900 3000
 sleep 5
