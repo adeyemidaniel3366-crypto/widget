@@ -15,6 +15,7 @@ import 'package:widget/features/wallpapers/domain/wallpaper.dart';
 import 'package:widget/features/widgets/domain/widget_catalog.dart';
 import 'package:widget/features/widgets/domain/widget_config.dart';
 import 'package:widget/features/widgets/domain/widget_content.dart';
+import 'package:widget/features/widgets/presentation/editor_screen.dart';
 import 'package:widget/features/widgets/presentation/widget_preview.dart';
 
 void main() {
