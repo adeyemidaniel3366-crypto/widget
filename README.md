@@ -13,29 +13,36 @@ functional widget designs and a Pixabay wallpaper section, built with
 - **22 functional widget faces** — live and interactive in the gallery,
   editor and My Widgets (tick tasks, flip Quick Toggles dashboard
   tiles, check in habits, run the Pomodoro, rotate the slideshow…).
-- **Preview-only system actions are labelled:** Quick Toggles change
-  saved preview state, and App Shortcuts do not launch apps yet. The
-  other 20 widget designs are not pinnable to Android home screens yet.
-- **Content inputs** for everything a widget displays (to-do items,
-  note text, countdown target, contacts, expenses, photo URLs,
-  and more), with inline validation and immediate preview.
+- **Filled in by the phone, not typed:** steps, the song playing in any
+  app, calendar events, local weather, sun times, battery, storage,
+  connection toggles, installed apps, contacts and gallery photos. Each
+  asks for access only when you connect it, and says so when there is
+  nothing to show.
+- **App Shortcuts and Search open real apps.** Toggles open the matching
+  Android panel, because Android lets only the system flip them.
+- **Content inputs** for what only you know (to-do items, note text,
+  countdown target, expenses, captions, step goal), with inline
+  validation and immediate preview.
 - **Any colour** — full picker (swatches, HSV sliders, hex) for widget
   background, widget accent and app accent; nothing is remapped.
 - **Four appearance modes** — White (exact `#FFFFFF`), OLED black
-  (exact `#000000`), Translucent (frosted, adjustable), System.
-- **Battery Ring and Pinned Note** native Kotlin/Jetpack Glance widgets, and a Pixabay
-  wallpaper gallery with contributor credit and 24h caching.
+  (exact `#000000`), Translucent (see-through panels
+  over your own wallpaper on Android), System.
+- **Six native home-screen widgets** in Kotlin/Jetpack Glance: Battery
+  Ring, Tasks, Pinned Note, Daily Quote, Countdown and Habit Streak.
+- **Pixabay wallpaper gallery** with contributor credit and 24h caching.
 
 ## Honest status
 
 | Area | State |
 |---|---|
 | Gallery / editor / My Widgets / settings / onboarding | ✅ functional in app + web preview |
-| **Battery Ring + Pinned Note home-screen widgets** (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ code complete; on-device verification pending |
-| Other 20 widgets | ✅ functional in-app faces; native Glance versions are later phases — they do **not** pin yet (order in [ROADMAP.md](ROADMAP.md)) |
+| Six home-screen widgets (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ compiled in CI; not yet tried on a physical phone |
+| Other 16 widgets | ✅ work inside the app; they do **not** pin yet (order in [ROADMAP.md](ROADMAP.md)) |
 | Wallpapers (search/categories/popular/latest, credit, favourites) | ✅ UI + Pixabay client; needs a key/proxy (below) |
 | Download / set wallpaper | ⛔ feature-flagged **off** until written Pixabay permission |
-| Weather widgets | User-entered values, labelled as such; provider undecided |
+| Weather | Open-Meteo, from the approximate location or a chosen city |
+| Steps | Google Play services step recording; counts from when you connect it |
 | Local storage | SharedPreferences behind an interface, schema-versioned and corruption-tolerant; drift is the planned DB |
 | Release signing / application ID | Template defaults — owner decisions before shipping |
 
@@ -97,14 +104,20 @@ Download/set-wallpaper additionally stays behind
 written Pixabay permission is confirmed — Pixabay's terms prohibit
 distributing its content unchanged and name wallpapers as an example.
 
-## Building the APK
+## Getting the APK
+
+Ready-made builds are on the
+[Releases page](https://github.com/adeyemidaniel3366-crypto/widget/releases).
+The *Build Android APK* workflow builds each push and opens the app on
+an emulator; running it by hand also publishes a release. These builds
+are signed with a temporary key, so remove an older copy before
+installing a newer one.
 
 ```bash
-flutter build apk --debug      # needs JDK 17 + Android SDK
-flutter build apk --release    # configure your own signing first
+flutter build apk --release    # needs JDK 17 + Android SDK
 ```
 
-Release signing is still the template debug config — add your keystore
+Release signing is still the template debug config: add your keystore
 before shipping. `minSdk` is 23+ (Jetpack Glance 1.2 requirement).
 
 ## Architecture

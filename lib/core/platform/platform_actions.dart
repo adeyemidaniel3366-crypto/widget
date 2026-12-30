@@ -36,10 +36,19 @@ class PlatformActions {
     }
   }
 
-  static Future<String?> pickImage() async {
+  /// Opens the phone's gallery and returns local copies of the chosen
+  /// photos. Null when there is no gallery here (web, desktop); empty
+  /// when the user backed out.
+  static Future<List<String>?> pickImages({int max = 1}) async {
     if (!_isAndroid) return null;
     try {
-      return await _channel.invokeMethod<String>('pickImage');
+      final raw = await _channel.invokeMethod<List<Object?>>('pickImages', {
+        'max': max,
+      });
+      return [
+        for (final p in raw ?? const [])
+          if (p is String && p.isNotEmpty) p,
+      ];
     } catch (_) {
       return null;
     }

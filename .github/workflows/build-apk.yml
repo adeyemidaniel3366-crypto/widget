@@ -1,0 +1,139 @@
+# Builds the Android APK, opens it on an emulator, and publishes it.
+# - Every push to main or a working branch: checks, builds, smoke-tests
+#   and uploads the APK as a workflow artifact.
+# - Manual run: also publishes a GitHub Release with the APK attached,
+#   tagged with the version in pubspec.yaml.
+# The APK is signed with a throwaway debug key (store signing is an
+# owner decision, see ROADMAP.md Phase 5): fine for installing by hand,
+# but a later build has to be installed after removing this one.
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'arena/**', 'claude/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
+          pub-cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
+          pub-cache: true
+      # GitHub's ubuntu runners ship the Android SDK preinstalled.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - run: flutter pub get
+
+      - name: Build APK
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee build-out.txt
+          version=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/material-0-$version.apk"
+
+      - name: Surface build failure details
+        if: failure()
+        run: |
+          grep -E "FAILURE:|What went wrong|error:|e: |Exception|Caused by|Failed to|Could not" build-out.txt | head -40 | while IFS= read -r line; do
+            echo "::error::BUILDFAIL ${line}"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: dist
+      - name: Enable hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          script: bash tool/android_smoke.sh dist/*.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke
+          path: smoke/
+
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [checks, build, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: dist
+      - name: Read version and notes
+        run: |
+          version=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          {
+            echo "Download the .apk below on your Android phone (Android 7 or later) and open it to install."
+            echo "This is a test build signed with a temporary key: remove an earlier copy before installing a newer one."
+            echo
+            awk -v v="## [$version]" 'index($0, v) == 1 {on = 1; next} /^## \[/ {on = 0} on' CHANGELOG.md
+          } > notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: Material 0 ${{ env.VERSION }}
+          prerelease: true
+          body_path: notes.md
+          files: dist/*.apk

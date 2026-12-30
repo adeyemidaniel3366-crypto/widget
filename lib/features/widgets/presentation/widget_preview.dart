@@ -1,7 +1,6 @@
-import 'dart:ui';
-
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/nav_tiles.dart' show SampleWallpaperPainter;
 import '../../../core/theme/appearance.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_config.dart';
@@ -63,13 +62,17 @@ class WidgetPreview extends StatelessWidget {
         false,
       ),
       AppearanceMode.translucent => (
-        const Color(0xCC14161A),
+        const Color(0xFF14161A),
         const Color(0xFFF4F1EA),
         false,
       ),
       AppearanceMode.system =>
         platformDark
-            ? (scheme.surfaceContainerHigh, scheme.onSurface, false)
+            ? (
+                scheme.surfaceContainerHigh.withValues(alpha: 1),
+                scheme.onSurface,
+                false,
+              )
             : (const Color(0xFFFFFFFF), const Color(0xFF1C1B19), true),
     };
   }
@@ -78,9 +81,12 @@ class WidgetPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = Color(config.accentArgb);
     final (bg, fg, onLight) = _palette(context);
-    final isTranslucent = config.mode == AppearanceMode.translucent;
+    final frostedApp = isFrosted(context);
+    final isTranslucent =
+        config.mode == AppearanceMode.translucent ||
+        (frostedApp && config.mode == AppearanceMode.system);
     final fillAlpha = isTranslucent
-        ? (config.opacity * 0.52).clamp(0.24, 0.74)
+        ? (config.opacity * 0.58).clamp(0.3, 0.74)
         : config.opacity;
     // Grow with accessibility text scaling (capped) so faces do not
     // overflow at 1.3-2x font sizes.
@@ -88,12 +94,15 @@ class WidgetPreview extends StatelessWidget {
     final noAnim = MediaQuery.disableAnimationsOf(context);
     final radius = BorderRadius.circular(config.cornerRadius);
 
+    final edgeToEdge = kEdgeToEdge.contains(design.id);
+
     final inner = AnimatedContainer(
       duration: noAnim ? Duration.zero : const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       height: _baseHeight() * scale,
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: edgeToEdge ? EdgeInsets.zero : const EdgeInsets.all(14),
+      clipBehavior: edgeToEdge ? Clip.antiAlias : Clip.none,
       decoration: BoxDecoration(
         color: isTranslucent ? null : bg.withValues(alpha: fillAlpha),
         gradient: isTranslucent
@@ -120,6 +129,7 @@ class WidgetPreview extends StatelessWidget {
         fg: fg,
         accent: accent,
         onLight: onLight,
+        contentColour: config.backgroundArgb == null && !isTranslucent,
         onContentChanged: onContentChanged,
       ),
     );
@@ -127,25 +137,29 @@ class WidgetPreview extends StatelessWidget {
     final framed = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isTranslucent ? 0.22 : 0.28),
-            blurRadius: isTranslucent ? 20 : 16,
-            offset: const Offset(0, 8),
-          ),
-          if (!isTranslucent)
-            BoxShadow(
-              color: Colors.white.withValues(alpha: onLight ? 0.65 : 0.06),
-              blurRadius: 0,
-              offset: const Offset(0, 1),
-            ),
-        ],
+        // A shadow would show through a translucent panel.
+        boxShadow: isTranslucent
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.28),
+                  blurRadius: 16,
+                  offset: const Offset(0, 8),
+                ),
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: onLight ? 0.65 : 0.06),
+                  blurRadius: 0,
+                  offset: const Offset(0, 1),
+                ),
+              ],
       ),
-      child: isTranslucent
+      // Over the app's own wallpaper the panel needs nothing behind it.
+      // On a plain page it gets a sample one, as on a home screen.
+      child: isTranslucent && !frostedApp
           ? ClipRRect(
               borderRadius: radius,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: CustomPaint(
+                painter: SampleWallpaperPainter(accent),
                 child: inner,
               ),
             )

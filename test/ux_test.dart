@@ -174,7 +174,7 @@ void main() {
     final storage = _FakeStorage();
     await tester.pumpWidget(_app(storage, myIds: ['tasks', 'countdown']));
     await _settle(tester);
-    await tester.tap(find.text('My widgets'));
+    await tester.tap(find.bySemanticsLabel('My widgets'));
     await _settle(tester);
 
     await tester.tap(find.byTooltip('More for Tasks'));

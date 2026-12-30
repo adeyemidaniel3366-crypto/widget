@@ -28,6 +28,77 @@ TextStyle faceStyle(
 
 Color onColor(Color bg) => readableOn(bg);
 
+/// [accent] as text: darkened on light cards until it is readable, so
+/// amber on white is not a faint smudge. [fg] says which kind it is.
+Color accentInk(Color accent, Color fg) {
+  if (fg.computeLuminance() > 0.5) return accent;
+  var ink = accent;
+  for (var i = 0; i < 12 && 1.05 / (ink.computeLuminance() + 0.05) < 4.6; i++) {
+    ink = Color.lerp(ink, Colors.black, 0.12)!;
+  }
+  return ink;
+}
+
+/// Small rounded label, e.g. the date above the clock.
+class FacePill extends StatelessWidget {
+  const FacePill(this.text, {super.key, required this.fg, required this.tint});
+  final String text;
+  final Color fg;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: tint.withValues(alpha: 0.2),
+      borderRadius: BorderRadius.circular(99),
+    ),
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: faceStyle(fg, 12, FontWeight.w800),
+    ),
+  );
+}
+
+/// The scalloped shape around one highlighted value.
+ShapeDecoration cookieShape(Color color) => ShapeDecoration(
+  color: color,
+  shape: const StarBorder(
+    points: 9,
+    innerRadiusRatio: 0.84,
+    pointRounding: 0.5,
+    valleyRounding: 0.5,
+  ),
+);
+
+/// Thick rounded progress line used by several faces.
+class FaceBar extends StatelessWidget {
+  const FaceBar({
+    super.key,
+    required this.value,
+    required this.color,
+    required this.fg,
+    this.height = 8,
+  });
+  final double value;
+  final Color color;
+  final Color fg;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(99),
+    child: LinearProgressIndicator(
+      value: value.clamp(0.0, 1.0),
+      minHeight: height,
+      backgroundColor: fg.withValues(alpha: 0.12),
+      color: color,
+    ),
+  );
+}
+
 const dayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const dayLong = [
   'Monday',
@@ -68,8 +139,115 @@ class SampleFootnote extends StatelessWidget {
   );
 }
 
-IconData weatherConditionIcon(String condition) {
+/// What a device-fed face shows until the phone can answer: what is
+/// missing and, where it can be fixed, one button to fix it.
+class ConnectFace extends StatelessWidget {
+  const ConnectFace({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.fg,
+    required this.accent,
+    required this.muted,
+    required this.size,
+    this.action,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final Color fg;
+  final Color accent;
+  final Color muted;
+  final String size;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final small = size == '2x2';
+    final button = action == null || onAction == null
+        ? null
+        : FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: accent,
+              foregroundColor: onColor(accent),
+              elevation: 0,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: const StadiumBorder(),
+            ),
+            onPressed: onAction,
+            child: Text(action!, maxLines: 1, overflow: TextOverflow.ellipsis),
+          );
+    final badge = Container(
+      width: small ? 40 : 52,
+      height: small ? 40 : 52,
+      decoration: BoxDecoration(
+        color: fg.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(small ? 13 : 17),
+      ),
+      child: Icon(icon, color: fg, size: small ? 21 : 26),
+    );
+    final text = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: faceStyle(fg, small ? 14 : 17, FontWeight.w800),
+        ),
+        if (!small || button == null) ...[
+          const SizedBox(height: 4),
+          Text(
+            body,
+            maxLines: small ? 3 : 2,
+            overflow: TextOverflow.ellipsis,
+            style: faceStyle(muted, 12, FontWeight.w600).copyWith(height: 1.25),
+          ),
+        ],
+      ],
+    );
+    if (small) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          badge,
+          Flexible(child: text),
+          ?button,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        badge,
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Flexible(child: text),
+              if (button != null) ...[const SizedBox(height: 10), button],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+IconData weatherConditionIcon(String condition, {bool isDay = true}) {
   final c = condition.toLowerCase();
+  // No sun after dark.
+  if (!isDay && (c.contains('clear') || c.contains('partly'))) {
+    return Icons.nights_stay_outlined;
+  }
   if (c.contains('thunder') || c.contains('storm')) {
     return Icons.thunderstorm_outlined;
   }
@@ -123,12 +301,16 @@ class PhotoBox extends StatelessWidget {
     required this.caption,
     required this.gradient,
     this.shape = PhotoShape.rounded,
+    this.edgeToEdge = false,
   });
 
   final String url;
   final String caption;
   final List<Color> gradient;
   final PhotoShape shape;
+
+  /// Fill the card and take its corners instead of rounding again.
+  final bool edgeToEdge;
 
   @override
   Widget build(BuildContext context) {
@@ -142,8 +324,8 @@ class PhotoBox extends StatelessWidget {
       ),
     );
     final trimmedUrl = url.trim();
-    final isNetwork =
-        trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://');
+    // Photos saved as links by older versions still load.
+    final isNetwork = isValidImageUrl(trimmedUrl);
     final content = Stack(
       fit: StackFit.expand,
       children: [
@@ -210,7 +392,7 @@ class PhotoBox extends StatelessWidget {
         child: content,
       ),
       PhotoShape.rounded => ClipRRect(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(edgeToEdge ? 0 : 18),
         child: content,
       ),
     };

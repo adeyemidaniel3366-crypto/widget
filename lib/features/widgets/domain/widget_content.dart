@@ -36,26 +36,12 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
   final today = now ?? DateTime.now();
   return switch (widgetId) {
     'stacked_clock' => {'hour24': true, 'showSeconds': true, 'showWeek': false},
-    'today_glance' => {
-      'event': 'Design review',
-      'eventTime': '16:30',
-      'temp': '27',
-    },
-    'month_calendar' => {
-      'event': 'Payday · Friday',
-      'events': <Object?>[
-        {'day': today.day, 'title': 'Today'},
-      ],
-    },
-    'weather_now' => {
-      'city': 'Lagos',
-      'temp': '27',
-      'condition': 'Partly cloudy',
-      'high': '30',
-      'low': '24',
-      'unit': 'C',
-      'hourly': ['Now|27', '14:00|29', '16:00|28', '18:00|26', '20:00|24'],
-    },
+    // Event and temperature come from the phone's calendar and location.
+    'today_glance' => {'unit': 'C'},
+    // Events come from the phone's calendar.
+    'month_calendar' => const {},
+    // An empty place means "where this phone is".
+    'weather_now' => {'place': '', 'unit': 'C'},
     // Battery level/charging come from the device, not content;
     // only display options are stored. Old saves with level /
     // charging / minutes keys are ignored.
@@ -74,22 +60,16 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
       'textSize': 'medium',
     },
     'daily_quote' => {'quote': '', 'author': '', 'index': 0, 'style': 'serif'},
-    'photo_frame' => {'url': '', 'caption': 'Lagos dusk', 'shape': 'rounded'},
+    'photo_frame' => {'url': '', 'caption': '', 'shape': 'rounded'},
     'countdown' => {
       'title': 'Trip to Accra',
       'target': today.add(const Duration(days: 36)).toIso8601String(),
       'start': today.toIso8601String(),
       'repeatYearly': false,
     },
-    // Only toggle states are stored. Storage, battery, device
-    // model, Android version and chip are read from the device
-    // (see core/device); old saves carrying those keys are ignored.
-    'quick_toggles' => {
-      'wifi': false,
-      'data': true,
-      'bluetooth': false,
-      'location': true,
-    },
+    // Everything on this dashboard is read from the device
+    // (see core/device); older saved values are ignored.
+    'quick_toggles' => const {},
     'habit_streak' => {
       'name': 'Read 10 pages',
       'goal': 5,
@@ -106,45 +86,23 @@ ContentMap defaultContent(String widgetId, {DateTime? now}) {
       'endsAt': 0,
       'sessions': 0,
     },
-    'now_playing' => {
-      'tracks': [
-        'Golden Hour|Kofi & The Tide|3:30',
-        'Night Drive|Amara|3:48',
-        'Slow Sunday|The Tide|4:05',
-      ],
-      'index': 0,
-      'playing': false,
-      'progress': 0,
-      'startedAt': 0,
-    },
-    'favourite_contacts' => {
-      'contacts': [
-        {'name': 'Ada', 'phone': ''},
-        {'name': 'Kofi', 'phone': ''},
-        {'name': 'Amara', 'phone': ''},
-        {'name': 'Chi', 'phone': ''},
-      ],
-    },
-    'app_shortcuts' => {
-      'apps': ['Phone', 'Maps', 'Camera', 'Notes'],
-      'icons': ['phone', 'map', 'camera', 'notes'],
-    },
+    // The track comes from whatever app is playing on the phone.
+    'now_playing' => const {},
+    'favourite_contacts' => {'contacts': <Object?>[]},
+    // Empty shows the phone's own dialler, messages, browser, camera.
+    'app_shortcuts' => {'apps': <String>[], 'packages': <String>[]},
     'expense_snapshot' => {
       'expenses': <Object?>[],
       'currency': '₦',
       'weeklyBudget': 0,
     },
-    'steps_activity' => {
-      'steps': 7248,
-      'goal': 8000,
-      'stepsDate': _dayKey(today),
-      'activeMinutes': 34,
-    },
-    'sun_moon' => {'sunrise': '06:24', 'sunset': '18:41'},
-    'search_bar' => {'hint': 'Search widgets…'},
+    'steps_activity' => {'goal': 8000},
+    // An empty place means "where this phone is".
+    'sun_moon' => {'place': ''},
+    'search_bar' => {'hint': ''},
     'photo_slideshow' => {
-      'urls': ['', ''],
-      'captions': ['Harbour', 'Dusk'],
+      'urls': <String>[],
+      'captions': <String>[],
       'index': 0,
       'interval': 4,
       'shape': 'rounded',
@@ -191,10 +149,37 @@ const Map<String, double> kWorldCities = {
   'São Paulo': -3,
 };
 
-DateTime cityTime(String city, DateTime nowUtc) {
-  final offset = kWorldCities[city] ?? 0;
-  return nowUtc.add(Duration(minutes: (offset * 60).round()));
-}
+/// Time zone names for [kWorldCities], so Android can supply today's
+/// offset with daylight saving applied.
+const Map<String, String> kCityZones = {
+  'Lagos': 'Africa/Lagos',
+  'Accra': 'Africa/Accra',
+  'London': 'Europe/London',
+  'Paris': 'Europe/Paris',
+  'Cairo': 'Africa/Cairo',
+  'Johannesburg': 'Africa/Johannesburg',
+  'Dubai': 'Asia/Dubai',
+  'Mumbai': 'Asia/Kolkata',
+  'Singapore': 'Asia/Singapore',
+  'Tokyo': 'Asia/Tokyo',
+  'Sydney': 'Australia/Sydney',
+  'New York': 'America/New_York',
+  'Chicago': 'America/Chicago',
+  'Denver': 'America/Denver',
+  'Los Angeles': 'America/Los_Angeles',
+  'São Paulo': 'America/Sao_Paulo',
+};
+
+/// Offset in minutes: the phone's time zone data when [zoneOffsets] has
+/// it, otherwise the fixed standard-time offset.
+int cityOffsetMinutes(String city, [Map<String, int> zoneOffsets = const {}]) =>
+    zoneOffsets[kCityZones[city]] ?? ((kWorldCities[city] ?? 0) * 60).round();
+
+DateTime cityTime(
+  String city,
+  DateTime nowUtc, [
+  Map<String, int> zoneOffsets = const {},
+]) => nowUtc.add(Duration(minutes: cityOffsetMinutes(city, zoneOffsets)));
 
 /// Remaining time to [target] from [now], never negative.
 ({int days, int hours, int minutes, bool passed}) countdownRemaining(
@@ -399,48 +384,12 @@ double countdownProgress(DateTime? start, DateTime target, DateTime now) {
   return (1 - (days / 60)).clamp(0.05, 1.0);
 }
 
-/// Steps for today — resets to 0 if the stored date is from a previous day.
-int stepsForToday(ContentMap c, DateTime now) {
-  final storedDate = cStr(c, 'stepsDate');
-  if (storedDate.isNotEmpty && storedDate != _dayKey(now)) {
-    return 0;
-  }
-  return cNum(c, 'steps').round().clamp(0, 1000000);
-}
-
-/// Parse `"Title | Artist | 3:24"` (duration optional, defaults to 210s).
-({String title, String artist, int durationSeconds}) parseTrackEntry(
-  String raw,
-) {
-  final parts = raw.split('|');
-  final title = parts.first.trim();
-  final artist = parts.length > 1 ? parts[1].trim() : '';
-  var duration = 210;
-  if (parts.length > 2) {
-    final timeParts = parts[2].trim().split(':');
-    if (timeParts.length == 2) {
-      final m = int.tryParse(timeParts[0]);
-      final s = int.tryParse(timeParts[1]);
-      if (m != null && s != null && m >= 0 && s >= 0 && s < 60) {
-        final total = m * 60 + s;
-        if (total > 0) duration = total;
-      }
-    }
-  }
-  return (
-    title: title.isEmpty ? 'Untitled' : title,
-    artist: artist.isEmpty ? 'Unknown artist' : artist,
-    durationSeconds: duration,
-  );
-}
-
 /// Format UTC offset for a world clock city, e.g. `UTC+1` or `UTC+5:30`.
-String cityOffsetLabel(String city) {
-  final offset = kWorldCities[city] ?? 0;
+String cityOffsetLabel(String city, [Map<String, int> zoneOffsets = const {}]) {
+  final offset = cityOffsetMinutes(city, zoneOffsets);
   final sign = offset >= 0 ? '+' : '-';
-  final abs = offset.abs();
-  final hours = abs.truncate();
-  final mins = ((abs - hours) * 60).round();
+  final hours = offset.abs() ~/ 60;
+  final mins = offset.abs() % 60;
   return mins == 0 ? 'UTC$sign$hours' : 'UTC$sign$hours:${two(mins)}';
 }
 

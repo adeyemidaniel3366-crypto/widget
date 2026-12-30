@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform/device_data.dart';
 import '../../domain/widget_content.dart';
 import 'face_shared.dart';
+import 'glance_faces.dart' show eventTimeLabel;
+import 'sky.dart';
 
 int _isoWeekNumber(DateTime date) {
   final thursday = date.add(Duration(days: 4 - date.weekday));
@@ -24,127 +27,60 @@ Widget stackedClockFace(
   final weekSuffix = showWeek ? ' · W${_isoWeekNumber(now)}' : '';
   final amPm = hour24 ? '' : (now.hour < 12 ? ' · AM' : ' · PM');
   final dateLine =
-      '${dayShort[now.weekday - 1].toUpperCase()} ${now.day} '
-      '${monthLong[now.month - 1].substring(0, 3).toUpperCase()}'
-      '$weekSuffix$amPm';
+      '${dayShort[now.weekday - 1]} ${now.day} '
+      '${monthLong[now.month - 1].substring(0, 3)}$weekSuffix$amPm';
 
-  if (size == '4x2') {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                dateLine,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: accent,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.8,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      two(hour),
-                      style: faceStyle(fg, 62, FontWeight.w800, const [
-                        FontFeature.tabularFigures(),
-                      ]),
-                    ),
-                    Text(
-                      ':${two(now.minute)}',
-                      style: faceStyle(muted, 62, FontWeight.w800, const [
-                        FontFeature.tabularFigures(),
-                      ]),
-                    ),
-                    if (showSec)
-                      Text(
-                        ' :${two(now.second)}',
-                        style: faceStyle(accent, 24, FontWeight.w800, const [
-                          FontFeature.tabularFigures(),
-                        ]),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  TextStyle digits(Color color) => TextStyle(
+    color: color,
+    fontWeight: FontWeight.w800,
+    fontSize: 96,
+    height: 0.95,
+    letterSpacing: -2,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+  final time = size == '2x2'
+      ? Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(two(hour), style: digits(fg)),
+            Text(two(now.minute), style: digits(accentInk(accent, fg))),
+          ],
+        )
+      : Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(two(hour), style: digits(fg)),
+            Text(':', style: digits(muted)),
+            Text(two(now.minute), style: digits(fg)),
+          ],
+        );
+  final seconds = Text(
+    two(now.second),
+    style: faceStyle(muted, 16, FontWeight.w800, const [
+      FontFeature.tabularFigures(),
+    ]),
+  );
 
+  // The time fills whatever the card gives it.
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      Text(
-        dateLine,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: accent,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 2,
-          fontSize: 12,
-        ),
-      ),
-      Flexible(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            two(hour),
-            style: TextStyle(
-              color: fg,
-              fontWeight: FontWeight.w800,
-              fontSize: 54,
-              height: 0.95,
-              fontFeatures: const [FontFeature.tabularFigures()],
+      Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FacePill(dateLine, fg: fg, tint: accent),
             ),
           ),
-        ),
+          if (showSec) ...[const SizedBox(width: 8), seconds],
+        ],
       ),
-      Flexible(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                two(now.minute),
-                style: TextStyle(
-                  color: muted,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 54,
-                  height: 0.95,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              if (showSec)
-                Text(
-                  ' :${two(now.second)}',
-                  style: TextStyle(
-                    color: accent,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 20,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-            ],
-          ),
+      const SizedBox(height: 6),
+      Expanded(
+        child: SizedBox(
+          width: double.infinity,
+          child: FittedBox(child: time),
         ),
       ),
     ],
@@ -157,21 +93,28 @@ Widget monthCalendarFace(
   Color accent,
   Color muted,
   String size,
-  DateTime now,
-) {
+  DateTime now, {
+  required List<DeviceCalendarEvent>? events,
+  required VoidCallback onConnectCalendar,
+}) {
   final first = DateTime(now.year, now.month);
   final lead = first.weekday - 1;
   final days = DateTime(now.year, now.month + 1, 0).day;
   final rows = ((lead + days) / 7).ceil();
   const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-  final events = cMaps(c, 'events');
   final eventDays = <int>{};
-  for (final e in events) {
-    final d = e['day'];
-    if (d is num && d.isFinite) eventDays.add(d.round());
+  for (final e in events ?? const <DeviceCalendarEvent>[]) {
+    // The end is exclusive: midnight belongs to the day before.
+    final last = e.end.isAfter(e.start)
+        ? e.end.subtract(const Duration(milliseconds: 1))
+        : e.start;
+    for (var d = 1; d <= days; d++) {
+      final from = DateTime(now.year, now.month, d);
+      final to = DateTime(now.year, now.month, d + 1);
+      if (e.start.isBefore(to) && !last.isBefore(from)) eventDays.add(d);
+    }
   }
-  final fallbackNote = cStr(c, 'event');
 
   final grid = Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,15 +129,6 @@ Widget monthCalendarFace(
               style: faceStyle(fg, 15, FontWeight.w800),
             ),
           ),
-          if (size != '4x4' && fallbackNote.isNotEmpty)
-            Flexible(
-              child: Text(
-                fallbackNote,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: faceStyle(accent, 11, FontWeight.w800),
-              ),
-            ),
         ],
       ),
       const SizedBox(height: 4),
@@ -237,67 +171,116 @@ Widget monthCalendarFace(
     ],
   );
 
-  if (size != '4x4') return grid;
+  // What is coming up, soonest first.
+  final upcoming = [
+    for (final e in events ?? const <DeviceCalendarEvent>[])
+      if (e.end.isAfter(now)) e,
+  ];
 
-  // 4x4 shows the month grid plus an upcoming agenda strip below.
-  final upcoming =
-      events
-          .where(
-            (e) => (e['day'] is num) && (e['day'] as num).round() >= now.day,
+  if (size != '4x4') {
+    final next = upcoming.firstOrNull;
+    // A whole month is unreadable at 2x2, so that size is today only.
+    final today = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          dayLong[now.weekday - 1],
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: faceStyle(accentInk(accent, fg), 13, FontWeight.w800),
+        ),
+        Expanded(
+          child: FittedBox(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${now.day}',
+              style: faceStyle(fg, 72, FontWeight.w800).copyWith(height: 1),
+            ),
+          ),
+        ),
+        if (events == null)
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onConnectCalendar,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                heightFactor: 1,
+                child: Text(
+                  'Connect calendar',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: faceStyle(fg, 12, FontWeight.w800),
+                ),
+              ),
+            ),
           )
-          .toList()
-        ..sort((a, b) => (a['day'] as num).compareTo(b['day'] as num));
+        else ...[
+          Text(
+            next?.title ?? 'Nothing coming up',
+            maxLines: next == null ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+            style: faceStyle(fg, 12, FontWeight.w800),
+          ),
+          if (next != null)
+            Text(
+              eventTimeLabel(next, now),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: faceStyle(muted, 11),
+            ),
+        ],
+      ],
+    );
+    if (size == '2x2') return today;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: 5, child: today),
+        const SizedBox(width: 12),
+        Expanded(flex: 9, child: grid),
+      ],
+    );
+  }
 
+  // 4x4 shows the month grid plus what is coming up below.
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Expanded(child: grid),
       Divider(height: 12, color: fg.withValues(alpha: 0.12)),
-      Text('Agenda', style: faceStyle(muted, 11, FontWeight.w800)),
-      const SizedBox(height: 4),
-      if (upcoming.isEmpty && fallbackNote.isEmpty)
-        Text(
-          'No upcoming events this month',
-          style: faceStyle(muted, 12, FontWeight.w600),
+      if (events == null)
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: fg,
+            padding: const EdgeInsets.only(right: 8),
+          ),
+          icon: const Icon(Icons.add_link, size: 18),
+          label: const Text('Connect calendar to see events'),
+          onPressed: onConnectCalendar,
         )
+      else if (upcoming.isEmpty)
+        Text('Nothing coming up', style: faceStyle(muted, 12, FontWeight.w600))
       else
-        for (final e in upcoming.take(2))
+        for (final e in upcoming.take(3))
           Padding(
-            padding: const EdgeInsets.only(bottom: 2),
+            padding: const EdgeInsets.only(bottom: 4),
             child: Row(
               children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  '${monthLong[now.month - 1].substring(0, 3)} ${(e['day'] as num).round()}',
-                  style: faceStyle(accent, 12, FontWeight.w800),
-                ),
-                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${e['title'] ?? ''}',
+                    e.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: faceStyle(fg, 12),
+                    style: faceStyle(fg, 13, FontWeight.w800),
                   ),
                 ),
+                const SizedBox(width: 8),
+                Text(eventTimeLabel(e, now), style: faceStyle(muted, 12)),
               ],
             ),
           ),
-      if (upcoming.isEmpty && fallbackNote.isNotEmpty)
-        Text(
-          fallbackNote,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: faceStyle(fg, 12),
-        ),
     ],
   );
 }
@@ -320,8 +303,8 @@ Widget _calendarCell(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 20,
-            height: 20,
+            width: 28,
+            height: 28,
             alignment: Alignment.center,
             decoration: isToday
                 ? BoxDecoration(color: accent, shape: BoxShape.circle)
@@ -329,8 +312,8 @@ Widget _calendarCell(
             child: Text(
               '$day',
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
                 color: isToday ? onColor(accent) : fg,
               ),
             ),
@@ -347,98 +330,166 @@ Widget _calendarCell(
   );
 }
 
+/// How far [t] at another city is from the phone's own clock.
+String cityDifference(DateTime t, DateTime now) {
+  int minutes(DateTime d) =>
+      DateTime.utc(
+        d.year,
+        d.month,
+        d.day,
+        d.hour,
+        d.minute,
+      ).millisecondsSinceEpoch ~/
+      60000;
+  final diff = minutes(t) - minutes(now);
+  if (diff == 0) return 'Same time';
+  final h = diff.abs() ~/ 60;
+  final m = diff.abs() % 60;
+  final away = '${diff > 0 ? '+' : '−'}${m == 0 ? '${h}h' : '$h:${two(m)}'}';
+  if (t.day == now.day) return away;
+  return '$away, ${diff > 0 ? 'tomorrow' : 'yesterday'}';
+}
+
 Widget worldClockFace(
   ContentMap c,
   Color fg,
   Color accent,
   Color muted,
   String size,
-  DateTime now,
-) {
+  DateTime now, {
+  Map<String, int> zoneOffsets = const {},
+  bool sky = false,
+}) {
   final cities = cStrings(c, 'cities');
-  final shown = cities.isEmpty ? ['Lagos'] : cities;
+  final shown = (cities.isEmpty ? ['Lagos'] : cities)
+      .take(size == '2x2' ? 2 : (size == '4x4' ? 6 : 3))
+      .toList();
   final hour24 = cBool(c, 'hour24', true);
-  final maxShown = size == '2x2' ? 2 : (size == '4x4' ? 6 : 3);
 
   String formatClock(DateTime t) {
     if (hour24) return '${two(t.hour)}:${two(t.minute)}';
     final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-    final suffix = t.hour < 12 ? 'AM' : 'PM';
-    return '$h:${two(t.minute)} $suffix';
+    return '$h:${two(t.minute)} ${t.hour < 12 ? 'AM' : 'PM'}';
   }
 
-  return Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (size == '4x4') ...[
-        Text(
-          'WORLD CLOCK · STANDARD TIME',
-          style: TextStyle(
-            color: accent,
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.4,
-          ),
-        ),
-        const SizedBox(height: 6),
-      ],
-      for (final city in shown.take(maxShown))
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Builder(
-            builder: (context) {
-              final t = cityTime(city, now.toUtc());
-              final day = t.hour >= 6 && t.hour < 19;
-              return Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: (day ? accent : muted).withValues(alpha: 0.16),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      day
-                          ? Icons.wb_sunny_outlined
-                          : Icons.nights_stay_outlined,
-                      size: 14,
-                      color: day ? accent : muted,
-                    ),
+  // Each city sits under its own sky: blue by day, dark by night.
+  Widget tile(String city, {bool tall = false}) {
+    final t = cityTime(city, now.toUtc(), zoneOffsets);
+    final isDay = t.hour >= 6 && t.hour < 19;
+    final ink = sky ? Sky.ink : fg;
+    final soft = sky ? Sky.inkMuted : muted;
+    final icon = Icon(
+      isDay ? Icons.wb_sunny_rounded : Icons.nightlight_round,
+      size: 16,
+      color: sky ? (isDay ? Sky.sun : Sky.inkMuted) : accentInk(accent, fg),
+      semanticLabel: isDay ? 'Day' : 'Night',
+    );
+    final name = Text(
+      city,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: faceStyle(ink, 13, FontWeight.w800),
+    );
+    // One line in every tile, so the times line up.
+    final away = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        cityDifference(t, now),
+        maxLines: 1,
+        style: faceStyle(soft, 11, FontWeight.w600),
+      ),
+    );
+    final clock = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        formatClock(t),
+        style: faceStyle(ink, 26, FontWeight.w800, const [
+          FontFeature.tabularFigures(),
+        ]),
+      ),
+    );
+    final radius = BorderRadius.circular(18);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: sky
+          ? skyDecoration(Sky.at(t.hour + t.minute / 60), radius: radius)
+          : BoxDecoration(
+              color: fg.withValues(alpha: 0.08),
+              borderRadius: radius,
+            ),
+      child: tall
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                icon,
+                const Spacer(),
+                clock,
+                const SizedBox(height: 4),
+                name,
+                away,
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      name,
+                      Flexible(child: away),
+                    ],
                   ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Align(alignment: Alignment.centerRight, child: clock),
+                ),
+                if (size != '2x2' && shown.length <= 3) ...[
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          city,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: faceStyle(fg, 14, FontWeight.w800),
-                        ),
-                        if (size != '2x2')
-                          Text(
-                            '${day ? 'Day' : 'Night'} · ${cityOffsetLabel(city)}',
-                            style: faceStyle(muted, 10, FontWeight.w600),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    formatClock(t),
-                    style: faceStyle(
-                      fg,
-                      size == '2x2' ? 14 : 16,
-                      FontWeight.w800,
-                      const [FontFeature.tabularFigures()],
-                    ),
-                  ),
+                  icon,
                 ],
-              );
-            },
+              ],
+            ),
+    );
+  }
+
+  if (size == '4x2') {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, city) in shown.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: tile(city, tall: true)),
+        ],
+      ],
+    );
+  }
+  // Four or more cities pair up so each tile stays readable.
+  final perRow = shown.length > 3 ? 2 : 1;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < shown.length; i += perRow) ...[
+        if (i > 0) const SizedBox(height: 8),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (j, city) in shown.skip(i).take(perRow).indexed) ...[
+                if (j > 0) const SizedBox(width: 8),
+                Expanded(child: tile(city)),
+              ],
+            ],
           ),
         ),
+      ],
+      if (zoneOffsets.isEmpty && size == '4x4') ...[
+        const SizedBox(height: 6),
+        SampleFootnote('Standard time, without daylight saving', color: muted),
+      ],
     ],
   );
 }
@@ -461,111 +512,88 @@ Widget countdownFace(
   );
   final start = DateTime.tryParse(cStr(c, 'start'));
   final r = countdownRemaining(target, now);
-  final progress = countdownProgress(start, target, now);
   final title = cStr(c, 'title', 'Countdown');
-  final wide = size != '2x2';
+  final date =
+      '${target.day} ${monthLong[target.month - 1].substring(0, 3)} '
+      '${target.year}${repeatYearly ? ' · Yearly' : ''}';
 
-  if (size == '4x4') {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Ring(
-              fraction: progress,
-              color: accent,
-              track: fg.withValues(alpha: 0.12),
-              label: r.passed ? '🎉' : '${r.days}',
-              fg: fg,
-              size: 84,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: faceStyle(fg, 20, FontWeight.w800),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${target.day} ${monthLong[target.month - 1]} ${target.year}'
-                    '${repeatYearly ? ' · Yearly' : ''}',
-                    style: faceStyle(muted, 12, FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            _countBox('${r.days}', 'DAYS', fg, accent, muted),
-            const SizedBox(width: 8),
-            _countBox('${r.hours}', 'HOURS', fg, accent, muted),
-            const SizedBox(width: 8),
-            _countBox('${r.minutes}', 'MINS', fg, accent, muted),
-          ],
-        ),
-        const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 8,
-            backgroundColor: fg.withValues(alpha: 0.12),
-            color: accent,
-          ),
-        ),
-      ],
-    );
-  }
+  // One big number in the largest unit that is not zero.
+  String unit(int n, String name) => '$name${n == 1 ? '' : 's'} to go';
+  final (hero, caption) = r.passed
+      ? ('0', "It's here!")
+      : r.days > 0
+      ? ('${r.days}', unit(r.days, 'day'))
+      : r.hours > 0
+      ? ('${r.hours}', unit(r.hours, 'hour'))
+      : ('${r.minutes}', unit(r.minutes, 'minute'));
 
-  return Row(
+  final number = FittedBox(
+    alignment: Alignment.centerLeft,
+    child: Text(
+      hero,
+      style: faceStyle(fg, 80, FontWeight.w800, const [
+        FontFeature.tabularFigures(),
+      ]).copyWith(height: 1, letterSpacing: -2),
+    ),
+  );
+  final titleText = Text(
+    title,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: faceStyle(fg, size == '4x4' ? 20 : 15, FontWeight.w800),
+  );
+  final captionText = Text(
+    caption,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: faceStyle(accentInk(accent, fg), 14, FontWeight.w800),
+  );
+  final dateText = Text(
+    date,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: faceStyle(muted, 12, FontWeight.w600),
+  );
+  // Without a start date there is nothing to measure progress from.
+  final bar = start == null && !r.passed
+      ? null
+      : FaceBar(
+          value: countdownProgress(start, target, now),
+          color: accent,
+          fg: fg,
+        );
+
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Ring(
-        fraction: progress,
-        color: accent,
-        track: fg.withValues(alpha: 0.12),
-        label: r.passed ? '🎉' : '${r.days}',
-        fg: fg,
-      ),
-      if (wide) ...[
-        const SizedBox(width: 14),
+      titleText,
+      if (size != '2x2') ...[const SizedBox(height: 3), dateText],
+      if (size == '2x2') ...[
+        Expanded(child: number),
+        captionText,
+      ] else
         Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(
-                r.passed
-                    ? 'It\'s here!'
-                    : '${r.days} days, ${r.hours}h ${r.minutes}m to go',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: faceStyle(fg, 17, FontWeight.w800),
+              Flexible(
+                child: SizedBox(height: double.infinity, child: number),
               ),
-              const SizedBox(height: 2),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: faceStyle(muted, 14),
-              ),
-              Text(
-                '${target.day} ${monthLong[target.month - 1]} ${target.year}'
-                '${repeatYearly ? ' · Yearly' : ''}',
-                style: faceStyle(muted, 11, FontWeight.w600),
-              ),
+              const SizedBox(width: 12),
+              Flexible(child: captionText),
             ],
           ),
         ),
+      if (size == '4x4' && r.days > 0) ...[
+        Row(
+          children: [
+            _countBox('${r.hours}', 'HOURS', fg, accent, muted),
+            const SizedBox(width: 8),
+            _countBox('${r.minutes}', 'MINUTES', fg, accent, muted),
+          ],
+        ),
+        const SizedBox(height: 12),
       ],
+      if (bar != null) ...[const SizedBox(height: 8), bar],
     ],
   );
 }
@@ -592,7 +620,7 @@ Widget _countBox(
           ]),
         ),
         const SizedBox(height: 2),
-        Text(label, style: faceStyle(accent, 10, FontWeight.w800)),
+        Text(label, style: faceStyle(muted, 11, FontWeight.w800)),
       ],
     ),
   ),

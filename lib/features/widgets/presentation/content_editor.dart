@@ -1,14 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/providers.dart';
 import '../../../core/device/device_info.dart';
 import '../../../core/device/device_info_provider.dart';
 import '../../../core/platform/device_data.dart';
-import '../../../core/platform/platform_actions.dart';
-import '../../../core/weather/open_meteo_weather_service.dart';
 
 import '../domain/widget_content.dart';
+import 'device_pickers.dart';
+import 'device_sources.dart';
+import 'faces/face_shared.dart' show PhotoBox;
+import 'faces/media_faces.dart' show slideshowPhotos;
+import 'faces/system_faces.dart' show savedShortcuts;
 import 'widget_faces.dart';
 
 /// The editor's "Content" section: the inputs each widget needs for
@@ -67,193 +71,38 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
         ),
       ],
       'today_glance' => [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.tonalIcon(
-            icon: const Icon(Icons.event_available_outlined, size: 18),
-            label: const Text('Sync device calendar'),
-            onPressed: () async {
-              final ok = await DeviceDataBridge.requestCalendarPermission();
-              if (!context.mounted) return;
-              if (ok) {
-                ref.invalidate(deviceCalendarEventProvider);
-              } else {
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Calendar sync is available on Android with permission.',
-                      ),
-                    ),
-                  );
-              }
-            },
-          ),
+        _connection(
+          DeviceAccess.calendar,
+          on: 'Next event comes from your calendar',
+          off: 'Connect your calendar to show the next event',
         ),
-        _text('Next event', cStr(c, 'event'), (v) => set('event', v)),
-        _text('Event time', cStr(c, 'eventTime'), (v) => set('eventTime', v)),
-        _text(
-          'Temperature °',
-          cStr(c, 'temp'),
-          (v) => set('temp', v),
-          number: true,
+        _connection(
+          DeviceAccess.location,
+          on: 'Weather is for where you are',
+          off: 'Turn on location to show the temperature',
+        ),
+        _unitChoice(),
+      ],
+      'month_calendar' => [
+        _connection(
+          DeviceAccess.calendar,
+          on: 'Events come from your calendar',
+          off: 'Connect your calendar to show your events',
+        ),
+        const _Note(
+          'Days with an event get a dot. The 4x4 size also lists what is '
+          'coming up. Your calendar is only read on this phone.',
         ),
       ],
-      'month_calendar' => [_calendarEditor()],
       'weather_now' => [
-        Row(
-          children: [
-            Expanded(
-              child: _Note(
-                cStr(c, 'source') == 'open-meteo'
-                    ? 'Showing live weather from Open-Meteo. You can also edit values below.'
-                    : 'Fetch live weather for your city, or type values manually.',
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton.tonalIcon(
-              icon: const Icon(Icons.my_location, size: 18),
-              label: const Text('GPS'),
-              onPressed: () async {
-                final ok = await DeviceDataBridge.requestLocationPermission();
-                final loc = ok
-                    ? await DeviceDataBridge.getDeviceLocation()
-                    : null;
-                if (!context.mounted) return;
-                if (loc == null) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Device location unavailable — type city or use Fetch live.',
-                        ),
-                      ),
-                    );
-                  return;
-                }
-                final service = ref.read(weatherServiceProvider);
-                final reading = service is OpenMeteoWeatherService
-                    ? await service.fetchByCoordinates(loc.lat, loc.lon)
-                    : await service.current();
-                if (!context.mounted || reading == null) return;
-                final unit = cStr(c, 'unit', 'C').toUpperCase() == 'F'
-                    ? 'F'
-                    : 'C';
-                int convert(double cVal) =>
-                    unit == 'F' ? (cVal * 9 / 5 + 32).round() : cVal.round();
-                final detailed = reading is DetailedWeatherReading
-                    ? reading
-                    : null;
-                widget.onChanged({
-                  'city': reading.place ?? 'Current location',
-                  'temp': '${convert(reading.temperatureC)}',
-                  'condition': reading.condition,
-                  if (detailed != null) ...{
-                    'high': '${convert(detailed.highC)}',
-                    'low': '${convert(detailed.lowC)}',
-                  },
-                  'source': 'open-meteo',
-                });
-              },
-            ),
-            const SizedBox(width: 6),
-            FilledButton.tonalIcon(
-              icon: const Icon(Icons.cloud_download_outlined, size: 18),
-              label: const Text('Fetch live'),
-              onPressed: () async {
-                final service = ref.read(weatherServiceProvider);
-                final city = cStr(c, 'city', 'Lagos');
-                final reading = await service.current(manualCity: city);
-                if (!context.mounted) return;
-                if (reading == null) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text('Could not fetch weather for "$city".'),
-                      ),
-                    );
-                  return;
-                }
-                final unit = cStr(c, 'unit', 'C').toUpperCase() == 'F'
-                    ? 'F'
-                    : 'C';
-                int convert(double cVal) =>
-                    unit == 'F' ? (cVal * 9 / 5 + 32).round() : cVal.round();
-                final detailed = reading is DetailedWeatherReading
-                    ? reading
-                    : null;
-                widget.onChanged({
-                  'city': reading.place ?? city,
-                  'temp': '${convert(reading.temperatureC)}',
-                  'condition': reading.condition,
-                  if (detailed != null) ...{
-                    'high': '${convert(detailed.highC)}',
-                    'low': '${convert(detailed.lowC)}',
-                    'hourly': [
-                      for (final slot in detailed.hourly)
-                        () {
-                          final parts = slot.split('|');
-                          final tC = double.tryParse(
-                            parts.length > 1 ? parts[1] : '',
-                          );
-                          return tC == null
-                              ? slot
-                              : '${parts.first}|${convert(tC)}';
-                        }(),
-                    ],
-                  },
-                  'source': 'open-meteo',
-                });
-              },
-            ),
-          ],
+        _placeEditor(
+          onText: 'Showing the weather where you are',
+          offText: 'Turn on location to show your weather',
         ),
-        _choices(
-          'Unit',
-          const {'C': '°C', 'F': '°F'},
-          cStr(c, 'unit', 'C'),
-          (v) => set('unit', v),
-        ),
-        _text('City', cStr(c, 'city'), (v) => set('city', v)),
-        _text(
-          'Temperature °',
-          cStr(c, 'temp'),
-          (v) => set('temp', v),
-          number: true,
-        ),
-        _text('Condition', cStr(c, 'condition'), (v) => set('condition', v)),
-        Row(
-          children: [
-            Expanded(
-              child: _text(
-                'High °',
-                cStr(c, 'high'),
-                (v) => set('high', v),
-                number: true,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _text(
-                'Low °',
-                cStr(c, 'low'),
-                (v) => set('low', v),
-                number: true,
-              ),
-            ),
-          ],
-        ),
-        _text(
-          'Hourly strip (4x4, one per line as “14:00 | 29”)',
-          cStrings(c, 'hourly').join('\n'),
-          (v) => set(
-            'hourly',
-            v.split('\n').where((e) => e.trim().isNotEmpty).toList(),
-          ),
-          maxLines: 4,
+        _unitChoice(),
+        const _Note(
+          'Forecast by Open-Meteo, which receives your approximate location '
+          'or the city you enter. Updates about every 30 minutes.',
         ),
       ],
       'battery_ring' => [
@@ -321,49 +170,15 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
           cStr(c, 'shape', 'rounded'),
           (v) => set('shape', v),
         ),
-        Row(
-          children: [
-            Expanded(
-              child: _text(
-                'Image URL or local path',
-                cStr(c, 'url'),
-                (v) => set('url', v),
-                validator: _urlValidator,
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton.tonalIcon(
-              icon: const Icon(Icons.photo_library_outlined, size: 18),
-              label: const Text('Pick'),
-              onPressed: () async {
-                final picked = await PlatformActions.pickImage();
-                if (!context.mounted) return;
-                if (picked != null && picked.isNotEmpty) {
-                  set('url', picked);
-                } else {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Photo picker is available in the Android app.',
-                        ),
-                      ),
-                    );
-                }
-              },
-            ),
-          ],
-        ),
+        _photoEditor(),
         _text('Caption', cStr(c, 'caption'), (v) => set('caption', v)),
       ],
       'countdown' => [_countdownEditor()],
       'quick_toggles' => [
         const _Note(
-          'Tap the tiles to change their saved preview state. They do not '
-          'turn Android Wi-Fi, mobile data, Bluetooth or location on or off. '
-          'Storage, battery, device, Android version and chip are read from '
-          'your device when available.',
+          'Tiles show whether Wi-Fi, mobile data, Bluetooth and location are '
+          'on. Android only lets its own settings change them, so tapping a '
+          'tile opens the right settings page.',
         ),
         _deviceSection(),
       ],
@@ -380,8 +195,8 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
       ],
       'world_clock' => [
         const _Note(
-          'City times use fixed standard UTC offsets. Daylight-saving changes '
-          'are not applied.',
+          'In the Android app, times follow your phone’s time zone data, '
+          'daylight saving included. The web preview uses standard time.',
         ),
         _switch(
           '24-hour clock',
@@ -420,86 +235,25 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
         const _Note('Start, pause and reset from the preview itself.'),
       ],
       'now_playing' => [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.tonalIcon(
-            icon: const Icon(Icons.library_music_outlined, size: 18),
-            label: const Text('Connect device music (Notification Access)'),
-            onPressed: () async {
-              final opened =
-                  await DeviceDataBridge.openNotificationAccessSettings();
-              if (!opened && context.mounted) {
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Device media sync is available on Android.',
-                      ),
-                    ),
-                  );
-              } else {
-                ref.invalidate(deviceMediaProvider);
-              }
-            },
-          ),
+        _connection(
+          DeviceAccess.media,
+          on: 'Showing what plays on this phone',
+          off: 'Connect to show and control your music',
         ),
         const _Note(
-          'When Notification Access is granted on Android, this widget displays '
-          'and controls your active music app. Otherwise it uses the sample playlist below.',
-        ),
-        _text(
-          'Tracks',
-          cStrings(c, 'tracks').join('\n'),
-          (v) => set(
-            'tracks',
-            v.split('\n').where((t) => t.trim().isNotEmpty).toList(),
-          ),
-          maxLines: 4,
+          'Works with any music, podcast or video app. Android calls this '
+          'permission notification access; Material 0 only reads the current '
+          'track and its cover, and nothing leaves your phone.',
         ),
       ],
-      'favourite_contacts' => [
-        const _Note(
-          'Pick contacts from your phone or type them below. Tap a contact on '
-          'the widget to call, message, or copy their number.',
-        ),
-        _contactsEditor(),
-      ],
+      'favourite_contacts' => [_contactsEditor()],
       'app_shortcuts' => [_shortcutsEditor()],
       'expense_snapshot' => [_expensesEditor()],
       'steps_activity' => [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.tonalIcon(
-            icon: const Icon(Icons.directions_walk, size: 18),
-            label: const Text('Sync device step sensor'),
-            onPressed: () async {
-              final ok = await DeviceDataBridge.requestActivityPermission();
-              if (!context.mounted) return;
-              if (ok) {
-                ref.invalidate(deviceStepsProvider);
-              } else {
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Hardware step counter is available on Android.',
-                      ),
-                    ),
-                  );
-              }
-            },
-          ),
-        ),
-        _text(
-          'Steps today (fallback)',
-          '${cNum(c, 'steps').round()}',
-          (v) => widget.onChanged({
-            'steps': int.tryParse(v) ?? cNum(c, 'steps').round(),
-            'stepsDate': todayKey(DateTime.now()),
-          }),
-          number: true,
+        _connection(
+          DeviceAccess.activity,
+          on: 'Counting steps with this phone',
+          off: 'Connect your phone’s step counter',
         ),
         _text(
           'Daily goal',
@@ -507,105 +261,23 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
           (v) => set('goal', int.tryParse(v) ?? cNum(c, 'goal', 8000).round()),
           number: true,
         ),
-        _text(
-          'Active minutes',
-          '${cNum(c, 'activeMinutes', 34).round()}',
-          (v) => set(
-            'activeMinutes',
-            int.tryParse(v) ?? cNum(c, 'activeMinutes', 34).round(),
-          ),
-          number: true,
-        ),
         const _Note(
-          'The + / − buttons on the preview adjust by 100 and reset daily.',
+          'Steps are counted from midnight, starting when you connect. They '
+          'stay on this phone.',
         ),
       ],
       'sun_moon' => [
-        const _Note(
-          'Use device GPS or a city preset to compute today\'s sunrise & sunset:',
+        _placeEditor(
+          onText: 'Worked out for where you are',
+          offText: 'Turn on location for your sunrise and sunset',
+          presets: kSolarCities.keys,
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            ActionChip(
-              avatar: const Icon(Icons.my_location, size: 16),
-              label: const Text('Device location'),
-              onPressed: () async {
-                final ok = await DeviceDataBridge.requestLocationPermission();
-                final loc = ok
-                    ? await DeviceDataBridge.getDeviceLocation()
-                    : null;
-                if (!context.mounted) return;
-                if (loc == null) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Location unavailable — pick a city preset below.',
-                        ),
-                      ),
-                    );
-                  return;
-                }
-                final tz = DateTime.now().timeZoneOffset.inMinutes / 60.0;
-                final times = calculateSolarTimes(
-                  DateTime.now(),
-                  loc.lat,
-                  loc.lon,
-                  tz,
-                );
-                widget.onChanged({
-                  'sunrise': times.sunrise,
-                  'sunset': times.sunset,
-                });
-              },
-            ),
-            for (final entry in kSolarCities.entries)
-              ActionChip(
-                label: Text(entry.key),
-                onPressed: () {
-                  final times = calculateSolarTimes(
-                    DateTime.now(),
-                    entry.value.lat,
-                    entry.value.lon,
-                    entry.value.tz,
-                  );
-                  widget.onChanged({
-                    'sunrise': times.sunrise,
-                    'sunset': times.sunset,
-                  });
-                },
-              ),
-          ],
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: _text(
-                'Sunrise (HH:MM)',
-                cStr(c, 'sunrise'),
-                (v) => set('sunrise', v),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _text(
-                'Sunset (HH:MM)',
-                cStr(c, 'sunset'),
-                (v) => set('sunset', v),
-              ),
-            ),
-          ],
-        ),
-        const _Note('Moon phase is worked out from today\'s date.'),
+        const _Note('Worked out on your phone from the date and place.'),
       ],
       'search_bar' => [
-        _text('Hint text', cStr(c, 'hint'), (v) => set('hint', v)),
+        _text('Hint text (optional)', cStr(c, 'hint'), (v) => set('hint', v)),
         const _Note(
-          'Typing on the preview and submitting searches this app\'s '
-          'widgets and opens the matching editor.',
+          'Finds apps on your phone and opens them, or searches the web.',
         ),
       ],
       'photo_slideshow' => [_slideshowEditor()],
@@ -635,13 +307,138 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
     validator: validator,
   );
 
-  static String? _urlValidator(String v) =>
-      v.trim().isEmpty || isValidImageUrl(v)
-      ? null
-      : 'Enter an http(s) image URL';
+  Widget _unitChoice() => _choices(
+    'Unit',
+    const {'C': '°C', 'F': '°F'},
+    cStr(c, 'unit', 'C'),
+    (v) => set('unit', v),
+  );
 
-  static String? _phoneValidator(String v) =>
-      isValidPhone(v) ? null : 'Enter a valid phone number';
+  /// One row per phone source: connected, or what to do about it.
+  Widget _connection(
+    DeviceAccess access, {
+    required String on,
+    required String off,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final connected =
+        ref.watch(deviceAccessProvider).value?.contains(access) ?? false;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            connected ? Icons.check_circle_outline : Icons.smartphone,
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              !DeviceDataBridge.isAndroid
+                  ? 'Reads from your phone in the Android app'
+                  : connected
+                  ? on
+                  : off,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (DeviceDataBridge.isAndroid && !connected) ...[
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: () => unawaited(connectDevice(context, ref, access)),
+              child: const Text('Connect'),
+            ),
+          ] else
+            const SizedBox(height: 40),
+        ],
+      ),
+    );
+  }
+
+  /// Where a place-based widget looks: this phone, or a chosen city.
+  Widget _placeEditor({
+    required String onText,
+    required String offText,
+    Iterable<String>? presets,
+  }) {
+    final place = cStr(c, 'place');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _connection(DeviceAccess.location, on: onText, off: offText),
+        const SizedBox(height: 14),
+        if (presets != null)
+          _choices(
+            'Place',
+            {'': 'Where I am', for (final p in presets) p: p},
+            place,
+            (v) => set('place', v),
+          )
+        else
+          _PlaceField(
+            key: ValueKey('place-$place'),
+            initial: place,
+            onSubmitted: (v) => set('place', v),
+          ),
+      ],
+    );
+  }
+
+  Widget _photoEditor() {
+    final url = cStr(c, 'url');
+    final has = url.trim().isNotEmpty;
+    return Row(
+      children: [
+        if (has) ...[
+          _thumb(url, onRemove: () => set('url', '')),
+          const SizedBox(width: 12),
+        ],
+        FilledButton.icon(
+          icon: const Icon(Icons.photo_library_outlined, size: 18),
+          label: Text(has ? 'Change photo' : 'Choose from gallery'),
+          onPressed: () async {
+            final paths = await choosePhotos(context);
+            if (mounted && paths.isNotEmpty) set('url', paths.first);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _thumb(String url, {required VoidCallback onRemove}) => SizedBox(
+    width: 84,
+    height: 84,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: PhotoBox(
+            url: url,
+            caption: '',
+            gradient: const [Color(0xFF3A3834), Color(0xFF5C5348)],
+          ),
+        ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: IconButton(
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xCC101114),
+              foregroundColor: Colors.white,
+              minimumSize: const Size(32, 32),
+              padding: EdgeInsets.zero,
+            ),
+            icon: const Icon(Icons.close, size: 18),
+            tooltip: 'Remove photo',
+            onPressed: onRemove,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _choices(
     String label,
@@ -667,73 +464,6 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
       ),
     ],
   );
-
-  Widget _calendarEditor() {
-    final events = cMaps(c, 'events');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _text('Note under the month', cStr(c, 'event'), (v) => set('event', v)),
-        const SizedBox(height: 12),
-        const _Note(
-          'Add dated events to show dots on the calendar and agenda at 4x4.',
-        ),
-        const SizedBox(height: 8),
-        for (var i = 0; i < events.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 74,
-                  child: _ContentField(
-                    key: ValueKey('cal-day-$i'),
-                    label: 'Day',
-                    initial: '${events[i]['day'] ?? 1}',
-                    number: true,
-                    onChanged: (v) {
-                      final day = (int.tryParse(v) ?? 1).clamp(1, 31);
-                      set('events', [
-                        for (var j = 0; j < events.length; j++)
-                          j == i ? {...events[j], 'day': day} : events[j],
-                      ]);
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ContentField(
-                    key: ValueKey('cal-title-$i'),
-                    label: 'Event',
-                    initial: '${events[i]['title'] ?? ''}',
-                    onChanged: (v) => set('events', [
-                      for (var j = 0; j < events.length; j++)
-                        j == i ? {...events[j], 'title': v} : events[j],
-                    ]),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Remove event',
-                  onPressed: () => set('events', [
-                    for (var j = 0; j < events.length; j++)
-                      if (j != i) events[j],
-                  ]),
-                ),
-              ],
-            ),
-          ),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('Add event'),
-          onPressed: () => set('events', [
-            ...events,
-            {'day': DateTime.now().day, 'title': ''},
-          ]),
-        ),
-      ],
-    );
-  }
 
   Widget _switch(String label, bool value, ValueChanged<bool> onChanged) =>
       SwitchListTile(
@@ -979,9 +709,7 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _Note(
-          'Pick up to 6 cities (standard-time offsets). Times update live.',
-        ),
+        const _Note('Pick up to 6 cities.'),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -1005,254 +733,86 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
   }
 
   Widget _contactsEditor() {
-    final contacts = cMaps(c, 'contacts');
+    final contacts = [
+      for (final p in cMaps(c, 'contacts'))
+        if ('${p['phone'] ?? ''}'.trim().isNotEmpty) p,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _Note('Tap a contact on the preview to see their number.'),
-        const SizedBox(height: 8),
         for (var i = 0; i < contacts.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _ContentField(
-                    key: ValueKey('contact-name-$i'),
-                    label: 'Name',
-                    initial: '${contacts[i]['name'] ?? ''}',
-                    onChanged: (v) => set('contacts', [
-                      for (var j = 0; j < contacts.length; j++)
-                        j == i ? {...contacts[j], 'name': v} : contacts[j],
-                    ]),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ContentField(
-                    key: ValueKey('contact-phone-$i'),
-                    label: 'Phone',
-                    initial: '${contacts[i]['phone'] ?? ''}',
-                    validator: _phoneValidator,
-                    onChanged: (v) => set('contacts', [
-                      for (var j = 0; j < contacts.length; j++)
-                        j == i ? {...contacts[j], 'phone': v} : contacts[j],
-                    ]),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Remove contact',
-                  onPressed: () => set('contacts', [
-                    for (var j = 0; j < contacts.length; j++)
-                      if (j != i) contacts[j],
-                  ]),
-                ),
-              ],
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.person_outline),
+            title: Text('${contacts[i]['name'] ?? ''}'),
+            subtitle: Text('${contacts[i]['phone'] ?? ''}'),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Remove ${contacts[i]['name'] ?? 'contact'}',
+              onPressed: () => set('contacts', [
+                for (var j = 0; j < contacts.length; j++)
+                  if (j != i) contacts[j],
+              ]),
             ),
           ),
-        if (contacts.length < 4)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.tonalIcon(
-                icon: const Icon(Icons.contacts_outlined, size: 18),
-                label: const Text('Pick from phone'),
-                onPressed: () async {
-                  final picked = await DeviceDataBridge.pickContact();
-                  if (!mounted) return;
-                  if (picked != null) {
-                    set('contacts', [
-                      ...contacts,
-                      {'name': picked.name, 'phone': picked.phone},
-                    ]);
-                  } else {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Contact picker is available on Android.',
-                          ),
-                        ),
-                      );
-                  }
-                },
-              ),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.add),
-                label: const Text('Add manually'),
-                onPressed: () => set('contacts', [
-                  ...contacts,
-                  {'name': '', 'phone': ''},
-                ]),
-              ),
-            ],
+        if (contacts.length < kMaxTiles)
+          FilledButton.icon(
+            icon: const Icon(Icons.person_add_alt, size: 18),
+            label: const Text('Choose from contacts'),
+            onPressed: () async {
+              final person = await chooseContact(context);
+              if (!mounted || person == null) return;
+              set('contacts', [
+                ...contacts,
+                {'name': person.name, 'phone': person.phone},
+              ]);
+            },
           ),
+        const SizedBox(height: 10),
+        const _Note(
+          'Up to four people. You pick each one, so the app never reads the '
+          'rest of your contacts.',
+        ),
       ],
     );
   }
 
   Widget _shortcutsEditor() {
-    final apps = cStrings(c, 'apps');
-    final icons = cStrings(c, 'icons');
-    final iconKeys = kShortcutIconMap.keys.toList();
+    final saved = savedShortcuts(c);
+    void save(List<InstalledApp> apps) => widget.onChanged({
+      'apps': [for (final a in apps) a.label],
+      'packages': [for (final a in apps) a.packageName],
+    });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var i = 0; i < apps.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                PopupMenuButton<String>(
-                  tooltip: 'Choose icon',
-                  initialValue: i < icons.length
-                      ? icons[i]
-                      : iconKeys[i % iconKeys.length],
-                  onSelected: (key) {
-                    final next = [
-                      for (var j = 0; j < apps.length; j++)
-                        j == i
-                            ? key
-                            : (j < icons.length
-                                  ? icons[j]
-                                  : iconKeys[j % iconKeys.length]),
-                    ];
-                    set('icons', next);
-                  },
-                  itemBuilder: (_) => [
-                    for (final entry in kShortcutIconMap.entries)
-                      PopupMenuItem(
-                        value: entry.key,
-                        child: Row(
-                          children: [
-                            Icon(entry.value, size: 20),
-                            const SizedBox(width: 8),
-                            Text(entry.key),
-                          ],
-                        ),
-                      ),
-                  ],
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      kShortcutIconMap[i < icons.length ? icons[i] : ''] ??
-                          kShortcutIconMap.values.elementAt(
-                            i % kShortcutIconMap.length,
-                          ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ContentField(
-                    key: ValueKey('app-$i'),
-                    label: 'App ${i + 1} label',
-                    initial: apps[i],
-                    onChanged: (v) => set('apps', [
-                      for (var j = 0; j < apps.length; j++)
-                        j == i ? v : apps[j],
-                    ]),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Remove shortcut',
-                  onPressed: () {
-                    final packages = cStrings(c, 'packages');
-                    widget.onChanged({
-                      'apps': [
-                        for (var j = 0; j < apps.length; j++)
-                          if (j != i) apps[j],
-                      ],
-                      if (packages.isNotEmpty)
-                        'packages': [
-                          for (var j = 0; j < packages.length; j++)
-                            if (j != i) packages[j],
-                        ],
-                    });
-                  },
-                ),
-              ],
+        for (final app in saved)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: AppIconImage(app, size: 40),
+            title: Text(app.label),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Remove ${app.label}',
+              onPressed: () => save([
+                for (final a in saved)
+                  if (a.packageName != app.packageName) a,
+              ]),
             ),
           ),
-        if (apps.length < 4)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.tonalIcon(
-                icon: const Icon(Icons.apps, size: 18),
-                label: const Text('Pick installed app'),
-                onPressed: () async {
-                  final installed = await DeviceDataBridge.getInstalledApps();
-                  if (!mounted) return;
-                  if (installed.isEmpty) {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Installed app picker is available in the Android app.',
-                          ),
-                        ),
-                      );
-                    return;
-                  }
-                  final chosen = await showDialog<InstalledApp>(
-                    context: context,
-                    builder: (dCtx) => AlertDialog(
-                      title: const Text('Pick an installed app'),
-                      content: SizedBox(
-                        width: double.maxFinite,
-                        height: 360,
-                        child: ListView.builder(
-                          itemCount: installed.length,
-                          itemBuilder: (_, idx) {
-                            final app = installed[idx];
-                            return ListTile(
-                              title: Text(app.label),
-                              subtitle: Text(app.packageName),
-                              onTap: () => Navigator.pop(dCtx, app),
-                            );
-                          },
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dCtx),
-                          child: const Text('Cancel'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (chosen == null) return;
-                  final packages = cStrings(c, 'packages');
-                  final nextPackages = [
-                    for (var j = 0; j < apps.length; j++)
-                      j < packages.length ? packages[j] : '',
-                    chosen.packageName,
-                  ];
-                  widget.onChanged({
-                    'apps': [...apps, chosen.label],
-                    'packages': nextPackages,
-                  });
-                },
-              ),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.add),
-                label: const Text('Add custom'),
-                onPressed: () => set('apps', [...apps, 'App']),
-              ),
-            ],
-          ),
+        FilledButton.icon(
+          icon: const Icon(Icons.apps, size: 18),
+          label: Text(saved.isEmpty ? 'Choose apps' : 'Change apps'),
+          onPressed: () async {
+            final apps = await chooseApps(context, saved);
+            if (mounted && apps != null) save(apps);
+          },
+        ),
+        const SizedBox(height: 10),
+        const _Note(
+          'Up to four apps from your phone. Until you choose, the widget '
+          'shows your phone, messages, browser and camera apps.',
+        ),
       ],
     );
   }
@@ -1363,15 +923,48 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
   }
 
   Widget _slideshowEditor() {
-    final urls = cStrings(c, 'urls');
-    final captions = cStrings(c, 'captions');
-    List<String> withCaption(int i, String v) => [
-      for (var j = 0; j < urls.length; j++)
-        j == i ? v : (j < captions.length ? captions[j] : ''),
-    ];
+    final photos = slideshowPhotos(c);
+    void save(List<({String url, String caption})> next) => widget.onChanged({
+      'urls': [for (final p in next) p.url],
+      'captions': [for (final p in next) p.caption],
+      'index': 0,
+    });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (photos.isNotEmpty) ...[
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (var i = 0; i < photos.length; i++)
+                _thumb(
+                  photos[i].url,
+                  onRemove: () => save([
+                    for (var j = 0; j < photos.length; j++)
+                      if (j != i) photos[j],
+                  ]),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (photos.length < kMaxSlides)
+          FilledButton.icon(
+            icon: const Icon(Icons.photo_library_outlined, size: 18),
+            label: Text(
+              photos.isEmpty ? 'Choose from gallery' : 'Add more photos',
+            ),
+            onPressed: () async {
+              final paths = await choosePhotos(
+                context,
+                max: kMaxSlides - photos.length,
+              );
+              if (!mounted || paths.isEmpty) return;
+              save([...photos, for (final p in paths) (url: p, caption: '')]);
+            },
+          ),
+        const SizedBox(height: 16),
         _choices(
           'Crop shape',
           {for (final s in PhotoShape.values) s.name: s.label},
@@ -1388,58 +981,7 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
           suffix: 's',
         ),
         const _Note(
-          'Paste image URLs. Tap the face for the next photo. '
-          'Empty slots show a gradient.',
-        ),
-        const SizedBox(height: 8),
-        for (var i = 0; i < urls.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: _ContentField(
-                    key: ValueKey('slide-url-$i'),
-                    label: 'Image URL ${i + 1}',
-                    initial: urls[i],
-                    validator: _urlValidator,
-                    onChanged: (v) => set('urls', [
-                      for (var j = 0; j < urls.length; j++)
-                        j == i ? v : urls[j],
-                    ]),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 2,
-                  child: _ContentField(
-                    key: ValueKey('slide-cap-$i'),
-                    label: 'Caption',
-                    initial: i < captions.length ? captions[i] : '',
-                    onChanged: (v) => set('captions', withCaption(i, v)),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Remove photo',
-                  onPressed: () {
-                    set('urls', [
-                      for (var j = 0; j < urls.length; j++)
-                        if (j != i) urls[j],
-                    ]);
-                  },
-                ),
-              ],
-            ),
-          ),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add),
-          label: const Text('Add photo'),
-          onPressed: () {
-            set('urls', [...urls, '']);
-            set('captions', [...captions, '']);
-          },
+          'Up to $kMaxSlides photos. Tap the widget to skip to the next one.',
         ),
       ],
     );
@@ -1455,6 +997,54 @@ class _Note extends StatelessWidget {
     text,
     style: Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+  );
+}
+
+/// City to show instead of the phone's location. Applied on submit, so
+/// half-typed names are never looked up.
+class _PlaceField extends StatefulWidget {
+  const _PlaceField({
+    super.key,
+    required this.initial,
+    required this.onSubmitted,
+  });
+  final String initial;
+  final ValueChanged<String> onSubmitted;
+
+  @override
+  State<_PlaceField> createState() => _PlaceFieldState();
+}
+
+class _PlaceFieldState extends State<_PlaceField> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: _controller,
+    textInputAction: TextInputAction.search,
+    decoration: InputDecoration(
+      labelText: 'Or show another city',
+      border: const OutlineInputBorder(),
+      isDense: true,
+      suffixIcon: widget.initial.isEmpty
+          ? IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: 'Show this city',
+              onPressed: () => widget.onSubmitted(_controller.text.trim()),
+            )
+          : IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: 'Use my location',
+              onPressed: () => widget.onSubmitted(''),
+            ),
+    ),
+    onSubmitted: (v) => widget.onSubmitted(v.trim()),
   );
 }
 

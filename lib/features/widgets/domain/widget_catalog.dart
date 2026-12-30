@@ -43,6 +43,22 @@ class WidgetDesign {
   final String? androidReceiver;
 }
 
+/// Widgets whose content comes from the phone, not from typing.
+const Set<String> kDeviceSourced = {
+  'today_glance',
+  'month_calendar',
+  'weather_now',
+  'battery_ring',
+  'quick_toggles',
+  'now_playing',
+  'favourite_contacts',
+  'app_shortcuts',
+  'steps_activity',
+  'sun_moon',
+  'photo_frame',
+  'photo_slideshow',
+};
+
 const List<WidgetDesign> kWidgetCatalog = [
   WidgetDesign(
     id: 'stacked_clock',
@@ -61,7 +77,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Date, next event and temperature',
     icon: Icons.today,
     sizes: ['4x2', '2x2'],
-    permissions: 'Calendar, only if you sync your next event',
+    permissions: 'Calendar and location, only if you connect them',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -71,7 +87,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Month grid and agenda',
     icon: Icons.calendar_month,
     sizes: ['4x4', '4x2', '2x2'],
-    permissions: 'None; agenda items are entered in the editor',
+    permissions: 'Calendar, only if you connect your events',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -81,7 +97,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Temperature hero, hourly strip',
     icon: Icons.wb_sunny,
     sizes: ['2x2', '4x2', '4x4'],
-    permissions: 'Location, only if you use GPS weather',
+    permissions: 'Location, only if you use it instead of a city',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -153,10 +169,10 @@ const List<WidgetDesign> kWidgetCatalog = [
     id: 'quick_toggles',
     name: 'Quick Toggles',
     category: WidgetCategory.system,
-    tagline: 'Tap-to-toggle preview for common controls',
+    tagline: 'Live switches, storage and battery',
     icon: Icons.toggle_on,
     sizes: ['4x2', '2x2', '4x4'],
-    permissions: 'None; preview toggles do not change Android settings',
+    permissions: 'None; tiles open Android settings',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -217,7 +233,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Customisable app tiles',
     icon: Icons.apps,
     sizes: ['2x2', '4x2', '4x4'],
-    permissions: 'None; app launch is not connected in this preview',
+    permissions: 'None; you choose the apps',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -237,7 +253,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Step ring and active minutes',
     icon: Icons.directions_walk,
     sizes: ['2x2', '4x2', '4x4'],
-    permissions: 'Physical activity, only if you sync steps',
+    permissions: 'Physical activity, only if you connect steps',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -247,7 +263,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Sunrise arc and moon phase',
     icon: Icons.nights_stay,
     sizes: ['2x2', '4x2', '4x4'],
-    permissions: 'None; sunrise and sunset are entered in the editor',
+    permissions: 'Location, only if you use it instead of a city',
     nativeReady: false,
   ),
   WidgetDesign(
@@ -267,7 +283,7 @@ const List<WidgetDesign> kWidgetCatalog = [
     tagline: 'Rotating photos in M3E shapes',
     icon: Icons.slideshow,
     sizes: ['2x2', '4x2', '4x4'],
-    permissions: 'None; photos are added by image URL',
+    permissions: 'None; you choose the photos',
     nativeReady: false,
   ),
 ];

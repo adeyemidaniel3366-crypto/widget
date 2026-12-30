@@ -16,6 +16,7 @@ class DetailedWeatherReading extends WeatherReading {
     required this.highC,
     required this.lowC,
     required this.hourly,
+    this.isDay = true,
   });
 
   final double highC;
@@ -23,6 +24,9 @@ class DetailedWeatherReading extends WeatherReading {
 
   /// Up to 5 `"HH:MM|tempC"` entries.
   final List<String> hourly;
+
+  /// Whether the sun is up at the place itself.
+  final bool isDay;
 
   Map<String, Object?> toJson() => {
     'tempC': temperatureC,
@@ -32,6 +36,7 @@ class DetailedWeatherReading extends WeatherReading {
     'highC': highC,
     'lowC': lowC,
     'hourly': hourly,
+    'isDay': isDay,
   };
 
   static DetailedWeatherReading? fromJson(Map<String, Object?> json) {
@@ -57,6 +62,7 @@ class DetailedWeatherReading extends WeatherReading {
           for (final e in json['hourly'] as List)
             if (e is String) e,
       ],
+      isDay: json['isDay'] != false,
     );
   }
 }
@@ -154,10 +160,10 @@ class OpenMeteoWeatherService implements WeatherService {
         queryParameters: {
           'latitude': lat,
           'longitude': lon,
-          'current': 'temperature_2m,weather_code',
+          'current': 'temperature_2m,weather_code,is_day',
           'daily': 'temperature_2m_max,temperature_2m_min',
           'hourly': 'temperature_2m',
-          'forecast_days': 1,
+          'forecast_days': 2,
           'timezone': 'auto',
         },
       );
@@ -187,7 +193,10 @@ class OpenMeteoWeatherService implements WeatherService {
       final temps = hourlyMap?['temperature_2m'] is List
           ? hourlyMap!['temperature_2m'] as List
           : const [];
-      final nowHour = DateTime.now().hour;
+      // Compare in the place's own time, which may not be the phone's.
+      final nowAt = current['time'] is String
+          ? (current['time'] as String).split(':').first
+          : '';
       final hourlySlots = <String>[];
       for (var i = 0; i < times.length && i < temps.length; i++) {
         final tStr = times[i];
@@ -195,7 +204,7 @@ class OpenMeteoWeatherService implements WeatherService {
         if (tStr is! String || v is! num) continue;
         final hourPart = tStr.split('T').last.split(':').first;
         final h = int.tryParse(hourPart) ?? -1;
-        if (h >= nowHour && hourlySlots.length < 5) {
+        if (tStr.compareTo(nowAt) >= 0 && hourlySlots.length < 5) {
           final label = hourlySlots.isEmpty
               ? 'Now'
               : '${h.toString().padLeft(2, '0')}:00';
@@ -211,6 +220,7 @@ class OpenMeteoWeatherService implements WeatherService {
         highC: pickDaily('temperature_2m_max', temp),
         lowC: pickDaily('temperature_2m_min', temp),
         hourly: hourlySlots,
+        isDay: current['is_day'] != 0,
       );
       await _storage.writeCache(key, jsonEncode(reading.toJson()));
       return reading;

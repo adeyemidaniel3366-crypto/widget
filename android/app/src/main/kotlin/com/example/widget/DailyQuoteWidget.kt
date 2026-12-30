@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -86,6 +87,7 @@ class DailyQuoteWidget : GlanceAppWidget() {
 
     @Composable
     private fun DailyQuoteContent(config: WidgetBaseConfig) {
+        val context = LocalContext.current
         val palette = resolveGlancePalette(config)
         val custom = config.content.optString("quote", "").trim()
         val (quote, author) = if (custom.isNotEmpty()) {
@@ -105,7 +107,13 @@ class DailyQuoteWidget : GlanceAppWidget() {
                 .fillMaxSize()
                 .background(palette.frame)
                 .cornerRadius(config.cornerRadius.dp)
-                .clickable(actionStartActivity<MainActivity>())
+                .clickable(
+                    actionStartActivity(
+                        Intent(context, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        },
+                    ),
+                )
                 .padding(16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {

@@ -84,7 +84,13 @@ class WidgetConfigsNotifier extends Notifier<Map<String, WidgetConfig>> {
   Map<String, WidgetConfig> build() => ref.watch(initialConfigsProvider);
 
   WidgetConfig configFor(String id) =>
-      state[id] ?? WidgetConfig(widgetId: id, instanceId: id);
+      state[id] ??
+      WidgetConfig(
+        widgetId: id,
+        instanceId: id,
+        // Untouched widgets match the app: no black cards on white.
+        mode: ref.read(appearanceProvider).mode,
+      );
 
   void save(WidgetConfig config) {
     state = {...state, config.instanceId: config};

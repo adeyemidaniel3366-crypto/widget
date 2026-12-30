@@ -1,7 +1,7 @@
 name: widget
 description: "Material 0 — expressive Android home-screen widgets and wallpapers: 22 customisable widget designs, any-colour theming, and a Pixabay wallpaper gallery."
 publish_to: 'none'
-version: 1.3.0+5
+version: 1.4.0+6
 
 environment:
   sdk: ^3.14.2

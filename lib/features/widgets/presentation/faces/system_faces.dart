@@ -1,13 +1,24 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/nav_tiles.dart' show aboveTabs;
 import '../../../../core/device/device_info.dart';
 import '../../../../core/platform/device_data.dart';
 import '../../domain/widget_catalog.dart';
 import '../../domain/widget_content.dart';
+import '../device_sources.dart';
 import 'face_shared.dart';
+
+/// "45 min", "2 h" or "2 h 5 min".
+String durationLabel(int minutes) {
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  if (h == 0) return '$m min';
+  return m == 0 ? '$h h' : '$h h $m min';
+}
 
 Widget batteryRingFace(
   ContentMap c,
@@ -46,7 +57,8 @@ Widget batteryRingFace(
           track: fg.withValues(alpha: 0.12),
           label: device.batteryLabel,
           fg: fg,
-          size: 80,
+          labelSize: 24,
+          size: 108,
         ),
         const SizedBox(height: 8),
         if (cBool(c, 'showCharging', true))
@@ -68,8 +80,10 @@ Widget batteryRingFace(
         track: fg.withValues(alpha: 0.12),
         label: device.batteryLabel,
         fg: fg,
+        labelSize: 26,
+        size: size == '4x4' ? 150 : 124,
       ),
-      const SizedBox(width: 16),
+      const SizedBox(width: 18),
       Expanded(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -77,28 +91,22 @@ Widget batteryRingFace(
           children: [
             if (cBool(c, 'showCharging', true))
               Text(statusText, style: faceStyle(fg, 22, FontWeight.w800)),
-            if (cBool(c, 'showRemaining', true) && minutes > 0)
+            if (cBool(c, 'showRemaining', true) && minutes > 0) ...[
+              const SizedBox(height: 4),
               Text(
-                charging ? '${minutes}m to full' : '${minutes}m left',
-                style: faceStyle(muted, 14),
+                '${durationLabel(minutes)} ${charging ? 'to full' : 'left'}',
+                style: faceStyle(muted, 15),
               ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: (level ?? 0) / 100,
-                minHeight: 8,
-                backgroundColor: fg.withValues(alpha: 0.12),
-                color: ringColor,
+            ],
+            if (!device.hasBattery) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Shows in the Android app',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: faceStyle(muted, 12),
               ),
-            ),
-            const SizedBox(height: 6),
-            SampleFootnote(
-              device.hasBattery
-                  ? 'Live from your device.'
-                  : 'Web preview · battery shows in the Android app',
-              color: muted,
-            ),
+            ],
           ],
         ),
       ),
@@ -113,27 +121,32 @@ Widget quickTogglesFace(
   Color muted,
   bool onLight,
   String size,
-  FaceUpdate update,
   DateTime now,
   DeviceInfo device, {
-  DeviceSystemToggles systemToggles = const DeviceSystemToggles(),
-  VoidCallback? onSettingsChanged,
+  required DeviceSystemToggles systemToggles,
+  required void Function(String panel) onOpenSettings,
 }) {
   final tile = onLight
-      ? Colors.white.withValues(alpha: 0.55)
+      ? fg.withValues(alpha: 0.06)
       : Colors.black.withValues(alpha: 0.45);
   // Storage/battery/device/Android/chip come from the device only;
   // unavailable platforms show dashes, never typed/sample values.
   final battery = device.batteryLevel;
+  // Nothing known about the phone: say so once, not in four dashes.
+  final noDetails =
+      device.chipLabel == '—' &&
+      device.deviceLabel == '—' &&
+      !device.hasStorage;
 
   Widget box(
     Widget child, {
     Color? color,
     Gradient? gradient,
     bool active = false,
+    double side = 8,
   }) => Container(
     margin: const EdgeInsets.all(2.5),
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    padding: EdgeInsets.symmetric(horizontal: side, vertical: 4),
     decoration: BoxDecoration(
       color: gradient == null
           ? (active ? accent.withValues(alpha: 0.18) : (color ?? tile))
@@ -145,31 +158,20 @@ Widget quickTogglesFace(
     child: child,
   );
 
-  Widget toggle(String key, IconData icon, String label, {bool? liveState}) {
-    final on = liveState ?? cBool(c, key);
+  // Android lets only the system flip these, so a tap opens the
+  // matching settings panel; the tile always shows the real state.
+  Widget toggle(String key, IconData icon, String label, bool? state) {
+    final on = state ?? false;
     return Expanded(
       child: Semantics(
-        toggled: on,
+        button: true,
+        toggled: state,
         label: label,
+        excludeSemantics: true,
+        onTap: () => onOpenSettings(key),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () {
-            final hasLiveToggles =
-                systemToggles.wifi != null || systemToggles.location != null;
-            if (DeviceDataBridge.isAndroid &&
-                hasLiveToggles &&
-                (key == 'wifi' ||
-                    key == 'bluetooth' ||
-                    key == 'location' ||
-                    key == 'data')) {
-              unawaited(
-                DeviceDataBridge.openSystemSettings(key)
-                    .then((_) => onSettingsChanged?.call()),
-              );
-            } else {
-              update({key: !on});
-            }
-          },
+          onTap: () => onOpenSettings(key),
           child: box(
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -187,6 +189,7 @@ Widget quickTogglesFace(
               ),
             ),
             active: on,
+            side: 3,
           ),
         ),
       ),
@@ -200,17 +203,12 @@ Widget quickTogglesFace(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              toggle(
-                'wifi',
-                Icons.wifi,
-                'Wi-Fi',
-                liveState: systemToggles.wifi,
-              ),
+              toggle('wifi', Icons.wifi, 'Wi-Fi', systemToggles.wifi),
               toggle(
                 'data',
                 Icons.signal_cellular_alt,
                 'Data',
-                liveState: systemToggles.data,
+                systemToggles.data,
               ),
             ],
           ),
@@ -219,12 +217,17 @@ Widget quickTogglesFace(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              toggle('bluetooth', Icons.bluetooth, 'Bluetooth'),
+              toggle(
+                'bluetooth',
+                Icons.bluetooth,
+                'Bluetooth',
+                systemToggles.bluetooth,
+              ),
               toggle(
                 'location',
                 Icons.location_on_outlined,
                 'Location',
-                liveState: systemToggles.location,
+                systemToggles.location,
               ),
             ],
           ),
@@ -240,12 +243,12 @@ Widget quickTogglesFace(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            toggle('wifi', Icons.wifi, 'Wi-Fi', liveState: systemToggles.wifi),
+            toggle('wifi', Icons.wifi, 'Wi-Fi', systemToggles.wifi),
             toggle(
               'data',
               Icons.signal_cellular_alt,
               'Data',
-              liveState: systemToggles.data,
+              systemToggles.data,
             ),
             Expanded(
               flex: 2,
@@ -253,7 +256,7 @@ Widget quickTogglesFace(
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${dayLong[now.weekday - 1]}, ${monthLong[now.month - 1]} ${now.day}',
+                    '${dayLong[now.weekday - 1]}\n${now.day} ${monthLong[now.month - 1].substring(0, 3)}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: faceStyle(fg, 14),
@@ -261,41 +264,42 @@ Widget quickTogglesFace(
                 ),
               ),
             ),
-            Expanded(
-              flex: 2,
-              child: box(
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: SizedBox(
-                    width: 90,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('Storage Free', style: faceStyle(fg, 11)),
-                        Text(
-                          device.storageFreeLabel,
-                          style: faceStyle(fg, 18, FontWeight.w900, const [
-                            FontFeature.tabularFigures(),
-                          ]),
-                        ),
-                        const SizedBox(height: 3),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(99),
-                          child: LinearProgressIndicator(
-                            value: device.storageFreeFraction,
-                            minHeight: 7,
-                            backgroundColor: fg.withValues(alpha: 0.18),
-                            color: accent,
+            if (!noDetails)
+              Expanded(
+                flex: 2,
+                child: box(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 90,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('Storage free', style: faceStyle(muted, 11)),
+                          Text(
+                            device.storageFreeLabel,
+                            style: faceStyle(fg, 18, FontWeight.w900, const [
+                              FontFeature.tabularFigures(),
+                            ]),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 3),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                              value: device.storageFreeFraction,
+                              minHeight: 7,
+                              backgroundColor: fg.withValues(alpha: 0.18),
+                              color: accent,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -304,78 +308,108 @@ Widget quickTogglesFace(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            toggle('bluetooth', Icons.bluetooth, 'Bluetooth'),
+            toggle(
+              'bluetooth',
+              Icons.bluetooth,
+              'Bluetooth',
+              systemToggles.bluetooth,
+            ),
             toggle(
               'location',
               Icons.location_on_outlined,
               'Location',
-              liveState: systemToggles.location,
+              systemToggles.location,
             ),
-            Expanded(
-              flex: 2,
-              child: box(
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('DevInfo', style: faceStyle(fg, 14)),
-                      const SizedBox(height: 2),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 22,
-                            height: 22,
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.25),
-                              shape: BoxShape.circle,
+            if (noDetails)
+              Expanded(
+                flex: 4,
+                child: box(
+                  Center(
+                    child: Text(
+                      'Storage, chip and model show in the Android app',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: faceStyle(muted, 12),
+                    ),
+                  ),
+                ),
+              ),
+            if (!noDetails)
+              Expanded(
+                flex: 2,
+                child: box(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('Chip', style: faceStyle(Colors.white, 12)),
+                        const SizedBox(height: 2),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.25),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.memory,
+                                size: 14,
+                                color: Colors.white,
+                              ),
                             ),
-                            child: Icon(Icons.memory, size: 14, color: accent),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            device.chipLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: faceStyle(fg, 15, FontWeight.w900),
-                          ),
-                        ],
-                      ),
-                    ],
+                            const SizedBox(width: 6),
+                            Text(
+                              device.chipLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: faceStyle(
+                                Colors.white,
+                                15,
+                                FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.lerp(accent, Colors.black, 0.45)!,
-                    Color.lerp(accent, Colors.black, 0.8)!,
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: box(
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.smartphone, color: muted, size: 20),
-                      const SizedBox(height: 2),
-                      Text(
-                        device.deviceLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: faceStyle(fg, 13, FontWeight.w800),
-                      ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(accent, Colors.black, 0.45)!,
+                      Color.lerp(accent, Colors.black, 0.8)!,
                     ],
                   ),
                 ),
               ),
-            ),
+            if (!noDetails)
+              Expanded(
+                flex: 2,
+                child: box(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.smartphone, color: muted, size: 20),
+                        const SizedBox(height: 2),
+                        Text(
+                          device.deviceLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: faceStyle(fg, 13, FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -444,89 +478,78 @@ Widget quickTogglesFace(
           ],
         ),
       ),
-      const SizedBox(height: 2),
-      SampleFootnote(
-        device.hasBattery || device.hasStorage
-            ? 'Live from your device.'
-            : 'Web preview · device details show in the Android app',
-        color: muted,
-      ),
     ],
   );
 }
 
-const Map<String, IconData> kShortcutIconMap = {
-  'phone': Icons.phone,
-  'map': Icons.map,
-  'camera': Icons.photo_camera,
-  'notes': Icons.edit_note,
-  'mail': Icons.mail,
-  'music': Icons.music_note,
-  'shop': Icons.shopping_bag,
-  'fitness': Icons.fitness_center,
-  'browser': Icons.public,
-  'chat': Icons.chat_bubble_outline,
-};
+/// Apps saved for the widget. Labels typed in older versions have no
+/// app behind them and are skipped.
+List<InstalledApp> savedShortcuts(ContentMap c) {
+  final labels = cStrings(c, 'apps');
+  final packages = cStrings(c, 'packages');
+  return [
+    for (var i = 0; i < labels.length && i < packages.length; i++)
+      if (packages[i].trim().isNotEmpty)
+        InstalledApp(label: labels[i], packageName: packages[i].trim()),
+  ];
+}
 
+/// Real installed apps with their own icons; a tap opens the app.
 Widget appShortcutsFace(
   BuildContext context,
-  ContentMap c,
   Color fg,
   Color accent,
   Color muted,
-  String size,
-) {
-  final apps = cStrings(c, 'apps');
-  final icons = cStrings(c, 'icons');
-  final packages = cStrings(c, 'packages');
-  final shown = apps.isEmpty ? ['Phone'] : apps;
-  final fallbackIcons = kShortcutIconMap.values.toList();
+  String size, {
+  required List<InstalledApp> shown,
+  required VoidCallback onChoose,
+}) {
+  if (shown.isEmpty) {
+    return ConnectFace(
+      icon: Icons.apps,
+      title: 'Your apps, one tap away',
+      body: 'Choose up to four apps installed on your phone.',
+      action: 'Choose apps',
+      onAction: onChoose,
+      fg: fg,
+      accent: accent,
+      muted: muted,
+      size: size,
+    );
+  }
 
   Widget tile(int i) {
-    final iconKey = i < icons.length ? icons[i] : '';
-    final iconData =
-        kShortcutIconMap[iconKey] ?? fallbackIcons[i % fallbackIcons.length];
-    final pkg = i < packages.length ? packages[i].trim() : '';
+    final app = shown[i];
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () async {
-        if (pkg.isNotEmpty) {
-          final launched = await DeviceDataBridge.launchApp(pkg);
-          if (launched) return;
-        }
-        if (!context.mounted) return;
+        final launched = await DeviceDataBridge.launchApp(app.packageName);
+        if (launched || !context.mounted) return;
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
               content: Text(
-                pkg.isNotEmpty
-                    ? 'Could not launch ${shown[i]} ($pkg) on this platform.'
-                    : 'Pick an installed app for “${shown[i]}” in the editor.',
+                'Could not open ${app.label}. It may have been uninstalled.',
               ),
             ),
           );
       },
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: Color.lerp(accent, Colors.black, i * 0.12),
-              borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AppIconImage(app, size: 50),
+            const SizedBox(height: 6),
+            Text(
+              app.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: faceStyle(fg, 11, FontWeight.w800),
             ),
-            child: Icon(iconData, color: onColor(accent), size: 22),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            shown[i],
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: faceStyle(fg, 11, FontWeight.w800),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -562,6 +585,7 @@ Widget appShortcutsFace(
   );
 }
 
+/// Searches the phone's apps and the web, then this app's widgets.
 class SearchFace extends StatefulWidget {
   const SearchFace({
     super.key,
@@ -591,44 +615,18 @@ class _SearchFaceState extends State<SearchFace> {
   }
 
   void _submit(String query) {
-    final q = query.trim().toLowerCase();
+    final q = query.trim();
     if (q.isEmpty) return;
-    final matches = kWidgetCatalog
-        .where(
-          (d) =>
-              d.name.toLowerCase().contains(q) ||
-              d.tagline.toLowerCase().contains(q) ||
-              d.category.label.toLowerCase().contains(q),
-        )
-        .toList();
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Results for “$query”'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: matches.isEmpty
-              ? const Text('No widgets match. Try “clock”, “photo” or “tasks”.')
-              : ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: matches.length,
-                  itemBuilder: (_, i) => ListTile(
-                    leading: Icon(matches[i].icon),
-                    title: Text(matches[i].name),
-                    subtitle: Text(matches[i].tagline),
-                    onTap: () {
-                      Navigator.pop(dialogContext);
-                      unawaited(context.push('/editor/${matches[i].id}'));
-                    },
-                  ),
-                ),
+    FocusManager.instance.primaryFocus?.unfocus();
+    unawaited(
+      showModalBottomSheet<void>(
+        context: aboveTabs(context),
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => _SearchResults(
+          query: q,
+          onOpenWidget: (id) => context.push('/editor/$id'),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
-          ),
-        ],
       ),
     );
   }
@@ -642,9 +640,7 @@ class _SearchFaceState extends State<SearchFace> {
           height: 50,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: widget.onLight
-                ? const Color(0xFFF4EFE6)
-                : const Color(0xFF0E0F12),
+            color: widget.fg.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(25),
             border: Border.all(color: widget.fg.withValues(alpha: 0.12)),
           ),
@@ -663,6 +659,8 @@ class _SearchFaceState extends State<SearchFace> {
                   decoration: InputDecoration(
                     isDense: true,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     hintText: widget.hint,
                     hintStyle: TextStyle(
                       color: widget.fg.withValues(alpha: 0.55),
@@ -682,29 +680,95 @@ class _SearchFaceState extends State<SearchFace> {
           ),
         ),
         const SizedBox(height: 8),
-        if (widget.size == '4x4')
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            alignment: WrapAlignment.center,
-            children: [
-              for (final term in const ['Clock', 'Tasks', 'Photo', 'Battery'])
-                ActionChip(
-                  label: Text(term),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () {
-                    _controller.text = term;
-                    _submit(term);
-                  },
-                ),
-            ],
-          )
-        else
-          SampleFootnote(
-            'Searches this app\'s widgets and opens the editor.',
-            color: widget.fg.withValues(alpha: 0.6),
-          ),
+        Text(
+          DeviceDataBridge.isAndroid
+              ? 'Your apps and the web'
+              : 'Finds your apps and the web in the Android app',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: faceStyle(widget.fg.withValues(alpha: 0.68), 12),
+        ),
       ],
+    );
+  }
+}
+
+class _SearchResults extends ConsumerWidget {
+  const _SearchResults({required this.query, required this.onOpenWidget});
+  final String query;
+  final void Function(String id) onOpenWidget;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final q = query.toLowerCase();
+    final apps = [
+      for (final a
+          in ref.watch(installedAppsProvider).value ?? const <InstalledApp>[])
+        if (a.label.toLowerCase().contains(q)) a,
+    ];
+    final widgets = [
+      for (final d in kWidgetCatalog)
+        if (d.name.toLowerCase().contains(q) ||
+            d.tagline.toLowerCase().contains(q) ||
+            d.category.label.toLowerCase().contains(q))
+          d,
+    ];
+    final heading = Theme.of(context).textTheme.titleSmall;
+    Widget section(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+      child: Text(text, style: heading),
+    );
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 16),
+          children: [
+            if (DeviceDataBridge.isAndroid)
+              ListTile(
+                leading: const Icon(Icons.public),
+                title: Text('Search the web for “$query”'),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(DeviceDataBridge.webSearch(query));
+                },
+              ),
+            if (apps.isNotEmpty) section('Apps'),
+            for (final app in apps.take(12))
+              ListTile(
+                leading: AppIconImage(app, size: 40),
+                title: Text(app.label),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(DeviceDataBridge.launchApp(app.packageName));
+                },
+              ),
+            if (widgets.isNotEmpty) section('Widgets in Material 0'),
+            for (final d in widgets.take(6))
+              ListTile(
+                leading: Icon(d.icon),
+                title: Text(d.name),
+                onTap: () {
+                  Navigator.pop(context);
+                  onOpenWidget(d.id);
+                },
+              ),
+            if (apps.isEmpty && widgets.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: Text(
+                  DeviceDataBridge.isAndroid
+                      ? 'No apps or widgets match “$query”.'
+                      : 'No widgets match “$query”. App and web results '
+                            'work in the Android app.',
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

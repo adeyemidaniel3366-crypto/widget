@@ -193,27 +193,30 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(32),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: scheme.brightness == Brightness.dark
-                  ? [
-                      Color.lerp(
-                        const Color(0xFF24211C),
-                        Color(_config.accentArgb),
-                        0.16,
-                      )!,
-                      const Color(0xFF14181A),
-                    ]
-                  : [
-                      Color.lerp(
-                        const Color(0xFFE7D7BE),
-                        Color(_config.accentArgb),
-                        0.18,
-                      )!,
-                      const Color(0xFFD5E2DC),
-                    ],
-            ),
+            // Translucent: let the wallpaper through instead.
+            gradient: isFrosted(context)
+                ? null
+                : LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: scheme.brightness == Brightness.dark
+                        ? [
+                            Color.lerp(
+                              const Color(0xFF24211C),
+                              Color(_config.accentArgb),
+                              0.16,
+                            )!,
+                            const Color(0xFF14181A),
+                          ]
+                        : [
+                            Color.lerp(
+                              const Color(0xFFE7D7BE),
+                              Color(_config.accentArgb),
+                              0.18,
+                            )!,
+                            const Color(0xFFD5E2DC),
+                          ],
+                  ),
           ),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -269,8 +272,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       Text('Content', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 4),
       Text(
-        'Type what this widget should show. The preview updates '
-        'as you type, and tapping the preview works too.',
+        kDeviceSourced.contains(_config.widgetId)
+            ? 'Filled in from your phone. The preview shows the real thing.'
+            : 'Type what this widget should show. The preview updates '
+                  'as you type, and tapping the preview works too.',
         style: Theme.of(context).textTheme.bodySmall,
       ),
       const SizedBox(height: 12),
