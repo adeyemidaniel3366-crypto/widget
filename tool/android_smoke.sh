@@ -137,14 +137,26 @@ echo "Android offers $offered widgets"
 [ "$offered" -eq 25 ] || fail "Android offers $offered widgets, not 25"
 tap "Add"
 tap "Add to home screen"
+# The launcher answers with a dialog of its own, whose button has the
+# same name as the app's: wait until it is the one on screen.
+for _ in 1 2 3 4 5 6; do
+  dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
+  grep -q "launcher" smoke/ui.xml && break
+  sleep 3
+done
 shot 9-pin-dialog
+echo "on screen: $(grep -o ' text="[^"]\+"' smoke/ui.xml | tr '\n' ' ')"
 tap "Add to home screen"
 dev shell input keyevent KEYCODE_HOME
-sleep 6
+sleep 8
 shot 10-home-screen
-dev shell dumpsys appwidget > smoke/appwidget.txt
-sed -n '/^Widgets:/,/^Hosts:/p' smoke/appwidget.txt | grep -q "StackedClockWidgetReceiver" ||
-  fail "the clock did not land on the home screen"
+dev shell dumpsys appwidget | tr -d '\r' > smoke/appwidget.txt
+placed=$(sed -n '/^Widgets:/,/^Hosts:/p' smoke/appwidget.txt)
+echo "$placed" | head -40
+# Whichever design was on screen when "Add" was tapped.
+echo "$placed" | grep -q "provider=.*$pkg\.[A-Za-z]*WidgetReceiver" ||
+  fail "the widget did not land on the home screen"
 
 dev logcat -d > smoke/logcat.txt
 grep -q "FATAL EXCEPTION" smoke/logcat.txt && fail "a fatal exception was logged"
