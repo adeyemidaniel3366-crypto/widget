@@ -110,7 +110,7 @@ class TasksWidget : GlanceAppWidget() {
     @Composable
     private fun TasksContent(config: WidgetBaseConfig) {
         val context = LocalContext.current
-        val palette = resolveGlancePalette(config)
+        val palette = resolveGlancePalette(config, context)
         val items = config.content.optJSONArray("items") ?: JSONArray()
         var doneCount = 0
         for (i in 0 until items.length()) {
@@ -176,7 +176,7 @@ class TasksWidget : GlanceAppWidget() {
                                 Text(
                                     "✓",
                                     style = TextStyle(
-                                        color = palette.frame,
+                                        color = palette.onAccent,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                     ),

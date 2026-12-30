@@ -44,16 +44,52 @@ class SharedPrefsStorage implements AppStorage {
 
   /// Storage schema version. v1 = unversioned keys (pre-1.1 saves);
   /// v2 adds this marker and per-entry corruption tolerance;
-  /// v3 adds multi-instance keying (`instanceId`).
-  static const schemaVersion = 3;
+  /// v3 adds multi-instance keying (`instanceId`);
+  /// v4 stores accent and opacity only when the user chose them.
+  static const schemaVersion = 4;
   static const _kSchema = 'schema_version';
 
   Future<void> _migrateIfNeeded() async {
     final v = _prefs.getInt(_kSchema) ?? 1;
     if (v >= schemaVersion) return;
     // v1 -> v2: shapes are unchanged; readers now tolerate corrupt
-    // entries individually. Nothing to rewrite, just stamp it.
+    // entries individually. Nothing to rewrite.
+    if (v < 4) await _dropUntouchedDefaults();
     await _prefs.setInt(_kSchema, schemaVersion);
+  }
+
+  /// Saves before v4 wrote every value, chosen or not. Values still at
+  /// the old default are dropped so they follow the app; a translucent
+  /// opacity the user did move is converted to what it looked like,
+  /// because the slider used to be scaled down.
+  Future<void> _dropUntouchedDefaults() async {
+    Object? read(String key) {
+      try {
+        return jsonDecode(_prefs.getString(key) ?? 'null');
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final appearance = read(_kAppearance);
+    if (appearance is Map && appearance['opacity'] == 0.72) {
+      appearance.remove('opacity');
+      await _prefs.setString(_kAppearance, jsonEncode(appearance));
+    }
+    final configs = read(_kConfigs);
+    if (configs is! Map) return;
+    for (final config in configs.values) {
+      if (config is! Map) continue;
+      if (config['accent'] == 0xFFF0A202) config.remove('accent');
+      final opacity = config['opacity'];
+      if (opacity is! num) continue;
+      if (opacity >= 1) {
+        config.remove('opacity');
+      } else if (config['mode'] == AppearanceMode.translucent.name) {
+        config['opacity'] = (opacity * 0.58).clamp(0.3, 0.74);
+      }
+    }
+    await _prefs.setString(_kConfigs, jsonEncode(configs));
   }
 
   @override

@@ -156,6 +156,9 @@ class SampleWallpaperPainter extends CustomPainter {
   const SampleWallpaperPainter(this.accent);
   final Color accent;
 
+  /// The lightest thing painted, which text has to stay readable on.
+  Color get brightest => Color.lerp(accent, const Color(0xFF7A3B2E), 0.45)!;
+
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
@@ -170,13 +173,21 @@ class SampleWallpaperPainter extends CustomPainter {
         ).createShader(rect),
     );
     pool(const Alignment(-0.9, -0.8), 1.1, const Color(0xFF2F7F86));
-    pool(
-      const Alignment(1, -0.25),
-      1,
-      Color.lerp(accent, const Color(0xFF7A3B2E), 0.45)!,
-    );
+    pool(const Alignment(1, -0.25), 1, brightest);
     pool(const Alignment(-0.6, 0.95), 1.1, const Color(0xFF3B4F8F));
     pool(const Alignment(0.9, 1), 0.8, const Color(0xFF7C4A68));
+    // Crisp shapes, so the blur setting has something to soften.
+    final unit = size.shortestSide;
+    void disc(double x, double y, double radius, Color color) =>
+        canvas.drawCircle(
+          Offset(size.width * x, size.height * y),
+          unit * radius,
+          Paint()..color = color,
+        );
+    disc(0.82, 0.2, 0.24, brightest);
+    disc(0.1, 0.46, 0.34, const Color(0xFF24616B));
+    disc(0.74, 0.68, 0.42, const Color(0xFF34457C));
+    disc(0.2, 0.92, 0.28, const Color(0xFF6B4060));
   }
 
   @override

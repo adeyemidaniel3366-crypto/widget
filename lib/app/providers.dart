@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Color;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +7,7 @@ import '../core/storage/app_storage.dart';
 import '../core/theme/appearance.dart';
 import '../core/weather/open_meteo_weather_service.dart';
 import '../core/weather/weather_service.dart';
+import '../features/native_widgets/native_widget_bridge.dart';
 import '../features/wallpapers/data/pixabay_source.dart';
 import '../features/wallpapers/domain/wallpaper.dart';
 import '../features/widgets/domain/widget_config.dart';
@@ -50,12 +52,23 @@ final wallpaperSourceProvider = Provider<WallpaperSource>(
 );
 
 class AppearanceNotifier extends Notifier<AppearanceSettings> {
+  Timer? _restyle;
+
   @override
-  AppearanceSettings build() => ref.watch(initialAppearanceProvider);
+  AppearanceSettings build() {
+    ref.onDispose(() => _restyle?.cancel());
+    return ref.watch(initialAppearanceProvider);
+  }
 
   void update(AppearanceSettings settings) {
     state = settings;
     _persist(ref.read(storageProvider).saveAppearance(settings));
+    // Home-screen widgets that follow the app change with it. Wait for
+    // a colour or slider drag to finish before redrawing them all.
+    _restyle?.cancel();
+    _restyle = Timer(const Duration(milliseconds: 500), () {
+      unawaited(restyleNativeWidgets(ref.read(widgetConfigsProvider), state));
+    });
   }
 }
 
@@ -83,14 +96,10 @@ class WidgetConfigsNotifier extends Notifier<Map<String, WidgetConfig>> {
   @override
   Map<String, WidgetConfig> build() => ref.watch(initialConfigsProvider);
 
-  WidgetConfig configFor(String id) =>
-      state[id] ??
-      WidgetConfig(
-        widgetId: id,
-        instanceId: id,
-        // Untouched widgets match the app: no black cards on white.
-        mode: ref.read(appearanceProvider).mode,
-      );
+  /// The saved widget (or a fresh one), looking like the app wherever
+  /// the user has not chosen something else.
+  WidgetConfig configFor(String id) => (state[id] ?? WidgetConfig(widgetId: id))
+      .withApp(ref.read(appearanceProvider));
 
   void save(WidgetConfig config) {
     state = {...state, config.instanceId: config};
@@ -163,6 +172,21 @@ class FavouritesNotifier extends Notifier<List<Map<String, Object?>>> {
     _persist(ref.read(storageProvider).saveFavourites(state));
   }
 }
+
+/// What the phone offers behind Translucent mode: null until asked, and
+/// [real] false where there is no phone wallpaper (the web preview).
+typedef BackdropSupport = ({bool real, bool blur, Color wallpaper});
+
+class BackdropSupportNotifier extends Notifier<BackdropSupport?> {
+  @override
+  BackdropSupport? build() => null;
+  void set(BackdropSupport support) => state = support;
+}
+
+final backdropSupportProvider =
+    NotifierProvider<BackdropSupportNotifier, BackdropSupport?>(
+      BackdropSupportNotifier.new,
+    );
 
 final favouritesProvider =
     NotifierProvider<FavouritesNotifier, List<Map<String, Object?>>>(

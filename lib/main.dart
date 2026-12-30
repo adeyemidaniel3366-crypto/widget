@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,27 +9,20 @@ import 'app/app.dart';
 import 'app/providers.dart';
 import 'core/storage/app_storage.dart';
 import 'features/native_widgets/native_widget_bridge.dart';
-import 'features/widgets/domain/widget_catalog.dart';
-import 'features/widgets/domain/widget_config.dart';
 
 /// Background refresh entry point (WorkManager). Kept tiny and
-/// battery-friendly: republishes every native-ready widget's saved
-/// config snapshot so Glance redraws with fresh state (Battery Ring
-/// reads the battery level itself; the others redraw their saved
-/// content). Daily widgets (quote/countdown) will join this task in
-/// their phases.
+/// battery-friendly: redraws every native-ready widget so dates, the
+/// battery level and the app's look are fresh. Content on the home
+/// screen is left alone.
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     try {
       final storage = await SharedPrefsStorage.create();
-      final configs = await storage.loadWidgetConfigs();
-      for (final design in kWidgetCatalog.where((w) => w.nativeReady)) {
-        final target = nativeWidgetTarget(design.id);
-        if (target == null) continue;
-        final config = configs[design.id] ?? WidgetConfig(widgetId: design.id);
-        await NativeWidgetBridge(target).publishConfig(config);
-      }
+      await restyleNativeWidgets(
+        await storage.loadWidgetConfigs(),
+        await storage.loadAppearance(),
+      );
     } catch (_) {
       // Background work must never crash the host process.
     }
@@ -102,4 +97,6 @@ Future<void> main() async {
       child: const WidgetApp(),
     ),
   );
+  // Widgets already placed pick up changes made by an app update.
+  unawaited(restyleNativeWidgets(configs, appearance));
 }

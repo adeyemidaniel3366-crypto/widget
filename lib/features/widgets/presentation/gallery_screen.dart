@@ -8,7 +8,6 @@ import '../../../app/top_bar.dart';
 import '../../../core/theme/appearance.dart';
 import '../../../core/theme/depth_button.dart';
 import '../domain/widget_catalog.dart';
-import '../domain/widget_config.dart';
 import 'widget_preview.dart';
 
 class GalleryScreen extends ConsumerStatefulWidget {
@@ -32,7 +31,8 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final configs = ref.watch(widgetConfigsProvider);
+    ref.watch(widgetConfigsProvider);
+    ref.watch(appearanceProvider);
     final scheme = Theme.of(context).colorScheme;
     final designs = kWidgetCatalog
         .where(
@@ -89,7 +89,9 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                               ],
                         elevation: const WidgetStatePropertyAll(0.0),
                         backgroundColor: WidgetStatePropertyAll(
-                          scheme.surfaceContainerHigh,
+                          isFrosted(context)
+                              ? scheme.surfaceContainerHighest
+                              : scheme.surfaceContainerHigh,
                         ),
                         shape: WidgetStatePropertyAll(
                           RoundedRectangleBorder(
@@ -159,7 +161,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                     itemBuilder: (context, row) => Padding(
                       padding: const EdgeInsets.only(bottom: 14),
                       child: columns == 1
-                          ? _tile(context, designs[row], configs)
+                          ? _tile(context, designs[row])
                           : Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               spacing: 14,
@@ -167,7 +169,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                                 for (var i = row * 2; i < row * 2 + 2; i++)
                                   Expanded(
                                     child: i < designs.length
-                                        ? _tile(context, designs[i], configs)
+                                        ? _tile(context, designs[i])
                                         : const SizedBox(),
                                   ),
                               ],
@@ -204,15 +206,11 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       ),
   ];
 
-  Widget _tile(
-    BuildContext context,
-    WidgetDesign design,
-    Map<String, WidgetConfig> configs,
-  ) {
+  Widget _tile(BuildContext context, WidgetDesign design) {
     final scheme = Theme.of(context).colorScheme;
-    final config =
-        configs[design.id] ??
-        ref.read(widgetConfigsProvider.notifier).configFor(design.id);
+    final config = ref
+        .read(widgetConfigsProvider.notifier)
+        .configFor(design.id);
     return RepaintBoundary(
       key: ValueKey(design.id),
       child: _GalleryTile(

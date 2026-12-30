@@ -70,39 +70,6 @@ class PinnedNoteWidgetReceiver : HomeWidgetGlanceWidgetReceiver<PinnedNoteWidget
     }
 }
 
-private data class PinnedNoteConfig(
-    val mode: String = "system",
-    val background: Long? = null,
-    val opacity: Float = 1f,
-    val cornerRadius: Float = 28f,
-    val title: String = "NOTE",
-    val body: String = "",
-) {
-    companion object {
-        fun parse(raw: String?): PinnedNoteConfig {
-            if (raw.isNullOrBlank()) return PinnedNoteConfig()
-            return try {
-                val json = JSONObject(raw)
-                val content = json.optJSONObject("content")
-                PinnedNoteConfig(
-                    mode = json.optString("mode", "system"),
-                    background = if (json.has("background")) {
-                        json.optLong("background")
-                    } else {
-                        null
-                    },
-                    opacity = json.optDouble("opacity", 1.0).toFloat().coerceIn(0.4f, 1f),
-                    cornerRadius = json.optDouble("cornerRadius", 28.0).toFloat().coerceIn(0f, 40f),
-                    title = content?.optString("title", "NOTE") ?: "NOTE",
-                    body = content?.optString("body", "") ?: "",
-                )
-            } catch (_: Exception) {
-                PinnedNoteConfig()
-            }
-        }
-    }
-}
-
 class PinnedNoteWidget : GlanceAppWidget() {
     override val stateDefinition: GlanceStateDefinition<*> = HomeWidgetGlanceStateDefinition()
 
@@ -113,7 +80,7 @@ class PinnedNoteWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val state = currentState<HomeWidgetGlanceState>()
-            val config = PinnedNoteConfig.parse(
+            val config = WidgetBaseConfig.parse(
                 state.preferences.getString("pinned_note_config", null),
             )
             PinnedNoteContent(config)
@@ -121,34 +88,19 @@ class PinnedNoteWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun PinnedNoteContent(config: PinnedNoteConfig) {
+    private fun PinnedNoteContent(config: WidgetBaseConfig) {
         val context = LocalContext.current
-        // Frame palette mirrors WidgetPreview._palette in Dart.
-        val custom = config.background?.let { Color(it) }
-        val frameDay = custom ?: when (config.mode) {
-            "oled" -> Color(0xFF0E0F12)
-            "translucent" -> Color(0xCC14161A)
-            else -> Color.White
-        }
-        val frameNight = custom ?: when (config.mode) {
-            "white" -> Color.White
-            "translucent" -> Color(0xCC14161A)
-            else -> Color(0xFF0E0F12)
-        }
-        val frame = ColorProvider(
-            day = frameDay.copy(alpha = frameDay.alpha * config.opacity),
-            night = frameNight.copy(alpha = frameNight.alpha * config.opacity),
-        )
+        val palette = resolveGlancePalette(config, context)
 
         val size = LocalSize.current
         val tall = size.height > 180.dp
-        val title = config.title.ifBlank { "NOTE" }.uppercase()
-        val body = config.body.ifBlank { "Tap to add your note" }
+        val title = config.content.optString("title").ifBlank { "NOTE" }.uppercase()
+        val body = config.content.optString("body").ifBlank { "Tap to add your note" }
 
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(frame)
+                .background(palette.frame)
                 .cornerRadius(config.cornerRadius.dp)
                 .clickable(
                     actionStartActivity(

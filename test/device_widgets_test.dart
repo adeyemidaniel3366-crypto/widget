@@ -51,6 +51,7 @@ Future<void> _face(
   String size = '4x2',
   ContentMap content = const {},
   void Function(ContentMap)? onChanged,
+  AppearanceMode mode = AppearanceMode.oled,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -60,7 +61,12 @@ Future<void> _face(
             width: size == '2x2' ? 180 : 360,
             child: WidgetPreview(
               design: widgetById(id),
-              config: WidgetConfig(widgetId: id, size: size, content: content),
+              config: WidgetConfig(
+                widgetId: id,
+                mode: mode,
+                size: size,
+                content: content,
+              ),
               onContentChanged: onChanged,
             ),
           ),
@@ -331,33 +337,42 @@ void main() {
     expect(kCityZones.keys, containsAll(kWorldCities.keys));
   });
 
-  test('translucent text stays readable over a white wallpaper', () {
-    for (final opacity in const [0.4, 0.72, 0.95]) {
-      final s = AppearanceSettings(
-        mode: AppearanceMode.translucent,
-        translucentOpacity: opacity,
-      );
-      final scheme = expressiveTheme(s, dark: true).colorScheme;
-      final behind = Color.alphaBlend(
-        const Color(0xFF0B0C10).withValues(alpha: s.backdropScrim),
-        const Color(0xFFFFFFFF),
-      );
-      for (final ink in [scheme.onSurface, scheme.onSurfaceVariant]) {
-        for (final glass in [
-          Colors.transparent,
-          scheme.surfaceContainerLow,
-          scheme.surfaceContainerHigh,
-          scheme.surfaceContainerHighest,
-        ]) {
-          final panel = Color.alphaBlend(glass, behind);
-          expect(
-            contrastRatio(ink.toARGB32(), panel.toARGB32()),
-            greaterThanOrEqualTo(4.5),
-            reason: 'opacity $opacity on $glass',
-          );
+  test('translucent text stays readable on any wallpaper', () {
+    for (final wallpaper in const [
+      Color(0xFFFFFFFF),
+      Color(0xFFF0A202),
+      Color(0xFF7FA8D0),
+      Color(0xFF101418),
+    ]) {
+      for (final opacity in const [0.0, 0.3, 0.72, 1.0]) {
+        final s = AppearanceSettings(translucentOpacity: opacity);
+        final scheme = expressiveTheme(s, dark: true).colorScheme;
+        final behind = Color.alphaBlend(
+          kBackdropInk.withValues(alpha: s.scrimOver(wallpaper)),
+          wallpaper,
+        );
+        for (final ink in [scheme.onSurface, scheme.onSurfaceVariant]) {
+          for (final glass in [
+            Colors.transparent,
+            scheme.surfaceContainerLow,
+            scheme.surfaceContainerHigh,
+            scheme.surfaceContainerHighest,
+          ]) {
+            final panel = Color.alphaBlend(glass, behind);
+            expect(
+              contrastRatio(ink.toARGB32(), panel.toARGB32()),
+              greaterThanOrEqualTo(4.5),
+              reason: '$wallpaper, opacity $opacity on $glass',
+            );
+          }
         }
       }
     }
+    // A dark wallpaper is left almost alone at 0 opacity.
+    expect(
+      const AppearanceSettings().scrimOver(const Color(0xFF101418)),
+      lessThan(0.25),
+    );
   });
 
   testWidgets('navigation is separate square tiles with labels for all', (

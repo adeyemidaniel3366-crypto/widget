@@ -91,7 +91,9 @@ void main() {
       });
       expect(c.widgetId, 'unknown');
       expect(c.size, '4x2');
-      expect(c.opacity, 1.0);
+      expect(c.customOpacity, isNull);
+      expect(c.customAccentArgb, isNull);
+      expect(c.customMode, isNull);
       expect(c.content, isEmpty);
     });
 
@@ -120,9 +122,42 @@ void main() {
         'opacity': 'x',
         'dynamic': 'yes',
       });
-      expect(s.mode, AppearanceMode.system);
-      expect(s.translucentOpacity, 0.72);
+      expect(s.mode, AppearanceMode.translucent);
+      expect(s.translucentOpacity, 0);
       expect(s.dynamicColor, isTrue);
+    });
+
+    test('older saves keep choices and drop untouched defaults', () async {
+      SharedPreferences.setMockInitialValues({
+        'schema_version': 3,
+        'appearance': jsonEncode({'mode': 'oled', 'opacity': 0.72}),
+        'widget_configs': jsonEncode({
+          'tasks': {
+            'widgetId': 'tasks',
+            'mode': 'white',
+            'accent': 0xFFF0A202,
+            'opacity': 1.0,
+          },
+          'countdown': {
+            'widgetId': 'countdown',
+            'mode': 'translucent',
+            'accent': 0xFF6750A4,
+            'opacity': 0.8,
+          },
+          'broken': 'nope',
+        }),
+      });
+      final storage = await SharedPrefsStorage.create();
+      final app = await storage.loadAppearance();
+      expect(app.mode, AppearanceMode.oled);
+      expect(app.translucentOpacity, 0);
+      final configs = await storage.loadWidgetConfigs();
+      expect(configs['tasks']!.customAccentArgb, isNull);
+      expect(configs['tasks']!.customOpacity, isNull);
+      expect(configs['tasks']!.mode, AppearanceMode.white);
+      // Same see-through look as before the slider meant what it says.
+      expect(configs['countdown']!.accentArgb, 0xFF6750A4);
+      expect(configs['countdown']!.opacity, closeTo(0.464, 0.001));
     });
 
     test('one corrupt saved config does not wipe the rest', () async {

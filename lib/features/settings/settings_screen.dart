@@ -18,6 +18,8 @@ class SettingsScreen extends ConsumerWidget {
     final settings = ref.watch(appearanceProvider);
     final notifier = ref.read(appearanceProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
+    final backdrop = ref.watch(backdropSupportProvider);
+    final canBlur = backdrop?.blur ?? true;
     return Scaffold(
       appBar: const AppTopBar(
         title: 'Settings',
@@ -44,34 +46,50 @@ class SettingsScreen extends ConsumerWidget {
           ),
           Text(
             'Pick any colour — swatches, sliders, or type a hex code. '
-            'Each widget can also have its own background and accent '
-            'colour in its editor.',
+            'Widgets change with it, except those you gave their own '
+            'accent in the editor.',
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           if (settings.mode == AppearanceMode.translucent) ...[
+            const SizedBox(height: 16),
             Text(
               'Panel opacity  ${(settings.translucentOpacity * 100).round()}%',
             ),
             M3ESlider(
               value: settings.translucentOpacity,
-              min: 0.4,
-              max: 0.95,
               onChanged: (v) =>
                   notifier.update(settings.copyWith(translucentOpacity: v)),
             ),
-            Text('Blur  ${settings.translucentBlur.round()}'),
+            Text(
+              canBlur
+                  ? 'Wallpaper blur  ${settings.translucentBlur.round()}'
+                  : 'Wallpaper blur  (off on this phone)',
+            ),
             M3ESlider(
               value: settings.translucentBlur,
               min: 0,
               max: 40,
-              onChanged: (v) =>
-                  notifier.update(settings.copyWith(translucentBlur: v)),
+              onChanged: canBlur
+                  ? (v) =>
+                        notifier.update(settings.copyWith(translucentBlur: v))
+                  : null,
             ),
             Text(
-              'On Android the app shows your own wallpaper. Blur needs '
-              'Android 12 or later, and some phones turn it off to save '
-              'battery. Home-screen widgets are see-through but cannot blur.',
+              switch (backdrop) {
+                null || (real: false, blur: _, wallpaper: _) =>
+                  'This is a sample picture. On your Android phone the app '
+                      'shows your own wallpaper.',
+                (real: true, blur: true, wallpaper: _) =>
+                  'Behind the app is your own wallpaper. Text gets a little '
+                      'shade on bright wallpapers so it stays readable. '
+                      'Home-screen widgets are see-through but cannot blur.',
+                (real: true, blur: false, wallpaper: _) =>
+                  'Your phone has window blur turned off, so the wallpaper '
+                      'stays sharp. It needs Android 12 or later, and battery '
+                      'saver or "Reduce transparency" also turn it off. Some '
+                      'phone makers leave it out.',
+              },
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
@@ -170,7 +188,8 @@ class _ModeCard extends StatelessWidget {
       child: Material(
         color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
-        elevation: selected ? 0 : 2,
+        // A shadow would show through a see-through card.
+        elevation: selected || isFrosted(context) ? 0 : 2,
         shadowColor: const Color(0x55000000),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),

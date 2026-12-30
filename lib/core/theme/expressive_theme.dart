@@ -86,7 +86,9 @@ ThemeData expressiveTheme(AppearanceSettings settings, {required bool dark}) {
       pressElevation: frosted ? 0 : 1,
       shadowColor: const Color(0x55000000),
       surfaceTintColor: Colors.transparent,
-      backgroundColor: scheme.surfaceContainerHigh,
+      backgroundColor: frosted
+          ? scheme.surfaceContainerHighest
+          : scheme.surfaceContainerHigh,
       selectedColor: accent,
       checkmarkColor: onAccent,
       secondarySelectedColor: accent,
@@ -166,7 +168,7 @@ ColorScheme _frosted(ColorScheme base, AppearanceSettings settings) {
   Color glass(int argb, double strength) =>
       Color(argb).withValues(alpha: opacity * strength);
   return base.copyWith(
-    onSurfaceVariant: const Color(0xFFDDD8CE),
+    onSurfaceVariant: kFrostedMuted,
     outline: const Color(0xFFB0AA9E),
     outlineVariant: const Color(0x33FFFFFF),
     primaryContainer: base.primary.withValues(alpha: 0.24),
@@ -174,7 +176,9 @@ ColorScheme _frosted(ColorScheme base, AppearanceSettings settings) {
     surfaceContainerLow: glass(0xFF262932, 0.6),
     surfaceContainer: glass(0xFF2C2F39, 0.66),
     surfaceContainerHigh: glass(0xFF383C48, 0.72),
-    surfaceContainerHighest: glass(0xFF4A4F5E, 0.8),
+    // Tracks and fields, not panels: still visible at 0 opacity.
+    surfaceContainerHighest: const Color(0xFF4A4F5E)
+        .withValues(alpha: 0.35 + opacity * 0.45),
   );
 }
 

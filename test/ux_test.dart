@@ -46,12 +46,19 @@ class _FakeStorage implements AppStorage {
   Future<void> clearCache() async {}
 }
 
-Widget _app(_FakeStorage storage, {List<String> myIds = const []}) {
+Widget _app(
+  _FakeStorage storage, {
+  List<String> myIds = const [],
+  AppearanceMode mode = AppearanceMode.system,
+}) {
   return ProviderScope(
     overrides: [
       storageProvider.overrideWithValue(storage),
       initialOnboardedProvider.overrideWithValue(true),
       initialMyWidgetsProvider.overrideWithValue(myIds),
+      initialAppearanceProvider.overrideWithValue(
+        AppearanceSettings(mode: mode),
+      ),
     ],
     child: const WidgetApp(),
   );
@@ -223,4 +230,70 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('the app accent recolours widgets, except customised ones', (
+    tester,
+  ) async {
+    _size(tester, const Size(412, 915));
+    final storage = _FakeStorage();
+    await tester.pumpWidget(_app(storage, mode: AppearanceMode.translucent));
+    await _settle(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(WidgetApp)),
+    );
+    WidgetPreview preview(String id) =>
+        tester.widget(find.byKey(ValueKey('face-$id')));
+    expect(preview('stacked_clock').config.opacity, 0.3);
+
+    const pink = 0xFFE91E63;
+    container
+        .read(widgetConfigsProvider.notifier)
+        .save(const WidgetConfig(widgetId: 'today_glance', accentArgb: pink));
+    container
+        .read(appearanceProvider.notifier)
+        .update(const AppearanceSettings(seedColor: Color(0xFF1A73E8)));
+    await _settle(tester);
+    expect(preview('stacked_clock').config.accentArgb, 0xFF1A73E8);
+    expect(preview('today_glance').config.accentArgb, pink);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a widget background can fade to nothing', (tester) async {
+    _size(tester, const Size(412, 915));
+    for (final mode in AppearanceMode.values) {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: WidgetPreview(
+                design: widgetById('countdown'),
+                config: WidgetConfig(
+                  widgetId: 'countdown',
+                  mode: mode,
+                  opacity: 0,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final box =
+          tester
+                  .widget<AnimatedContainer>(
+                    find
+                        .descendant(
+                          of: find.byType(WidgetPreview),
+                          matching: find.byType(AnimatedContainer),
+                        )
+                        .first,
+                  )
+                  .decoration!
+              as BoxDecoration;
+      final fills = [?box.color, ...?box.gradient?.colors];
+      expect(fills, isNotEmpty);
+      expect(fills.every((c) => c.a == 0), isTrue, reason: mode.name);
+      expect((box.border! as Border).top.color.a, 0, reason: mode.name);
+    }
+  });
 }

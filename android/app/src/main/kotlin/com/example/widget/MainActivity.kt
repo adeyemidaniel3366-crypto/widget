@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.app.SearchManager
+import android.app.WallpaperManager
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -95,7 +96,25 @@ class MainActivity : FlutterActivity() {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             }
         }
-        return mapOf("wallpaper" to true, "blur" to canBlur)
+        return mapOf(
+            "wallpaper" to true,
+            "blur" to canBlur,
+            "wallpaperColor" to brightestWallpaperColor(),
+        )
+    }
+
+    /** The lightest of the wallpaper's main colours, or null if unknown. */
+    private fun brightestWallpaperColor(): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
+        return try {
+            val colors = WallpaperManager.getInstance(this)
+                .getWallpaperColors(WallpaperManager.FLAG_SYSTEM) ?: return null
+            listOfNotNull(colors.primaryColor, colors.secondaryColor, colors.tertiaryColor)
+                .maxByOrNull { it.luminance() }
+                ?.toArgb()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

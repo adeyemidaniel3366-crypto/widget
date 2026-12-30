@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -246,24 +247,37 @@ class _SystemBars extends StatelessWidget {
 /// What translucent panels sit on. On Android the window shows the
 /// phone's real wallpaper; elsewhere a soft painted one stands in.
 /// Either way a scrim keeps text readable on any picture.
-class _Backdrop extends StatefulWidget {
+class _Backdrop extends ConsumerStatefulWidget {
   const _Backdrop({required this.settings, required this.child});
   final AppearanceSettings settings;
   final Widget child;
 
   @override
-  State<_Backdrop> createState() => _BackdropState();
+  ConsumerState<_Backdrop> createState() => _BackdropState();
 }
 
-class _BackdropState extends State<_Backdrop> {
-  bool _realWallpaper = false;
-
+class _BackdropState extends ConsumerState<_Backdrop>
+    with WidgetsBindingObserver {
   bool get _on => widget.settings.mode == AppearanceMode.translucent;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (_on) unawaited(_sync());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The wallpaper, or whether the phone allows blur (battery saver
+  /// turns it off), may have changed while the app was away.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _on) unawaited(_sync());
   }
 
   @override
@@ -277,35 +291,55 @@ class _BackdropState extends State<_Backdrop> {
   }
 
   Future<void> _sync() async {
-    final support = await DeviceDataBridge.setBackdrop(
+    final phone = await DeviceDataBridge.setBackdrop(
       enabled: _on,
       blur: widget.settings.translucentBlur,
     );
-    if (mounted) setState(() => _realWallpaper = _on && support != null);
+    if (!mounted || !_on) return;
+    ref.read(backdropSupportProvider.notifier).set((
+      real: phone != null,
+      // The painted stand-in is blurred by the app itself.
+      blur: phone?.blur ?? true,
+      wallpaper: phone?.wallpaper ?? const Color(0xFFFFFFFF),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_on) return widget.child;
-    const ink = Color(0xFF0B0C10);
+    final support = ref.watch(backdropSupportProvider);
+    final blur = widget.settings.translucentBlur;
+    final painted = SampleWallpaperPainter(widget.settings.seedColor);
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (!_realWallpaper)
-          RepaintBoundary(
-            child: CustomPaint(
-              painter: SampleWallpaperPainter(widget.settings.seedColor),
+        if (_on && support?.real == false)
+          // Oversized, so the blur's pale edge falls off screen.
+          Positioned.fill(
+            left: -120,
+            top: -120,
+            right: -120,
+            bottom: -120,
+            child: RepaintBoundary(
+              child: ImageFiltered(
+                enabled: blur > 0,
+                imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                child: CustomPaint(painter: painted, size: Size.infinite),
+              ),
             ),
           ),
-        ColoredBox(
-          // The painted stand-in is already dark, so it needs less.
-          color: ink.withValues(
-            alpha: _realWallpaper
-                ? widget.settings.backdropScrim
-                : widget.settings.backdropScrim - 0.48,
+        if (_on)
+          ColoredBox(
+            color: kBackdropInk.withValues(
+              alpha: support == null
+                  // Plain ink until the phone answers.
+                  ? 1
+                  : widget.settings.scrimOver(
+                      support.real ? support.wallpaper : painted.brightest,
+                    ),
+            ),
           ),
-        ),
-        widget.child,
+        // Keyed, so changing the appearance keeps the screen's state.
+        KeyedSubtree(key: const ValueKey('app'), child: widget.child),
       ],
     );
   }
