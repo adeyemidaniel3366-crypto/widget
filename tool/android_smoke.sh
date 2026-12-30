@@ -245,12 +245,20 @@ sleep 3
 shot 8a-widget-list
 on_screen
 # The picker lists apps alphabetically and only visible rows reach
-# the accessibility tree, so scroll until "Material 0" shows up.
+# the accessibility tree, so scroll until "Material 0" is well on
+# screen: a row peeking in at the bottom edge has its centre off
+# screen (the tap misses) and its widgets expand below the fold.
+screen_h=$(dev shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
+[ -n "$screen_h" ] || screen_h=2400
 material_xy=""
-for _ in 1 2 3 4 5 6 7 8 9 10; do
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
   material_xy=$(where "Material 0" prefix)
-  [ -n "$material_xy" ] && break
-  dev shell input swipe 540 1900 540 700 300
+  if [ -n "$material_xy" ]; then
+    read -r mx my <<< "$material_xy"
+    [ "$my" -lt $((screen_h * 2 / 3)) ] && break
+    material_xy=""
+  fi
+  dev shell input swipe 540 1600 540 900 300
   sleep 2
 done
 if [ -z "$material_xy" ]; then
@@ -268,12 +276,16 @@ sleep 3
 shot 8b-three-sizes
 on_screen
 x=""; y=""
-for _ in 1 2 3 4 5; do
+for _ in 1 2 3 4 5 6; do
   read -r x y <<< "$(where "Small widget" prefix)"
   [ -n "$x" ] && break
+  dev shell input swipe 540 1600 540 1000 300
   sleep 2
 done
-[ -n "$x" ] || fail "the small widget is not in the list"
+if [ -z "$x" ]; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
+  fail "the small widget is not in the list; visible: $visible"
+fi
 dev shell input draganddrop "$x" $((y - 150)) 540 900 3000
 sleep 5
 shot 8c-blank-widget
