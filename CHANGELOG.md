@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
 ### Added
 - Download photos, and set one as your home screen, lock screen or both.
   Public domain photos are saved by the app; the others open on Pixabay,
