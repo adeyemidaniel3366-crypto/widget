@@ -350,7 +350,17 @@ sleep 12
 shot 11-tapped-widget
 on_screen
 alive "tapping the placed widget"
-[ -n "$(where "Change widget")" ] || fail "the tapped widget did not open"
+# Cold start after the kill: give the editor a while to appear.
+changed=""
+for _ in 1 2 3 4 5 6; do
+  changed=$(where "Change widget")
+  [ -n "$changed" ] && break
+  sleep 3
+done
+if [ -z "$changed" ]; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
+  fail "the tapped widget did not open; visible: $visible"
+fi
 
 dev logcat -d > smoke/logcat.txt
 grep -q "FATAL EXCEPTION" smoke/logcat.txt && fail "a fatal exception was logged"
