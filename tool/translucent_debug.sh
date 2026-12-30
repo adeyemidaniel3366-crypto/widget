@@ -36,7 +36,7 @@ watch_for() { # seconds, label
 }
 tap() {
   local xy
-  for _ in 1 2 3 4 5; do
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
     dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
     dev pull /sdcard/ui.xml debug/ui.xml > /dev/null 2>&1
     xy=$(python3 - "$1" <<'PY'
@@ -58,18 +58,27 @@ PY
     gone && finish "emulator lost looking for: $1"
     sleep 2
   done
-  [ -n "$xy" ] || finish "could not find $1"
+  if [ -z "$xy" ]; then
+    say "focus: $(dev shell dumpsys window | grep mCurrentFocus)"
+    say "labels: $(grep -oE '(content-desc|text)="[^"]+"' debug/ui.xml | head -30 | tr '\n' ' ')"
+    shot stuck
+    finish "could not find $1"
+  fi
   say "tap $1 at $xy"
   # shellcheck disable=SC2086
   dev shell input tap $xy
 }
 [ "$window_blur" = off ] && dev shell settings put global disable_window_blurs 1
 dev install -r "$apk" || { sleep 5; timeout 120 adb install -r "$apk"; }
+for p in READ_CALENDAR ACCESS_COARSE_LOCATION ACTIVITY_RECOGNITION; do
+  dev shell pm grant "$pkg" "android.permission.$p"
+done
+dev shell cmd notification allow_listener "$pkg/$pkg.MediaNotificationListener"
 dev logcat -c
 adb logcat > debug/logcat.txt & logger=$!
 dev shell am start -W -n "$pkg/.MainActivity"
-sleep 10
-say "blur: $(dev shell dumpsys SurfaceFlinger | grep -iE 'blur' | head -5 | tr '\n' ';')"
+sleep 15
+say "blur: $(dev shell dumpsys SurfaceFlinger | grep -iE 'blur' | grep -v backgroundBlurRadius=0 | head -5 | tr '\n' ';')"
 tap "Skip"; watch_for 6 "gallery, normal"
 tap "Settings"; watch_for 6 "settings, normal"
 tap "Translucent"; watch_for 15 "settings, translucent"; shot settings
