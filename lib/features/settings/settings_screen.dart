@@ -150,7 +150,7 @@ class SettingsScreen extends ConsumerWidget {
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     Text(
-                      'Version 1.8.0',
+                      'Version 1.9.0',
                       style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 4),

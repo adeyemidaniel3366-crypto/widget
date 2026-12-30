@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-30
+
 ### Changed
 - The phone's widget list now has three widgets instead of 25: small
   2×2, wide 4×2 and large 4×4. A new one is blank. Tap it and the app
