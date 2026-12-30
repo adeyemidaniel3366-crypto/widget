@@ -10,7 +10,8 @@ import '../../../core/platform/device_data.dart';
 import '../domain/widget_content.dart';
 import 'device_pickers.dart';
 import 'device_sources.dart';
-import 'faces/action_faces.dart' show savedShortcuts, slideshowPhotos;
+import 'faces/action_faces.dart'
+    show kGoogleApp, kSearchEngines, savedShortcuts, slideshowPhotos;
 import 'faces/face_shared.dart' show photoImage;
 import 'widget_faces.dart';
 
@@ -273,9 +274,31 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
         const _Note('Worked out on your phone from the date and place.'),
       ],
       'search_bar' => [
+        if (DeviceDataBridge.isAndroid) ...[
+          _browserChoice(cStr(c, 'browser')),
+          const SizedBox(height: 16),
+        ],
+        if (cStr(c, 'browser') != kGoogleApp) ...[
+          _choices(
+            'Search with',
+            kSearchEngines,
+            kSearchEngines.containsKey(cStr(c, 'engine'))
+                ? cStr(c, 'engine')
+                : 'google',
+            (v) => set('engine', v),
+          ),
+          const SizedBox(height: 8),
+        ],
+        _switch(
+          'Voice search button',
+          cBool(c, 'mic', true),
+          (v) => set('mic', v),
+        ),
         _text('Hint text (optional)', cStr(c, 'hint'), (v) => set('hint', v)),
         const _Note(
-          'Finds apps on your phone and opens them, or searches the web.',
+          'Tap the bar to type, or the microphone to speak. An address such '
+          'as wikipedia.org opens straight away. In this app the bar also '
+          'finds your apps.',
         ),
       ],
       'photo_slideshow' => [_slideshowEditor()],
@@ -460,6 +483,26 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
       ],
     ),
   );
+
+  /// Where searches open: the default browser, another one, or the
+  /// Google app.
+  Widget _browserChoice(String chosen) {
+    final browsers = ref.watch(browsersProvider).value ?? const <WebBrowser>[];
+    final fallback = browsers.where((b) => b.isDefault).firstOrNull;
+    final known = browsers.any((b) => b.packageName == chosen);
+    return _choices(
+      'Open in',
+      {
+        '': fallback == null
+            ? 'Default browser'
+            : '${fallback.label} (default)',
+        for (final b in browsers)
+          if (!b.isDefault) b.packageName: b.label,
+      },
+      known && chosen != fallback?.packageName ? chosen : '',
+      (v) => set('browser', v),
+    );
+  }
 
   Widget _choices(
     String label,

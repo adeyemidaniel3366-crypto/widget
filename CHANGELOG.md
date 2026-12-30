@@ -6,6 +6,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-30
+
+### Added
+- The Search Bar on the home screen opens a search box: type, or tap
+  the microphone and speak. Type an address such as wikipedia.org to
+  open it straight away.
+- Choose where it searches: Google, Bing, DuckDuckGo, Brave, Ecosia or
+  Yahoo, in your default browser, any other browser on the phone, or
+  the Google app.
+- Also new since 1.6.0: drag to reorder in My widgets (1.7.0).
+
+### Fixed
+- In the app's search, the keyboard's Search key now searches the web.
+
 ## [1.7.0] - 2026-12-30
 
 ### Added

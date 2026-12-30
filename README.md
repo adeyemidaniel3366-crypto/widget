@@ -19,6 +19,9 @@ functional widget designs and a Pixabay wallpaper section, built with
   connection toggles, installed apps, contacts and gallery photos. Each
   asks for access only when you connect it, and says so when there is
   nothing to show.
+- **Search Bar searches where you choose:** Google, Bing, DuckDuckGo,
+  Brave, Ecosia or Yahoo, in any browser on the phone or the Google app,
+  by typing or by voice.
 - **App Shortcuts and Search open real apps.** Toggles open the matching
   Android panel, because Android lets only the system flip them.
 - **Content inputs** for what only you know (to-do items, note text,

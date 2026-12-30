@@ -11,6 +11,8 @@ import '../../../core/platform/platform_actions.dart';
 import '../domain/widget_catalog.dart';
 import '../domain/widget_content.dart';
 import 'device_sources.dart';
+import 'faces/action_faces.dart'
+    show looksLikeAddress, searchEngineName, searchHint;
 import 'faces/face_shared.dart';
 
 // What taps on the previews open.
@@ -164,20 +166,26 @@ Future<void> addExpenseDialog(
 }
 
 /// Searches the phone's apps and the web, then this app's widgets.
-void showPhoneSearch(BuildContext context) => unawaited(
+void showPhoneSearch(BuildContext context, ContentMap settings) => unawaited(
   showModalBottomSheet<void>(
     context: aboveTabs(context),
     isScrollControlled: true,
     showDragHandle: true,
     builder: (sheet) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
-      child: _PhoneSearch(onOpenWidget: (id) => context.push('/editor/$id')),
+      child: _PhoneSearch(
+        settings: settings,
+        onOpenWidget: (id) => context.push('/editor/$id'),
+      ),
     ),
   ),
 );
 
 class _PhoneSearch extends ConsumerStatefulWidget {
-  const _PhoneSearch({required this.onOpenWidget});
+  const _PhoneSearch({required this.settings, required this.onOpenWidget});
+
+  /// The Search Bar's engine and browser.
+  final ContentMap settings;
   final void Function(String id) onOpenWidget;
 
   @override
@@ -186,6 +194,17 @@ class _PhoneSearch extends ConsumerStatefulWidget {
 
 class _PhoneSearchState extends ConsumerState<_PhoneSearch> {
   String query = '';
+
+  void _web() {
+    Navigator.pop(context);
+    unawaited(
+      DeviceDataBridge.webSearch(
+        query,
+        engine: cStr(widget.settings, 'engine', 'google'),
+        browser: cStr(widget.settings, 'browser'),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -222,21 +241,27 @@ class _PhoneSearchState extends ConsumerState<_PhoneSearch> {
               child: TextField(
                 autofocus: true,
                 textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Search apps and the web',
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: '${searchHint(widget.settings)} or your apps',
                 ),
                 onChanged: (text) => setState(() => query = text.trim()),
+                onSubmitted: (_) {
+                  if (query.isNotEmpty && DeviceDataBridge.isAndroid) _web();
+                },
               ),
             ),
             if (query.isNotEmpty && DeviceDataBridge.isAndroid)
               ListTile(
-                leading: const Icon(Icons.public),
-                title: Text('Search the web for “$query”'),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(DeviceDataBridge.webSearch(query));
-                },
+                leading: Icon(
+                  looksLikeAddress(query) ? Icons.open_in_new : Icons.public,
+                ),
+                title: Text(
+                  looksLikeAddress(query)
+                      ? 'Open $query'
+                      : 'Search ${searchEngineName(widget.settings)} for “$query”',
+                ),
+                onTap: _web,
               ),
             if (apps.isNotEmpty) section('Apps'),
             for (final app in apps.take(12))

@@ -107,6 +107,8 @@ Future<ui.Image> _draw(WidgetTester tester, String id, String size) async {
       overrides: [
         deviceInfoServiceProvider.overrideWithValue(_Phone()),
         deviceStepsProvider.overrideWith((ref) async => 6240),
+        // Like the native pictures: the phone can listen.
+        canVoiceSearchProvider.overrideWith((ref) async => true),
         deviceMediaProvider.overrideWith(
           (ref) async => const DeviceMediaState(
             hasAccess: true,

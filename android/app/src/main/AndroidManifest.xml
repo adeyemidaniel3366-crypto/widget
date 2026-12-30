@@ -38,6 +38,15 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- The Search Bar's box. Exported so the emulator check can open it. -->
+        <activity
+            android:name=".SearchActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="com.example.widget.search"
+            android:theme="@style/SearchTheme"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
         <receiver
             android:name=".BatteryRingWidgetReceiver"
             android:exported="false"
@@ -413,5 +422,9 @@
         <intent>
             <action android:name="android.search.action.GLOBAL_SEARCH" />
         </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <package android:name="com.google.android.googlequicksearchbox" />
     </queries>
 </manifest>

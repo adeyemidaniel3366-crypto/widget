@@ -48,6 +48,20 @@ class InstalledApp {
   final String packageName;
 }
 
+/// A web browser on the phone, or the Google app.
+class WebBrowser {
+  const WebBrowser({
+    required this.label,
+    required this.packageName,
+    this.isDefault = false,
+  });
+  final String label;
+  final String packageName;
+
+  /// The one Android opens links in.
+  final bool isDefault;
+}
+
 class DeviceCalendarEvent {
   const DeviceCalendarEvent({
     required this.title,
@@ -189,9 +203,41 @@ class DeviceDataBridge {
     );
   }
 
-  static Future<bool> webSearch(String query) async =>
-      await _call<bool>(_actionsChannel, 'webSearch', {'query': query}) ??
+  /// Searches [engine] in [browser] (empty: the default browser), as the
+  /// Search Bar on the home screen does.
+  static Future<bool> webSearch(
+    String query, {
+    String engine = 'google',
+    String browser = '',
+  }) async =>
+      await _call<bool>(_actionsChannel, 'webSearch', {
+        'query': query,
+        'engine': engine,
+        'browser': browser,
+      }) ??
       false;
+
+  /// Opens the Search Bar's box, listening.
+  static Future<bool> openVoiceSearch() async =>
+      await _call<bool>(_actionsChannel, 'openVoiceSearch') ?? false;
+
+  /// The phone's browsers, its default first, then the Google app.
+  static Future<List<WebBrowser>> getBrowsers() async => [
+    for (final item in await _data<List<Object?>>('getBrowsers') ?? const [])
+      if (item is Map &&
+          item['label'] is String &&
+          item['packageName'] is String)
+        WebBrowser(
+          label: item['label'] as String,
+          packageName: item['packageName'] as String,
+          isDefault: item['default'] == true,
+        ),
+  ];
+
+  /// Whether the phone can turn speech into a search. True off Android,
+  /// so the web preview shows the whole design.
+  static Future<bool> canVoiceSearch() async =>
+      !isAndroid || (await _data<bool>('canVoiceSearch') ?? false);
 
   static Future<bool> openMusicApp() async =>
       await _call<bool>(_actionsChannel, 'openMusicApp') ?? false;

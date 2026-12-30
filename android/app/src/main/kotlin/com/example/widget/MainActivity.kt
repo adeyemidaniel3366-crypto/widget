@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.app.SearchManager
 import android.app.WallpaperManager
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -183,7 +182,24 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "webSearch" ->
-                        result.success(webSearch(call.argument<String>("query").orEmpty()))
+                        result.success(
+                            runSearch(
+                                call.argument<String>("query").orEmpty(),
+                                call.argument<String>("engine").orEmpty(),
+                                call.argument<String>("browser").orEmpty(),
+                            ),
+                        )
+                    "openVoiceSearch" -> result.success(
+                        try {
+                            startActivity(
+                                Intent(this, SearchActivity::class.java)
+                                    .setAction(SearchActivity.ACTION_VOICE),
+                            )
+                            true
+                        } catch (_: Exception) {
+                            false
+                        },
+                    )
                     "openMusicApp" -> result.success(openMusicApp())
                     "openAppSettings" -> result.success(
                         launchUriIntent(
@@ -217,6 +233,8 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getInstalledApps" -> inBackground(result) { installedApps() }
                     "getDefaultApps" -> inBackground(result) { defaultApps() }
+                    "getBrowsers" -> inBackground(result) { browsers() }
+                    "canVoiceSearch" -> result.success(canListen())
                     "getAppIcon" -> {
                         val pkg = call.argument<String>("packageName").orEmpty()
                         inBackground(result) { appIcon(pkg) }
@@ -442,22 +460,6 @@ class MainActivity : FlutterActivity() {
         }
     } catch (_: Exception) {
         null
-    }
-
-    private fun webSearch(query: String): Boolean {
-        val q = query.trim()
-        if (q.isEmpty()) return false
-        return try {
-            startActivity(
-                Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q),
-            )
-            true
-        } catch (_: Exception) {
-            launchUriIntent(
-                Intent.ACTION_VIEW,
-                "https://www.google.com/search?q=${Uri.encode(q)}",
-            )
-        }
     }
 
     private fun openMusicApp(): Boolean = try {

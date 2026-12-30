@@ -30,7 +30,6 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.TextAlign
 import android.app.AlarmManager
 import android.app.PendingIntent
-import android.app.SearchManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
@@ -676,19 +675,33 @@ class SearchBarWidget : CatalogWidget("search_bar") {
 
     @Composable
     override fun Body(f: Face) {
-        val hint = f.content.optString("hint").trim()
-        val search = Intent(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
-            .takeIf { it.resolveActivity(f.context.packageManager) != null }
-            ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))
+        val settings = SearchSettings.from(f.config)
+        // Different actions, so Android keeps the two taps apart.
+        fun box(action: String) = Intent(f.context, SearchActivity::class.java).setAction(action)
         Row(
             GlanceModifier.fillMaxWidth().height(48.dp).cornerRadius(24.dp)
-                .background(f.palette.tint).clickable(open(search)).padding(horizontal = 16.dp),
+                .background(f.palette.tint).clickable(open(box(SearchActivity.ACTION_TYPE)))
+                .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Glyph(R.drawable.ic_w_search, f.accent, 24, "Search")
             Spacer(GlanceModifier.width(12.dp))
-            val shown = if (hint.isEmpty() || hint == "Search widgets…") "Search" else hint
-            Line(shown, f.palette.muted, 15, weight = FontWeight.Medium)
+            Line(
+                settings.shownHint,
+                f.palette.muted,
+                15,
+                modifier = GlanceModifier.defaultWeight(),
+                weight = FontWeight.Medium,
+            )
+            if (settings.mic && f.context.canListen()) {
+                Box(
+                    GlanceModifier.size(40.dp).cornerRadius(20.dp)
+                        .clickable(open(box(SearchActivity.ACTION_VOICE))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Glyph(R.drawable.ic_w_mic, f.accent, 24, "Voice search")
+                }
+            }
         }
     }
 }

@@ -466,7 +466,14 @@ class _FaceHostState extends ConsumerState<_FaceHost>
       ),
       'search_bar' => searchBarFace(
         f,
-        onSearch: () => showPhoneSearch(context),
+        onSearch: () => showPhoneSearch(context, f.content),
+        onVoice:
+            cBool(f.content, 'mic', true) &&
+                (ref.watch(canVoiceSearchProvider).value ?? false)
+            ? () => DeviceDataBridge.isAndroid
+                  ? unawaited(DeviceDataBridge.openVoiceSearch())
+                  : showPhoneSearch(context, f.content)
+            : null,
       ),
       'photo_slideshow' => photoSlideshowFace(
         f,
