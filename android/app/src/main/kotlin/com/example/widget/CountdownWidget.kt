@@ -12,6 +12,7 @@ import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
@@ -26,6 +27,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
@@ -94,6 +96,16 @@ class CountdownWidget : GlanceAppWidget() {
         }
 
         val daysLeft = ChronoUnit.DAYS.between(today, target).coerceAtLeast(0)
+        // How much of the wait is over, when there is a start date.
+        val start = try {
+            LocalDate.parse(config.content.optString("start", "").take(10))
+        } catch (_: Exception) {
+            null
+        }
+        val progress = start?.takeIf { it.isBefore(target) }?.let {
+            val passed = ChronoUnit.DAYS.between(it, today) / ChronoUnit.DAYS.between(it, target).toFloat()
+            passed.coerceIn(0.04f, 1f)
+        }
         val title = config.content.optString("title", "Countdown").ifBlank { "Countdown" }
         val size = LocalSize.current
         val wide = size.width > 180.dp
@@ -124,7 +136,7 @@ class CountdownWidget : GlanceAppWidget() {
                         ),
                     )
                     Text(
-                        if (daysLeft == 0L) "It's here!" else "days left",
+                        if (daysLeft == 0L) "It's here!" else if (daysLeft == 1L) "day left" else "days left",
                         style = TextStyle(color = palette.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium),
                     )
                     Spacer(GlanceModifier.height(6.dp))
@@ -133,36 +145,52 @@ class CountdownWidget : GlanceAppWidget() {
                         style = TextStyle(color = palette.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                         maxLines = 2,
                     )
+                    Progress(progress, palette)
                 }
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (daysLeft == 0L) "🎉" else "$daysLeft",
-                        style = TextStyle(
-                            color = ColorProvider(day = palette.accent, night = palette.accent),
-                            fontSize = 44.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                    )
-                    Spacer(GlanceModifier.width(16.dp))
-                    Column {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (daysLeft == 0L) "It's here!" else "$daysLeft days to go",
-                            style = TextStyle(color = palette.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold),
-                            maxLines = 1,
+                            if (daysLeft == 0L) "🎉" else "$daysLeft",
+                            style = TextStyle(
+                                color = ColorProvider(day = palette.accent, night = palette.accent),
+                                fontSize = 44.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
                         )
-                        Text(
-                            title,
-                            style = TextStyle(color = palette.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                            maxLines = 1,
-                        )
-                        Text(
-                            target.toString(),
-                            style = TextStyle(color = palette.muted, fontSize = 11.sp),
-                        )
+                        Spacer(GlanceModifier.width(16.dp))
+                        Column {
+                            Text(
+                                if (daysLeft == 0L) "It's here!" else if (daysLeft == 1L) "1 day to go" else "$daysLeft days to go",
+                                style = TextStyle(color = palette.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                            )
+                            Text(
+                                title,
+                                style = TextStyle(color = palette.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                                maxLines = 1,
+                            )
+                            Text(
+                                target.toString(),
+                                style = TextStyle(color = palette.muted, fontSize = 11.sp),
+                            )
+                        }
                     }
+                    Progress(progress, palette)
                 }
             }
         }
+    }
+
+    @Composable
+    private fun Progress(fraction: Float?, palette: GlancePalette) {
+        if (fraction == null) return
+        Spacer(GlanceModifier.height(10.dp))
+        LinearProgressIndicator(
+            progress = fraction,
+            modifier = GlanceModifier.fillMaxWidth().height(8.dp).cornerRadius(4.dp),
+            color = ColorProvider(day = palette.accent, night = palette.accent),
+            backgroundColor = palette.tint,
+        )
     }
 }

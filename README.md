@@ -11,8 +11,9 @@ functional widget designs and a Pixabay wallpaper section, built with
 ## Features
 
 - **25 functional widget faces** — live and interactive in the gallery,
-  editor and My Widgets (tick tasks, flip Quick Toggles dashboard
-  tiles, check in habits, run the Pomodoro, rotate the slideshow…).
+  editor and My Widgets (tick tasks, check in habits, run the
+  Pomodoro, rotate the slideshow…). They look the same in the app as on
+  the home screen; `test/preview_match_test.dart` compares the two.
 - **Filled in by the phone, not typed:** steps, the song playing in any
   app, calendar events, local weather, sun times, battery, storage,
   connection toggles, installed apps, contacts and gallery photos. Each
@@ -150,8 +151,8 @@ android/.../CatalogWidget.kt   shared base of the native Glance widgets
 Home-screen widgets are native Kotlin/Jetpack Glance surfaces; Flutter
 renders gallery/editor previews and mirrors each widget's config to the
 native side as a JSON snapshot via `home_widget` SharedPreferences.
-Widgets cannot backdrop-blur, so Translucent mode is simulated on the
-home screen with a tinted translucent fill, border and scrim.
+Widgets cannot blur what is behind them, so Translucent on the home
+screen is a see-through dark fill.
 
 ## Widgets
 

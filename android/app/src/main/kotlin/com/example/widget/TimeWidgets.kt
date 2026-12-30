@@ -249,7 +249,7 @@ class TodayGlanceWidget : CatalogWidget("today_glance") {
             Line("Next event", f.palette.muted, 12)
             Line(
                 when {
-                    events == null -> "Open the app to connect your calendar"
+                    events == null -> "Tap to connect your calendar"
                     event == null -> "Nothing coming up"
                     else -> event.title
                 },
@@ -269,7 +269,7 @@ class AgendaWidget : CatalogWidget("agenda") {
     override fun Body(f: Face) {
         val events = Event.upcoming(f.context)
         if (events == null) {
-            Prompt(f, R.drawable.ic_w_event, "Your agenda", "Open the app to connect your calendar.")
+            Prompt(f, R.drawable.ic_w_event, "Your agenda", "Tap to connect your calendar.")
             return
         }
         if (events.isEmpty()) {
@@ -317,7 +317,7 @@ class MonthCalendarWidget : CatalogWidget("month_calendar") {
                         val events = Event.upcoming(f.context)
                         when {
                             events == null ->
-                                Line("Open the app to connect your calendar", f.palette.muted, 12, maxLines = 2)
+                                Line("Tap to connect your calendar", f.palette.muted, 12, maxLines = 2)
                             events.isEmpty() -> Line("Nothing coming up", f.palette.muted, 13)
                             else -> for (event in events.take(2)) EventRow(f, event)
                         }
@@ -400,7 +400,7 @@ class WeatherNowWidgetReceiver : CatalogWidgetReceiver<WeatherNowWidget>(Weather
 private fun NoPlace(f: Face, place: String, title: String) = if (
     place.isEmpty() && f.prefs.getString("home_place", null) == null
 ) {
-    Prompt(f, R.drawable.ic_w_location_on, title, "Open the app to use your location or pick a city.")
+    Prompt(f, R.drawable.ic_w_location_on, title, "Tap to use your location or pick a city.")
 } else {
     Prompt(f, R.drawable.ic_w_cloud, "No forecast yet", "It appears here once the phone is online.")
 }

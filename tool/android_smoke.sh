@@ -58,6 +58,7 @@ for n in ET.parse('smoke/ui.xml').iter('node'):
 # Flutter publishes its labels to the accessibility tree, which
 # uiautomator can read; tap the middle of the first match.
 # With a second argument, a label that only starts like that will do.
+# "EditText" finds a text field: its hint is not in the dump.
 tap() {
   local xy=""
   for _ in 1 2 3 4 5; do
@@ -72,7 +73,7 @@ except Exception:
     sys.exit()
 for n in nodes:
     label = n.get('content-desc') or n.get('text') or n.get('hint') or ''
-    if label == want or label.startswith((want + '\n', want + '. ')) or (
+    if n.get('class', '').endswith('.' + want) or label == want or label.startswith((want + '\n', want + '. ')) or (
             len(sys.argv) > 2 and label.startswith(want)):
         a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
         print((a + c) // 2, (b + d) // 2)
@@ -130,7 +131,7 @@ sleep 2
 front() { dev shell dumpsys activity activities | grep -m1 -i "topResumedActivity"; }
 wallpaper_id() { dev shell dumpsys wallpaper | tr -d '\r' | grep -o "id=[0-9]*" | head -1; }
 tap "Photos"
-tap "Search photos" prefix
+tap "EditText"
 dev shell input text "typewriter%santique"
 dev shell input keyevent KEYCODE_ENTER
 sleep 8

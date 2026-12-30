@@ -154,7 +154,7 @@ class HabitStreakWidget : GlanceAppWidget() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "$streak day streak",
+                        if (streak == 0) "Start today" else "$streak day streak",
                         style = TextStyle(
                             color = palette.fg,
                             fontSize = 18.sp,

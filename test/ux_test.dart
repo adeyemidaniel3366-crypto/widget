@@ -293,7 +293,7 @@ void main() {
       final fills = [?box.color, ...?box.gradient?.colors];
       expect(fills, isNotEmpty);
       expect(fills.every((c) => c.a == 0), isTrue, reason: mode.name);
-      expect((box.border! as Border).top.color.a, 0, reason: mode.name);
+      expect(box.border, isNull, reason: mode.name);
     }
   });
 }

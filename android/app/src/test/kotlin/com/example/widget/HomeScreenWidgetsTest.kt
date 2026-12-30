@@ -30,6 +30,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Environment
 import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.Settings
@@ -61,6 +62,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowContentResolver
+import org.robolectric.shadows.ShadowStatFs
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -170,6 +172,8 @@ class HomeScreenWidgetsTest {
         fillCalendar()
         playMusic()
         installApps()
+        // 64 GB, 42 of them free, in blocks of 4 KB.
+        ShadowStatFs.registerStats(Environment.getDataDirectory(), 15_625_000, 10_253_906, 10_253_906)
         context.sendStickyBroadcast(
             Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, 78)
                 .putExtra(BatteryManager.EXTRA_SCALE, 100)
@@ -350,7 +354,7 @@ class HomeScreenWidgetsTest {
         save(
             "countdown",
             JSONObject().put("title", "Trip to Accra")
-                .put("start", LocalDate.now().toString() + "T00:00:00.000")
+                .put("start", LocalDate.now().minusDays(24).toString() + "T00:00:00.000")
                 .put("target", LocalDate.now().plusDays(36).toString() + "T00:00:00.000"),
         )
     }
@@ -449,10 +453,10 @@ class HomeScreenWidgetsTest {
     @Test
     fun widgetsWithoutDataSayWhatToDo() {
         prefs.edit().clear().commit()
-        assertTrue(words(WeatherNowWidget()).contains("Open the app to use your location"))
+        assertTrue(words(WeatherNowWidget()).contains("Tap to use your location"))
         assertTrue(words(AgendaWidget()).contains("connect your calendar"))
         assertTrue(words(FavouriteContactsWidget()).contains("choose them"))
-        assertTrue(words(NowPlayingWidget()).contains("Open the app to connect it"))
+        assertTrue(words(NowPlayingWidget()).contains("Tap to connect it"))
         // The rest work from the start, before the app was ever opened.
         for (id in listOf("stacked_clock", "world_clock", "pomodoro", "water_tracker", "year_progress")) {
             assertTrue(id, texts(draw(widgets.getValue(id), sizes.getValue("4x2"))).isNotEmpty())
@@ -468,6 +472,22 @@ class HomeScreenWidgetsTest {
         assertTrue(words(WeatherNowWidget()).contains("29°"))
         save("weather_now", JSONObject().put("unit", "F"))
         assertTrue(words(WeatherNowWidget()).contains("85°"))
+    }
+
+    @Test
+    fun editorChoicesReachTheHomeScreen() {
+        save("pinned_note", JSONObject().put("body", "Hi").put("paper", "slate").put("textSize", "large"))
+        shoot("note_slate", draw(PinnedNoteWidget(), sizes.getValue("2x2")))
+        val body = texts(draw(PinnedNoteWidget(), sizes.getValue("2x2"))).last()
+        assertEquals(20f, body.textSize / density, 0.5f)
+        save("daily_quote", JSONObject().put("quote", "Hi").put("style", "mono"))
+        shoot("quote_mono", draw(DailyQuoteWidget(), sizes.getValue("4x2")))
+        assertTrue(words(QuickTogglesWidget(), "4x2").contains("Storage free"))
+        assertTrue(words(QuickTogglesWidget()).contains("Chip"))
+        save("expense_snapshot", JSONObject())
+        assertTrue(words(ExpenseSnapshotWidget()).contains("Tap to log what you spend"))
+        save("habit_streak", JSONObject())
+        assertTrue(words(HabitStreakWidget()).contains("Start today"))
     }
 
     @Test

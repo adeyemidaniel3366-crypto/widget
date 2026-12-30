@@ -10,9 +10,8 @@ import '../../../core/platform/device_data.dart';
 import '../domain/widget_content.dart';
 import 'device_pickers.dart';
 import 'device_sources.dart';
-import 'faces/face_shared.dart' show PhotoBox;
-import 'faces/media_faces.dart' show slideshowPhotos;
-import 'faces/system_faces.dart' show savedShortcuts;
+import 'faces/action_faces.dart' show savedShortcuts, slideshowPhotos;
+import 'faces/face_shared.dart' show photoImage;
 import 'widget_faces.dart';
 
 /// The editor's "Content" section: the inputs each widget needs for
@@ -176,9 +175,8 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
       'countdown' => [_countdownEditor()],
       'quick_toggles' => [
         const _Note(
-          'Tiles show whether Wi-Fi, mobile data, Bluetooth and location are '
-          'on. Android only lets its own settings change them, so tapping a '
-          'tile opens the right settings page.',
+          'The torch switches on right from the widget. Android only lets its '
+          'own settings change the rest, so those open the right settings page.',
         ),
         _deviceSection(),
       ],
@@ -439,10 +437,9 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
     child: Stack(
       children: [
         Positioned.fill(
-          child: PhotoBox(
-            url: url,
-            caption: '',
-            gradient: const [Color(0xFF3A3834), Color(0xFF5C5348)],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: photoImage(url),
           ),
         ),
         Positioned(
@@ -995,17 +992,9 @@ class _ContentEditorState extends ConsumerState<ContentEditor> {
           cStr(c, 'shape', 'rounded'),
           (v) => set('shape', v),
         ),
-        const SizedBox(height: 12),
-        _slider(
-          'Slide interval',
-          cNum(c, 'interval', 4),
-          2,
-          30,
-          (v) => set('interval', v.round()),
-          suffix: 's',
-        ),
         const _Note(
-          'Up to $kMaxSlides photos. Tap the widget to skip to the next one.',
+          'Up to $kMaxSlides photos. The widget changes photo every half hour; '
+          'tap it for the next one.',
         ),
       ],
     );

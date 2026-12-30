@@ -12,7 +12,7 @@ import 'package:widget/features/widgets/domain/widget_catalog.dart';
 import 'package:widget/features/widgets/domain/widget_config.dart';
 import 'package:widget/features/widgets/domain/widget_content.dart';
 import 'package:widget/features/widgets/presentation/content_editor.dart';
-import 'package:widget/features/widgets/presentation/faces/glance_faces.dart';
+import 'package:widget/features/widgets/presentation/faces/time_faces.dart';
 import 'package:widget/features/widgets/presentation/widget_preview.dart';
 
 const _data = MethodChannel('material0/device_data');
@@ -98,7 +98,7 @@ void main() {
       'requestActivityPermission': true,
     });
     await _face(tester, 'steps_activity');
-    await tester.tap(find.text('Connect'));
+    await tester.tap(find.text('Your steps today'));
     await _settle(tester);
     expect(calls.map((c) => c.method), contains('requestActivityPermission'));
     await tester.pumpWidget(const SizedBox());
@@ -125,8 +125,8 @@ void main() {
     for (final size in const ['2x2', '4x2', '4x4']) {
       await _face(tester, 'now_playing', size: size);
       expect(find.text('Real Song'), findsOneWidget);
-      // The cover, and the same cover blurred behind the card.
-      expect(find.byType(Image), findsNWidgets(2));
+      // Small widgets only have room for the words, as on Android.
+      expect(find.byType(Image), size == '2x2' ? findsNothing : findsOneWidget);
       expect(tester.takeException(), isNull, reason: size);
       if (size != '4x4') await tester.pumpWidget(const SizedBox());
     }
@@ -156,7 +156,7 @@ void main() {
         'tracks': ['Golden Hour|Kofi|3:30'],
       },
     );
-    expect(find.text('Connect'), findsOneWidget);
+    expect(find.text('Tap to connect it.'), findsOneWidget);
     expect(find.textContaining('Golden Hour'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
@@ -195,8 +195,9 @@ void main() {
       'webSearch': true,
     });
     await _face(tester, 'search_bar');
+    await tester.tap(find.text('Search'));
+    await _settle(tester);
     await tester.enterText(find.byType(TextField), 'cam');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
     await _settle(tester);
     expect(find.text('Camera'), findsOneWidget);
     expect(find.text('Mail'), findsNothing);
@@ -225,11 +226,14 @@ void main() {
     });
     ContentMap? saved;
     await _face(tester, 'photo_slideshow', onChanged: (c) => saved = c);
-    await tester.tap(find.text('Choose photos'));
+    await tester.tap(find.text('Choose a photo'));
     await _settle(tester);
     expect(saved!['urls'], ['/data/a.jpg', '/data/b.jpg']);
     expect((calls.last.arguments as Map)['max'], greaterThan(1));
-    expect(find.text('1 of 2'), findsOneWidget);
+    // A tap shows the next one, as on the home screen.
+    await tester.tap(find.byType(WidgetPreview));
+    await tester.pump();
+    expect(saved!['index'], 1);
     await tester.pumpWidget(const SizedBox());
   });
 

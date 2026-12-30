@@ -86,7 +86,7 @@ class BatteryRingWidgetReceiver : HomeWidgetGlanceWidgetReceiver<BatteryRingWidg
     }
 }
 
-private data class BatteryReading(
+internal data class BatteryReading(
     val level: Int?,
     val charging: Boolean,
     val full: Boolean,
@@ -112,7 +112,7 @@ private data class BatteryReading(
         }
 }
 
-private fun readBattery(context: Context): BatteryReading {
+internal fun readBattery(context: Context): BatteryReading {
     val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
     val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1

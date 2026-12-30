@@ -91,7 +91,7 @@ void main() {
       for (final w in kWidgetCatalog) {
         expect(w.sizes, isNotEmpty);
         expect(
-          w.sizes.every((s) => ['2x2', '4x2', '4x4'].contains(s)),
+          w.sizes.every((s) => ['2x2', '4x2', '4x4', '4x1'].contains(s)),
           isTrue,
           reason: w.id,
         );
@@ -393,6 +393,9 @@ void main() {
       final p = countdownProgress(start, target, now);
       expect(p, greaterThan(0.4));
       expect(p, lessThan(0.6));
+      // No start date, no bar.
+      expect(countdownProgress(null, target, now), isNull);
+      expect(countdownProgress(target, target, now), isNull);
     });
 
     test('multi-instance WidgetConfig preserves instanceId and label', () {
