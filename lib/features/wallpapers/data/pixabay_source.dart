@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../../core/storage/app_storage.dart';
 import '../domain/wallpaper.dart';
@@ -60,6 +61,9 @@ class PixabaySource implements WallpaperSource {
   }
 
   static String _describe(DioException e) => switch (e.response) {
+    // Browsers hide Pixabay's error replies, so a bad key looks the same.
+    null when kIsWeb =>
+      'Could not load from Pixabay. Check your key and your connection.',
     null => 'Could not reach Pixabay. Check your connection and try again.',
     // Pixabay answers 400 both for a bad key and a bad parameter, with
     // the reason as plain text.
@@ -167,7 +171,7 @@ class PixabaySource implements WallpaperSource {
       );
 }
 
-/// Pixabay category values (it rejects any other) and their labels.
+/// Categories from the Pixabay API documentation, and their labels.
 const Map<String, String> kWallpaperCategories = {
   'backgrounds': 'Backgrounds',
   'nature': 'Nature',
