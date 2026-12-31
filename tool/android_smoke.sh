@@ -329,45 +329,6 @@ tap_placed_widget() {
   return 1
 }
 
-# Like sweep_to_label but logs what each page shows (for the placed
-# Wide widget, whose face texts depend on what the app pinned).
-# Diagnostics go to stderr so they reach the job log as annotations.
-sweep_report() {
-  local xy="" i
-  for i in 1 2 3 4 5 6 7 8 9 10; do
-    xy=$(where "Wide widget" prefix)
-    python3 - <<'PY' >&2
-import re, xml.etree.ElementTree as ET
-try:
-    nodes = list(ET.parse('smoke/ui.xml').iter('node'))
-except Exception:
-    print('::warning::SMOKE-DIAG unparseable dump')
-    raise SystemExit
-texts = []
-big = None
-for n in nodes:
-    label = n.get('content-desc') or n.get('text') or ''
-    if label:
-        texts.append(label)
-    if n.get('clickable') == 'true':
-        a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds') or '0,0,0,0'))
-        area = (c - a) * (d - b)
-        if big is None or area > big[0]:
-            big = (area, (a, b, c, d), label[:40])
-print(f"::warning::SMOKE-DIAG texts={texts[:12]}")
-print(f"::warning::SMOKE-DIAG biggest_clickable={big}")
-PY
-    echo "::warning::SMOKE-DIAG step=$i xy=[$xy] md5=$(md5sum smoke/ui.xml 2>/dev/null | cut -d' ' -f1) front=[$(front)]" >&2
-    [ -n "$xy" ] && { echo "$xy"; return 0; }
-    if [ "$i" -lt 5 ]; then
-      dev shell input swipe 900 1200 300 1200 300
-    else
-      dev shell input swipe 300 1200 900 1200 300
-    fi
-    sleep 2
-  done
-  return 1
-}
 
 sweep_to_label() {
   local xy="" i
@@ -505,7 +466,6 @@ for _ in 1 2 3 4 5 6; do
   dev shell input keyevent KEYCODE_HOME
   sleep 2
 done
-echo "::warning::SMOKE-DIAG after-home front=[$(front)]"
 shot 10-home-screen
 [ "$(placed Wide)" -ge 1 ] || fail "the widget did not land on the home screen"
 [ -z "$(where "Tap to choose a widget")" ] || fail "the widget added by the app is blank"
@@ -514,7 +474,6 @@ shot 10-home-screen
 # (force-stop, not kill: kill leaves a foreground process alone.)
 dev shell am force-stop "$pkg"
 sleep 2
-echo "::warning::SMOKE-DIAG after-force-stop front=[$(front)] pidof=[$(dev shell pidof "$pkg")]"
 on_screen
 echo "app running: $(dev shell pidof "$pkg")"
 tap_placed_widget || fail "could not tap the placed widget open"
