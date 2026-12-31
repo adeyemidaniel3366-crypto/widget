@@ -59,9 +59,25 @@ for n in ET.parse('smoke/ui.xml').iter('node'):
 # uiautomator can read; tap the middle of the first match.
 # With a second argument, a label that only starts like that will do.
 # "EditText" finds a text field: its hint is not in the dump.
+# Dump the accessibility tree to smoke/ui.xml. A failed dump leaves
+# an older file on the device, so delete first and retry: acting on
+# a stale tree means searching a screen that is no longer showing.
+dump_ui() {
+  local tries=0
+  while [ $tries -lt 3 ]; do
+    tries=$((tries + 1))
+    dev shell rm -f /sdcard/ui.xml
+    rm -f smoke/ui.xml
+    timeout 90 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
+    [ -s smoke/ui.xml ] && return 0
+    sleep 2
+  done
+  return 1
+}
+
 where() {
-  dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
+  dump_ui
   python3 - "$@" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 want = sys.argv[1]
@@ -101,8 +117,7 @@ tap() {
 tap_pkg() {
   local xy=""
   for _ in 1 2 3 4 5; do
-    dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-    dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
+    dump_ui
     xy=$(python3 - "$1" "$2" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 want, want_pkg = sys.argv[1], sys.argv[2]
