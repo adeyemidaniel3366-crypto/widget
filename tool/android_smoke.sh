@@ -73,6 +73,10 @@ dump_ui() {
     [ -s smoke/ui.xml ] && return 0
     sleep 2
   done
+  if [ -z "$dump_ui_reported" ]; then
+    dump_ui_reported=1
+    echo "::warning::SMOKE-DIAG dump gave up: $(timeout 20 adb shell uiautomator dump /sdcard/ui.xml 2>&1 | head -2 | tr '\n' ' ')" >&2
+  fi
   return 1
 }
 
