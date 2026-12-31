@@ -282,7 +282,7 @@ for n in nodes:
 print(f"::warning::SMOKE-DIAG texts={texts[:12]}")
 print(f"::warning::SMOKE-DIAG biggest_clickable={big}")
 PY
-    echo "::warning::SMOKE-DIAG step=$i xy=[$xy]" >&2
+    echo "::warning::SMOKE-DIAG step=$i xy=[$xy] md5=$(md5sum smoke/ui.xml 2>/dev/null | cut -d' ' -f1) front=[$(front)]" >&2
     [ -n "$xy" ] && { echo "$xy"; return 0; }
     if [ "$i" -lt 5 ]; then
       dev shell input swipe 900 1200 300 1200 300
@@ -430,6 +430,7 @@ for _ in 1 2 3 4 5 6; do
   dev shell input keyevent KEYCODE_HOME
   sleep 2
 done
+echo "::warning::SMOKE-DIAG after-home front=[$(front)]"
 shot 10-home-screen
 [ "$(placed Wide)" -ge 1 ] || fail "the widget did not land on the home screen"
 [ -z "$(where "Tap to choose a widget")" ] || fail "the widget added by the app is blank"
@@ -438,6 +439,7 @@ shot 10-home-screen
 # (force-stop, not kill: kill leaves a foreground process alone.)
 dev shell am force-stop "$pkg"
 sleep 2
+echo "::warning::SMOKE-DIAG after-force-stop front=[$(front)] pidof=[$(dev shell pidof "$pkg")]"
 on_screen
 echo "app running: $(dev shell pidof "$pkg")"
 xy=$(sweep_report)
