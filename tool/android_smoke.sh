@@ -259,14 +259,14 @@ on_screen() { echo "on screen: $(grep -o ' \(text\|content-desc\)="[^"]\+"' smok
 # Diagnostics go to stderr so they reach the job log as annotations.
 sweep_report() {
   local xy="" i
-  for i in 1 2 3 4 5 6 7 8; do
+  for i in 1 2 3 4 5 6 7 8 9 10; do
     xy=$(where "Wide widget" prefix)
     python3 - <<'PY' >&2
 import re, xml.etree.ElementTree as ET
 try:
     nodes = list(ET.parse('smoke/ui.xml').iter('node'))
 except Exception:
-    print('::error::SMOKE-DIAG unparseable dump')
+    print('::warning::SMOKE-DIAG unparseable dump')
     raise SystemExit
 texts = []
 big = None
@@ -279,12 +279,16 @@ for n in nodes:
         area = (c - a) * (d - b)
         if big is None or area > big[0]:
             big = (area, (a, b, c, d), label[:40])
-print(f"::error::SMOKE-DIAG texts={texts[:12]}")
-print(f"::error::SMOKE-DIAG biggest_clickable={big}")
+print(f"::warning::SMOKE-DIAG texts={texts[:12]}")
+print(f"::warning::SMOKE-DIAG biggest_clickable={big}")
 PY
-    echo "::error::SMOKE-DIAG step=$i xy=[$xy]" >&2
+    echo "::warning::SMOKE-DIAG step=$i xy=[$xy]" >&2
     [ -n "$xy" ] && { echo "$xy"; return 0; }
-    dev shell input swipe 900 1200 300 1200 300
+    if [ "$i" -lt 5 ]; then
+      dev shell input swipe 900 1200 300 1200 300
+    else
+      dev shell input swipe 300 1200 900 1200 300
+    fi
     sleep 2
   done
   return 1
@@ -419,12 +423,20 @@ if grep -q "Place it, then tap it to choose" smoke/ui.xml; then
 fi
 dev shell input keyevent KEYCODE_HOME
 sleep 8
+# The app opens the editor when its pin lands, and that can arrive
+# after the HOME press above: wait until the launcher is in front.
+for _ in 1 2 3 4 5 6; do
+  front | grep -q "$pkg" || break
+  dev shell input keyevent KEYCODE_HOME
+  sleep 2
+done
 shot 10-home-screen
 [ "$(placed Wide)" -ge 1 ] || fail "the widget did not land on the home screen"
 [ -z "$(where "Tap to choose a widget")" ] || fail "the widget added by the app is blank"
 
 # Tapping it with the app closed opens the one that was tapped.
-dev shell am kill "$pkg"
+# (force-stop, not kill: kill leaves a foreground process alone.)
+dev shell am force-stop "$pkg"
 sleep 2
 on_screen
 echo "app running: $(dev shell pidof "$pkg")"
