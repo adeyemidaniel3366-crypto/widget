@@ -223,9 +223,14 @@ void main() {
       'countdown',
       '4x2',
       content: {
-        'target': DateTime.now()
-            .add(const Duration(days: 1, hours: 2))
-            .toIso8601String(),
+        // Tomorrow at noon: the face counts calendar days, so a fixed
+        // +26h offset lands two dates out when the test runs late.
+        'target': DateTime(
+          DateTime.now().year,
+          DateTime.now().month,
+          DateTime.now().day + 1,
+          12,
+        ).toIso8601String(),
       },
     );
     expect(find.text('1 day to go'), findsOneWidget);

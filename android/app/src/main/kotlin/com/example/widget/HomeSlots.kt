@@ -33,6 +33,8 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.TextAlign
@@ -201,10 +203,18 @@ class SlotWidget(private val preview: String? = null) : GlanceAppWidget() {
             val prefs = currentState<HomeWidgetGlanceState>().preferences
             val shown = if (preview == null) Slots.shown(prefs, slot) else Slots.find(prefs, preview)
             val open = actionStartActivity(Slots.intent(here, slot, size, shown?.instance))
+            // Screen readers (and UI tests) know the slot by its size.
+            val label = here.getString(
+                when (size) {
+                    "2x2" -> R.string.slot_2x2
+                    "4x4" -> R.string.slot_4x4
+                    else -> R.string.slot_4x2
+                },
+            )
             if (shown == null) {
                 val look = WidgetBaseConfig.parse(prefs.getString(BLANK, null))
                 val f = Face(here, look, resolveGlancePalette(look, here), LocalSize.current, prefs, BLANK)
-                Card(f, GlanceModifier.fillMaxSize(), open, CatalogWidget.PADDING) { Blank(f, size) }
+                Card(f, GlanceModifier.fillMaxSize(), open, CatalogWidget.PADDING, label = label) { Blank(f, size) }
                 return@provideContent
             }
             val config = shown.config
@@ -214,12 +224,12 @@ class SlotWidget(private val preview: String? = null) : GlanceAppWidget() {
             val body = @Composable { shown.widget.Body(f) }
             val height = shown.widget.height
             if (height == null) {
-                Card(f, GlanceModifier.fillMaxSize(), open, shown.widget.padding, shown.widget.alignment, body)
+                Card(f, GlanceModifier.fillMaxSize(), open, shown.widget.padding, shown.widget.alignment, label, body)
             } else {
                 Box(GlanceModifier.fillMaxSize().clickable(open), contentAlignment = Alignment.Center) {
                     Card(
                         f, GlanceModifier.fillMaxWidth().height(height),
-                        open, shown.widget.padding, shown.widget.alignment, body,
+                        open, shown.widget.padding, shown.widget.alignment, label, body,
                     )
                 }
             }
@@ -233,12 +243,14 @@ class SlotWidget(private val preview: String? = null) : GlanceAppWidget() {
         onClick: Action,
         padding: androidx.compose.ui.unit.Dp,
         alignment: Alignment = Alignment.Center,
+        label: String,
         body: @Composable () -> Unit,
     ) = Box(
         modifier = modifier
             .background(f.palette.frame)
             .cornerRadius(f.config.cornerRadius.dp)
             .clickable(onClick)
+            .semantics { contentDescription = label }
             .padding(padding),
         contentAlignment = alignment,
         content = body,

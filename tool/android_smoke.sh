@@ -59,9 +59,30 @@ for n in ET.parse('smoke/ui.xml').iter('node'):
 # uiautomator can read; tap the middle of the first match.
 # With a second argument, a label that only starts like that will do.
 # "EditText" finds a text field: its hint is not in the dump.
+# Dump the accessibility tree to smoke/ui.xml. A failed dump leaves
+# an older file on the device, so delete first and retry: acting on
+# a stale tree means searching a screen that is no longer showing.
+dump_ui_reported=""
+dump_ui() {
+  local tries=0
+  while [ $tries -lt 3 ]; do
+    tries=$((tries + 1))
+    dev shell rm -f /sdcard/ui.xml
+    rm -f smoke/ui.xml
+    timeout 90 adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
+    [ -s smoke/ui.xml ] && return 0
+    sleep 2
+  done
+  if [ -z "$dump_ui_reported" ]; then
+    dump_ui_reported=1
+    echo "::warning::SMOKE-DIAG dump gave up: $(timeout 20 adb shell uiautomator dump /sdcard/ui.xml 2>&1 | head -2 | tr '\n' ' ')" >&2
+  fi
+  return 1
+}
+
 where() {
-  dev shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  dev pull /sdcard/ui.xml smoke/ui.xml > /dev/null 2>&1
+  dump_ui
   python3 - "$@" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 want = sys.argv[1]
@@ -93,6 +114,44 @@ tap() {
   dev shell input tap $xy
   sleep 3
   alive "tapping $1"
+}
+
+# Tap a label in a specific window package ("!" prefix = any other
+# package). The pin dialog and the app behind it share button
+# labels, so plain tap() can hit the wrong window's button.
+tap_pkg() {
+  local xy=""
+  for _ in 1 2 3 4 5; do
+    dump_ui
+    xy=$(python3 - "$1" "$2" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+want, want_pkg = sys.argv[1], sys.argv[2]
+try:
+    nodes = list(ET.parse('smoke/ui.xml').iter('node'))
+except Exception:
+    sys.exit()
+for n in nodes:
+    label = n.get('content-desc') or n.get('text') or n.get('hint') or ''
+    if label != want:
+        continue
+    pkg = n.get('package', '')
+    if want_pkg.startswith('!'):
+        if pkg == want_pkg[1:]:
+            continue
+    elif pkg != want_pkg:
+        continue
+    a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
+    print((a + c) // 2, (b + d) // 2)
+    break
+PY
+)
+    [ -n "$xy" ] && break
+    sleep 2
+  done
+  [ -n "$xy" ] || fail "could not find \"$1\" (package $2) on screen"
+  # shellcheck disable=SC2086
+  dev shell input tap $xy
+  sleep 3
 }
 
 scroll() {
@@ -137,12 +196,29 @@ tap "Photos"
 tap "EditText"
 dev shell input text "typewriter%santique"
 dev shell input keyevent KEYCODE_ENTER
-sleep 8
+sleep 12
 shot 6a-search
-tap "Wallpaper by" prefix
-sleep 5
-shot 6b-public-domain
-tap "Download"
+# The first result should be a public-domain photo whose page has a
+# plain "Download" button; if the tap lands elsewhere (or the
+# search was slow), back out and pick the first result again.
+dl_xy=""
+for _ in 1 2 3; do
+  tap "Wallpaper by" prefix
+  sleep 5
+  shot 6b-public-domain
+  dl_xy=$(where "Download")
+  [ -n "$dl_xy" ] && break
+  dev shell input keyevent KEYCODE_BACK
+  sleep 3
+done
+if [ -z "$dl_xy" ]; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml 2>/dev/null | tr '\n' ' ' | head -c 600)
+  fail "could not find \"Download\" on screen; visible: $visible"
+fi
+# shellcheck disable=SC2086
+dev shell input tap $dl_xy
+sleep 3
+alive "tapping Download"
 sleep 6
 saved=$(dev shell ls "/sdcard/Pictures/Material\ 0" | tr -d '\r')
 echo "saved: $saved"
@@ -211,6 +287,68 @@ placed() {
 }
 on_screen() { echo "on screen: $(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ')"; }
 
+# A widget dropped from the picker (or pinned by the app) can land on
+# a neighbouring home-screen page, and only the visible page reaches
+# the accessibility tree. Sweep both ways until the label shows up;
+# arguments are where()'s. Prints the coordinates when found.
+# Tap a placed widget open by probing: the accessibility tree can
+# stop answering after a pin followed by a force-stop, so tap a
+# grid on each home-screen page instead and keep the tap that
+# brings this app forward showing the editor ("Change widget").
+tap_placed_widget() {
+  local w="" h="" x="" y="" page="" poll=""
+  read -r w h <<< "$(dev shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')"
+  [ -n "$w" ] || { w=1080; h=2400; }
+  for page in 1 2 3; do
+    for y in $((h / 5)) $((h * 2 / 5)) $((h * 3 / 5)) $((h * 4 / 5)); do
+      for x in $((w / 4)) $((w / 2)) $((w * 3 / 4)); do
+        dev shell input tap "$x" "$y"
+        poll=""
+        for _ in 1 2 3; do
+          sleep 2
+          if front | grep -q "$pkg"; then poll=ours; break; fi
+        done
+        if [ "$poll" = ours ]; then
+          # Our app came forward: is it the widget's editor?
+          for _ in 1 2 3 4 5; do
+            [ -n "$(where "Change widget")" ] && return 0
+            sleep 2
+          done
+          echo "::warning::SMOKE-DIAG grid tap at $x,$y opened the app but no editor; resuming"
+          dev shell input keyevent KEYCODE_HOME
+          sleep 2
+          continue
+        fi
+        front | grep -qi launcher || dev shell input keyevent KEYCODE_HOME
+        sleep 1
+      done
+    done
+    dev shell input swipe $((w * 4 / 5)) $((h / 2)) $((w / 5)) $((h / 2)) 300
+    sleep 2
+  done
+  return 1
+}
+
+
+sweep_to_label() {
+  local xy="" i
+  xy=$(where "$@")
+  [ -n "$xy" ] && { echo "$xy"; return 0; }
+  for i in 1 2 3; do
+    dev shell input swipe 900 1200 300 1200 300
+    sleep 2
+    xy=$(where "$@")
+    if [ -n "$xy" ]; then echo "$xy"; return 0; fi
+  done
+  for i in 1 2 3 4 5 6; do
+    dev shell input swipe 300 1200 900 1200 300
+    sleep 2
+    xy=$(where "$@")
+    if [ -n "$xy" ]; then echo "$xy"; return 0; fi
+  done
+  return 1
+}
+
 # Drag the small one from the launcher's list. It arrives blank, and
 # tapping it asks what to show.
 dev shell input keyevent KEYCODE_HOME
@@ -221,19 +359,62 @@ tap "Widgets"
 sleep 3
 shot 8a-widget-list
 on_screen
-tap "Material 0" prefix
+# The picker lists apps alphabetically and only visible rows reach
+# the accessibility tree, so scroll until "Material 0" is well on
+# screen: a row peeking in at the bottom edge has its centre off
+# screen (the tap misses) and its widgets expand below the fold.
+screen_h=$(dev shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f2)
+[ -n "$screen_h" ] || screen_h=2400
+material_xy=""
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  material_xy=$(where "Material 0" prefix)
+  if [ -n "$material_xy" ]; then
+    read -r mx my <<< "$material_xy"
+    [ "$my" -lt $((screen_h * 2 / 3)) ] && break
+    material_xy=""
+  fi
+  dev shell input swipe 540 1600 540 900 300
+  sleep 2
+done
+if [ -z "$material_xy" ]; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
+  fail "could not find \"Material 0\" in the widget list; visible: $visible"
+fi
+# The list may still be flinging from the last swipe: let it settle
+# and take fresh coordinates before tapping.
+sleep 2
+fresh_xy=$(where "Material 0" prefix)
+[ -n "$fresh_xy" ] && material_xy=$fresh_xy
+# shellcheck disable=SC2086
+dev shell input tap $material_xy
 sleep 3
 shot 8b-three-sizes
 on_screen
-read -r x y <<< "$(where "Small widget" prefix)"
-[ -n "$x" ] || fail "the small widget is not in the list"
+x=""; y=""
+for _ in 1 2 3 4 5 6; do
+  read -r x y <<< "$(where "Small widget" prefix)"
+  [ -n "$x" ] && break
+  dev shell input swipe 540 1600 540 1000 300
+  sleep 2
+done
+if [ -z "$x" ]; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
+  fail "the small widget is not in the list; visible: $visible"
+fi
 dev shell input draganddrop "$x" $((y - 150)) 540 900 3000
 sleep 5
 shot 8c-blank-widget
 on_screen
 [ "$(placed Small)" -ge 1 ] || fail "the blank widget was not placed"
-tap "Tap to choose a widget"
+xy=$(sweep_to_label "Tap to choose a widget")
+if [ -z "$xy" ]; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
+  fail "could not find the blank widget on any page; visible: $visible"
+fi
+# shellcheck disable=SC2086
+dev shell input tap $xy
 sleep 4
+alive "tapping the blank widget"
 shot 8d-chooser
 where "Choose a widget" > /dev/null
 on_screen
@@ -254,9 +435,10 @@ dev shell am force-stop "$pkg"
 dev shell am start -W -n "$pkg/.MainActivity"
 sleep 8
 tap "Add"
-tap "Add to home screen"
+tap_pkg "Add to home screen" "$pkg"
 # The launcher answers with a dialog of its own, whose button has the
-# same name as the app's: wait until it is the one on screen.
+# same name as the app's: wait until it is the one on screen, then
+# confirm in that window (not the app's button behind it).
 for _ in 1 2 3 4 5 6; do
   where "Add to home screen" > /dev/null
   grep -q "launcher" smoke/ui.xml && break
@@ -264,27 +446,52 @@ for _ in 1 2 3 4 5 6; do
 done
 shot 9-pin-dialog
 on_screen
-tap "Add to home screen"
+tap_pkg "Add to home screen" "!$pkg"
+for _ in 1 2 3 4 5; do
+  where "Add to home screen" > /dev/null
+  grep -q "Place it, then tap it to choose" smoke/ui.xml || break
+  tap_pkg "Add to home screen" "!$pkg"
+done
+where "Add to home screen" > /dev/null
+if grep -q "Place it, then tap it to choose" smoke/ui.xml; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
+  fail "the pin dialog would not confirm; visible: $visible"
+fi
 dev shell input keyevent KEYCODE_HOME
 sleep 8
+# The app opens the editor when its pin lands, and that can arrive
+# after the HOME press above: wait until the launcher is in front.
+for _ in 1 2 3 4 5 6; do
+  front | grep -q "$pkg" || break
+  dev shell input keyevent KEYCODE_HOME
+  sleep 2
+done
 shot 10-home-screen
 [ "$(placed Wide)" -ge 1 ] || fail "the widget did not land on the home screen"
 [ -z "$(where "Tap to choose a widget")" ] || fail "the widget added by the app is blank"
 
 # Tapping it with the app closed opens the one that was tapped.
-dev shell am kill "$pkg"
+# (force-stop, not kill: kill leaves a foreground process alone.)
+dev shell am force-stop "$pkg"
 sleep 2
 on_screen
 echo "app running: $(dev shell pidof "$pkg")"
-xy=$(where "Wide widget" prefix)
-[ -n "$xy" ] || fail "the placed widget is not on screen"
-# shellcheck disable=SC2086
-dev shell input tap $xy
-sleep 12
+tap_placed_widget || fail "could not tap the placed widget open"
+sleep 6
 shot 11-tapped-widget
 on_screen
 alive "tapping the placed widget"
-[ -n "$(where "Change widget")" ] || fail "the tapped widget did not open"
+# Cold start after the kill: give the editor a while to appear.
+changed=""
+for _ in 1 2 3 4 5 6; do
+  changed=$(where "Change widget")
+  [ -n "$changed" ] && break
+  sleep 3
+done
+if [ -z "$changed" ]; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml | tr '\n' ' ' | head -c 600)
+  fail "the tapped widget did not open; visible: $visible"
+fi
 
 dev logcat -d > smoke/logcat.txt
 grep -q "FATAL EXCEPTION" smoke/logcat.txt && fail "a fatal exception was logged"
