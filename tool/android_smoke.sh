@@ -62,6 +62,7 @@ for n in ET.parse('smoke/ui.xml').iter('node'):
 # Dump the accessibility tree to smoke/ui.xml. A failed dump leaves
 # an older file on the device, so delete first and retry: acting on
 # a stale tree means searching a screen that is no longer showing.
+dump_ui_reported=""
 dump_ui() {
   local tries=0
   while [ $tries -lt 3 ]; do
@@ -273,6 +274,44 @@ on_screen() { echo "on screen: $(grep -o ' \(text\|content-desc\)="[^"]\+"' smok
 # a neighbouring home-screen page, and only the visible page reaches
 # the accessibility tree. Sweep both ways until the label shows up;
 # arguments are where()'s. Prints the coordinates when found.
+# Tap a placed widget open by probing: the accessibility tree can
+# stop answering after a pin followed by a force-stop, so tap a
+# grid on each home-screen page instead and keep the tap that
+# brings this app forward showing the editor ("Change widget").
+tap_placed_widget() {
+  local w="" h="" x="" y="" page="" poll=""
+  read -r w h <<< "$(dev shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')"
+  [ -n "$w" ] || { w=1080; h=2400; }
+  for page in 1 2 3; do
+    for y in $((h / 5)) $((h * 2 / 5)) $((h * 3 / 5)) $((h * 4 / 5)); do
+      for x in $((w / 4)) $((w / 2)) $((w * 3 / 4)); do
+        dev shell input tap "$x" "$y"
+        poll=""
+        for _ in 1 2 3; do
+          sleep 2
+          if front | grep -q "$pkg"; then poll=ours; break; fi
+        done
+        if [ "$poll" = ours ]; then
+          # Our app came forward: is it the widget's editor?
+          for _ in 1 2 3 4 5; do
+            [ -n "$(where "Change widget")" ] && return 0
+            sleep 2
+          done
+          echo "::warning::SMOKE-DIAG grid tap at $x,$y opened the app but no editor; resuming"
+          dev shell input keyevent KEYCODE_HOME
+          sleep 2
+          continue
+        fi
+        front | grep -qi launcher || dev shell input keyevent KEYCODE_HOME
+        sleep 1
+      done
+    done
+    dev shell input swipe $((w * 4 / 5)) $((h / 2)) $((w / 5)) $((h / 2)) 300
+    sleep 2
+  done
+  return 1
+}
+
 # Like sweep_to_label but logs what each page shows (for the placed
 # Wide widget, whose face texts depend on what the app pinned).
 # Diagnostics go to stderr so they reach the job log as annotations.
@@ -461,11 +500,8 @@ sleep 2
 echo "::warning::SMOKE-DIAG after-force-stop front=[$(front)] pidof=[$(dev shell pidof "$pkg")]"
 on_screen
 echo "app running: $(dev shell pidof "$pkg")"
-xy=$(sweep_report)
-[ -n "$xy" ] || fail "the placed widget is not on screen"
-# shellcheck disable=SC2086
-dev shell input tap $xy
-sleep 12
+tap_placed_widget || fail "could not tap the placed widget open"
+sleep 6
 shot 11-tapped-widget
 on_screen
 alive "tapping the placed widget"
