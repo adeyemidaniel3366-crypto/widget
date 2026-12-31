@@ -196,12 +196,29 @@ tap "Photos"
 tap "EditText"
 dev shell input text "typewriter%santique"
 dev shell input keyevent KEYCODE_ENTER
-sleep 8
+sleep 12
 shot 6a-search
-tap "Wallpaper by" prefix
-sleep 5
-shot 6b-public-domain
-tap "Download"
+# The first result should be a public-domain photo whose page has a
+# plain "Download" button; if the tap lands elsewhere (or the
+# search was slow), back out and pick the first result again.
+dl_xy=""
+for _ in 1 2 3; do
+  tap "Wallpaper by" prefix
+  sleep 5
+  shot 6b-public-domain
+  dl_xy=$(where "Download")
+  [ -n "$dl_xy" ] && break
+  dev shell input keyevent KEYCODE_BACK
+  sleep 3
+done
+if [ -z "$dl_xy" ]; then
+  visible=$(grep -o ' \(text\|content-desc\)="[^"]\+"' smoke/ui.xml 2>/dev/null | tr '\n' ' ' | head -c 600)
+  fail "could not find \"Download\" on screen; visible: $visible"
+fi
+# shellcheck disable=SC2086
+dev shell input tap $dl_xy
+sleep 3
+alive "tapping Download"
 sleep 6
 saved=$(dev shell ls "/sdcard/Pictures/Material\ 0" | tr -d '\r')
 echo "saved: $saved"
