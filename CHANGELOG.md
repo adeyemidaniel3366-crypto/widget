@@ -6,6 +6,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-31
+
+### Fixed
+- Quick Toggles Wi-Fi, Bluetooth, and Data buttons now reliably open the
+  corresponding system connectivity panel or Settings screen on Android 11+
+  (added `<queries>` visibility entries, exported-activity checks, and
+  per-candidate intent fallbacks).
+- Quick Toggles buttons in both the app and home-screen widget now
+  highlight when Wi-Fi, Bluetooth, Data, or Location are enabled.
+
 ## [1.9.0] - 2026-12-30
 
 ### Changed
