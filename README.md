@@ -1,77 +1,82 @@
-# Material 0 — expressive Android widgets & wallpapers
+# Material 0
 
-Material 0 is a Flutter app with a gallery of 25 customisable,
-functional widget designs and a Pixabay wallpaper section, built with
-[material_3_expressive](https://pub.dev/packages/material_3_expressive)
-(`^1.2.5`). Design background: [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md).
+**Expressive Android home-screen widgets and wallpapers, built with Flutter and Jetpack Glance.**
 
-> **Import rule:** this app imports `package:material_ui/material_ui.dart`,
-> never `package:flutter/material.dart` — material_3_expressive requires it.
+Material 0 lets you design, customize, and place 25 interactive home-screen widgets alongside a curated wallpaper gallery. Every widget is rendered live inside the app using Material 3 Expressive styling (`material_3_expressive`) and runs natively on your Android home screen via Kotlin and Jetpack Glance.
 
-## Features
+> **Live Web Preview:** [adeyemidaniel3366-crypto.github.io/widget](https://adeyemidaniel3366-crypto.github.io/widget/)  
+> **Android APK Downloads:** [GitHub Releases](https://github.com/adeyemidaniel3366-crypto/widget/releases)
 
-- **25 functional widget faces** — live and interactive in the gallery,
-  editor and My Widgets (tick tasks, check in habits, run the
-  Pomodoro, rotate the slideshow…). They look the same in the app as on
-  the home screen; `test/preview_match_test.dart` compares the two.
-- **Filled in by the phone, not typed:** steps, the song playing in any
-  app, calendar events, local weather, sun times, battery, storage,
-  connection toggles, installed apps, contacts and gallery photos. Each
-  asks for access only when you connect it, and says so when there is
-  nothing to show.
-- **Search Bar searches where you choose:** Google, Bing, DuckDuckGo,
-  Brave, Ecosia or Yahoo, in any browser on the phone or the Google app,
-  by typing or by voice.
-- **App Shortcuts and Search open real apps.** Toggles open the matching
-  Android panel, because Android lets only the system flip them.
-- **Content inputs** for what only you know (to-do items, note text,
-  countdown target, expenses, captions, step goal), with inline
-  validation and immediate preview.
-- **Any colour** — full picker (swatches, HSV sliders, hex) for widget
-  background, widget accent and app accent; nothing is remapped.
-- **Four appearance modes** — White (exact `#FFFFFF`), OLED black
-  (exact `#000000`), Translucent (see-through panels
-  over your own wallpaper on Android), System.
-- **Every widget goes on the home screen**, as a native Kotlin/Jetpack
-  Glance widget. The phone's widget list has three blank ones, 2×2, 4×2
-  and 4×4: place one, tap it, and choose from the widgets of that size.
-  The editor and My widgets add one that is already filled in.
-- **Pixabay photos and videos** with contributor credit and 24h caching.
+---
 
-## Honest status
+## Purpose
 
-| Area | State |
+Android home-screen customization often forces a choice between rigid, pre-baked widgets or bloated launchers. Material 0 gives you a clean, cohesive set of Material 3 Expressive widgets that adapt to your colors, wallpaper, and layout—while pulling real, live data from your device only when you choose to connect it.
+
+---
+
+## Capabilities
+
+### 1. 25 Interactive Widgets (In-App & Home Screen)
+Every widget works interactively both inside the app (Explore, Editor, and My Widgets) and directly on your Android home screen:
+- **Home-Screen Slots (`2×2`, `4×2`, `4×4`):** Place a blank slot from your launcher's widget picker and tap it to choose any compatible widget, or pin a pre-configured widget straight from the editor.
+- **Independent Copies:** Duplicate any widget in **My Widgets** to run multiple instances with their own content and styling (for example, two separate Pinned Notes or World Clocks).
+
+| Category | Widgets |
 |---|---|
-| Gallery / editor / My Widgets / settings / onboarding | ✅ functional in app + web preview |
-| 25 home-screen widgets (Glance, 2x2/4x2/4x4, resize, pin request + manual fallback) | ✅ drawn at every size in CI, and one pinned on an emulator; not yet tried on a physical phone |
-| Two widgets of the same design | ✅ each its own: duplicate it in My widgets, then choose the copy |
-| Photos and videos (search/categories/popular/latest, credit, favourites) | ✅ with the built-in Pixabay key (below) |
-| Download / set as wallpaper | ✅ in the app for public domain photos; others download on Pixabay, then set from the gallery |
-| Weather | Open-Meteo, from the approximate location or a chosen city |
-| Steps | Google Play services step recording; counts from when you connect it |
-| Local storage | SharedPreferences behind an interface, schema-versioned and corruption-tolerant; drift is the planned DB |
-| Release signing / application ID | Template defaults — owner decisions before shipping |
+| **Clock & Date** | **Stacked Clock** (large typographic numerals), **Month Calendar** (grid + agenda), **Countdown** (days left & progress), **World Clock** (cities with day/night cues), **Year Progress** (year completion) |
+| **At a Glance** | **Today Glance** (date, next event & temperature), **Weather Now** (current temp & hourly strip via Open-Meteo), **Daily Quote**, **Favourite Contacts** (one-tap call/SMS), **Sun & Moon** (sunrise arc & moon phase), **Agenda** |
+| **Productivity** | **Tasks** (tick off items in place), **Pinned Note** (quick sticky note), **Pomodoro Focus Timer** (start/pause/reset directly on the widget) |
+| **Photo & Music** | **Photo Frame** (expressive crop shapes), **Photo Slideshow** (rotates photos automatically or on tap), **Now Playing** (live track info & playback controls for any media app) |
+| **System** | **Battery Ring** (charging state & level), **Quick Toggles** (live Torch toggle + one-tap access to Wi-Fi, Bluetooth, Mobile Data, and Location settings with active-state indicators, storage, battery & device info), **App Shortcuts**, **Search Bar** (web & voice search across Google, Bing, DuckDuckGo, Brave, Ecosia, or Yahoo in your chosen browser) |
+| **Health & Money** | **Habit Streak** (one-tap daily check-in), **Expense Snapshot** (today & weekly spend), **Steps & Activity** (step goal ring via Google Play services), **Water Tracker** (daily hydration counter) |
 
-## Web preview (GitHub Pages)
+### 2. Live Device Integration & Privacy-First Permissions
+- **On-Demand Access:** No permissions are demanded up front. Calendar, Location, Physical Activity (steps), and Notification Access (Now Playing) are requested only when you connect a widget that uses them.
+- **Real Hardware & System Controls:** Toggle the camera flashlight directly from Quick Toggles, launch installed apps from App Shortcuts, dial/message Favourite Contacts, and open system connectivity panels for Wi-Fi, Bluetooth, Mobile Data, and Location.
 
-**Live development preview:
-https://adeyemidaniel3366-crypto.github.io/widget/**
+### 3. Full Appearance & Color Customization
+- **Any-Color Picker:** Choose custom swatches, HSV sliders, or exact hex values for widget backgrounds, widget accents, and the app theme.
+- **Four Appearance Modes:** **White** (`#FFFFFF`), **OLED Black** (`#000000`), **Translucent** (see-through panels over your wallpaper), and **System** (follows device light/dark mode).
 
-Every push to `main` (or a manual run of the
-*Deploy web preview to GitHub Pages* workflow) runs analyze + tests,
-builds the app with
-`flutter build web --release --base-href /widget/` and deploys
-`build/web` via GitHub Actions. No build output is committed to the
-repository.
+### 4. Wallpaper & Video Gallery
+- Browse, search, and favorite photos and videos powered by **Pixabay**, complete with contributor attribution and 24-hour response caching.
+- Set public-domain (CC0) photos directly as your home screen, lock screen, or both from inside the app, or open Pixabay downloads for non-CC0 media.
 
-Web-preview limits: this is the real Flutter UI in a browser, but
-home-screen pinning, Glance widget updates and live battery state are
-Android-only — the app says so where relevant and saving a widget in
-the browser only stores its configuration locally.
+---
 
-## Setup
+## Installation (Android)
 
-Requires Flutter ≥ 3.47 (Dart ^3.14.2 line; developed on Flutter 3.50.4).
+1. Download the latest `.apk` from the [Releases page](https://github.com/adeyemidaniel3366-crypto/widget/releases) (requires Android 7.0+ / API 23+).
+2. Open the APK on your device to install. *(Test releases are signed with a temporary key; uninstall any previous build before installing a newer version.)*
+
+> **Note on Web Preview:** The [web preview](https://adeyemidaniel3366-crypto.github.io/widget/) runs the full Flutter UI in your browser, but Android-specific capabilities (home-screen pinning, Glance widgets, Torch, and live battery/system toggles) require the Android app.
+
+---
+
+## Development & Architecture
+
+Material 0 uses a feature-first Flutter architecture paired with native Kotlin/Jetpack Glance widgets:
+
+```text
+lib/
+  app/              # Riverpod providers, go_router navigation, app shell
+  core/             # Theme/appearance, storage interface, weather & platform bridges
+  features/
+    widgets/        # 25-widget catalog, config/content models, gallery/editor/faces
+    wallpapers/     # Pixabay client (dio), caching, wallpaper gallery
+    native_widgets/ # home_widget bridge syncing JSON snapshots to Android
+    battery/        # Battery state formatting
+    settings/       # App preferences
+    onboarding/     # First-run experience
+android/.../        # Native Jetpack Glance widgets (CatalogWidget, TimeWidgets, ActionWidgets, HomeSlots)
+```
+
+> **Import rule:** This codebase imports `package:material_ui/material_ui.dart` (required by `material_3_expressive`), never `package:flutter/material.dart`.
+
+### Local Setup & Testing
+
+Requires **Flutter >= 3.47** (developed on 3.50.4) and **JDK 17 + Android SDK** for Android builds.
 
 ```bash
 flutter pub get
@@ -80,123 +85,11 @@ flutter test
 flutter run
 ```
 
-### Pixabay key
-
-The owner chose to build a key into the app so nobody is asked for one.
-It sits in `lib/features/wallpapers/data/pixabay_source.dart`, which means
-it is public: anyone can copy it from this repository or from the APK, and
-everyone shares its request limit. If it is abused, get a new one from
-[pixabay.com/api/docs](https://pixabay.com/api/docs/) and replace it there,
-or override it for one build:
+To build a release APK or run Android Robolectric widget tests:
 
 ```bash
-flutter run --dart-define=PIXABAY_KEY=your_key_here
+flutter build apk --release
+cd android && ./gradlew :app:testDebugUnitTest
 ```
 
-Responses are cached for 24 hours, search is debounced, and HTTP 429 shows
-a friendly retry message.
-
-### Optional: a proxy, so the key stays private
-
-To keep the key out of the app, point the wallpaper source at a small
-proxy (e.g. a Cloudflare Worker) that:
-
-1. holds `PIXABAY_KEY` as a server secret,
-2. forwards `GET /api/` and `GET /api/videos/` with the same parameters (`q`, `category`,
-   `order`, `page`, `per_page`, `image_type=photo`,
-   `orientation=vertical`, `safesearch=true`),
-3. caches each request + response for 24 hours,
-4. passes through rate-limit headers and 429s.
-
-### Downloading photos
-
-[Pixabay's terms](https://pixabay.com/service/terms/) do not allow
-distributing its content unchanged, and name wallpapers as an example.
-Content published before 9 January 2019 is public domain (CC0) and exempt.
-So the app saves and sets those photos itself (`isPublicDomainUpload`),
-and for the rest opens the photo's Pixabay page, where the download is
-free. "Set as wallpaper" then takes the photo from the phone's gallery.
-With written permission from Pixabay, every photo can use the direct way.
-
-## Getting the APK
-
-Ready-made builds are on the
-[Releases page](https://github.com/adeyemidaniel3366-crypto/widget/releases).
-The *Build Android APK* workflow builds each push and opens the app on
-an emulator; running it by hand also publishes a release. These builds
-are signed with a temporary key, so remove an older copy before
-installing a newer one.
-
-```bash
-flutter build apk --release    # needs JDK 17 + Android SDK
-```
-
-Release signing is still the template debug config: add your keystore
-before shipping. `minSdk` is 23+ (Jetpack Glance 1.2 requirement).
-
-## Architecture
-
-Feature-first, clean-ish layers:
-
-```
-lib/
-  app/            providers (Riverpod), router + shell (go_router)
-  core/           theme/appearance, storage interface, weather interface
-  features/
-    widgets/      catalog (25), config + content, gallery/editor/my-widgets, faces
-    battery/      battery state wording
-    native_widgets/  home_widget bridge descriptors for Glance widgets
-    wallpapers/   source interface, Pixabay client (dio), screens
-    settings/ onboarding/
-android/.../CatalogWidget.kt   shared base of the native Glance widgets
-               TimeWidgets.kt, ActionWidgets.kt, RefreshWorker.kt (weather, steps)
-```
-
-Home-screen widgets are native Kotlin/Jetpack Glance surfaces; Flutter
-renders gallery/editor previews and mirrors each widget's config to the
-native side as a JSON snapshot via `home_widget` SharedPreferences.
-Widgets cannot blur what is behind them, so Translucent on the home
-screen is a see-through dark fill.
-
-## Widgets
-
-Stacked Clock · Today Glance · Month Calendar · Weather Now ·
-Battery Ring · Tasks · Pinned Note · Daily Quote ·
-Photo Frame · Countdown · Quick Toggles · Habit Streak ·
-World Clock · Pomodoro · Now Playing · Favourite Contacts ·
-App Shortcuts · Expense Snapshot · Steps & Activity · Sun & Moon ·
-Search Bar · Photo Slideshow · Water Tracker · Year Progress · Agenda
-
-Permissions are requested only when a widget needs one (e.g. Health
-Connect for Steps, notification access for Now Playing).
-
-## Testing
-
-```bash
-dart format .
-flutter analyze   # stricter-than-baseline lints, must be clean
-flutter test      # unit + widget + layout + corruption tests
-cd android && ./gradlew :app:testDebugUnitTest   # draws every native widget
-```
-
-Layout regression tests pin the shell geometry at phone and desktop
-sizes (a past blank-page bug came from a centring wrapper swallowing
-the bottom-navigation slot — see `test/layout_test.dart`). Persisted
-data decodes tolerantly: corrupt or old saves degrade field-by-field
-to defaults instead of crashing or wiping other widgets.
-
-## Release checklist
-
-- [ ] Choose final application ID; update Android config (app name is
-      Material 0; the Dart package name stays `widget` for now)
-- [ ] Configure release signing with a real keystore (never commit it)
-- [ ] Build debug APK, install on a real device/launcher
-- [ ] Verify the widgets pin / resize / reboot / editor updates
-- [ ] Decide weather provider (or keep user-entered, labelled)
-- [ ] Optional: ask Pixabay for written permission to download every photo in the app
-- [ ] Replace the public Pixabay key, or move it behind a proxy (above)
-- [ ] Add store screenshots (gallery, editor, Quick Toggles)
-- [ ] Bump version in `pubspec.yaml` and update `CHANGELOG.md`
-
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
-and [CHANGELOG.md](CHANGELOG.md).
+For Pixabay key configuration, proxy setup, and contributor guidelines, see [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md).
