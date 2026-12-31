@@ -764,36 +764,46 @@ class MainActivity : FlutterActivity() {
     private fun setTorch(on: Boolean): Boolean = Torch.set(this, on)
 
     private fun openSystemSettings(panel: String): Boolean {
-        val intent = when (panel) {
+        val actions = when (panel) {
             "wifi" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                resolveSettingsIntent(this, Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS)
+                listOf(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_WIFI_SETTINGS)
             } else {
-                resolveSettingsIntent(this, Settings.ACTION_WIFI_SETTINGS)
+                listOf(Settings.ACTION_WIFI_SETTINGS)
             }
-            "bluetooth" -> resolveSettingsIntent(this, Settings.ACTION_BLUETOOTH_SETTINGS)
-            "location" -> resolveSettingsIntent(this, Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            "bluetooth" -> listOf(Settings.ACTION_BLUETOOTH_SETTINGS)
+            "location" -> listOf(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
             "data" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                resolveSettingsIntent(
-                    this,
+                listOf(
                     Settings.Panel.ACTION_INTERNET_CONNECTIVITY,
+                    Settings.ACTION_DATA_USAGE_SETTINGS,
                     Settings.ACTION_DATA_ROAMING_SETTINGS,
+                    Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
                     Settings.ACTION_WIRELESS_SETTINGS,
                 )
             } else {
-                resolveSettingsIntent(
-                    this,
+                listOf(
+                    Settings.ACTION_DATA_USAGE_SETTINGS,
                     Settings.ACTION_DATA_ROAMING_SETTINGS,
+                    Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
                     Settings.ACTION_WIRELESS_SETTINGS,
                 )
             }
-            else -> Intent(Settings.ACTION_SETTINGS)
+            else -> listOf(Settings.ACTION_SETTINGS)
         }
-        return try {
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (_: Exception) {
-            false
+        for (action in actions + Settings.ACTION_SETTINGS) {
+            try {
+                val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (packageManager.resolveActivity(intent, 0)?.activityInfo?.exported == true ||
+                    action == Settings.ACTION_SETTINGS
+                ) {
+                    startActivity(intent)
+                    return true
+                }
+            } catch (_: Exception) {
+                // Try next fallback
+            }
         }
+        return false
     }
 
     private fun deviceInfo(): Map<String, Any?> {

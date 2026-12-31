@@ -431,6 +431,10 @@ Widget quickTogglesFace(
   Face f,
   DeviceInfo device, {
   required bool torch,
+  bool wifi = false,
+  bool bluetooth = false,
+  bool data = false,
+  bool location = false,
   required VoidCallback onTorch,
   required void Function(String panel) onOpenSettings,
 }) {
@@ -460,15 +464,15 @@ Widget quickTogglesFace(
 
   return Tiles(
     f,
-    const [
-      ('torch', 'Torch', Icons.flashlight_on),
-      ('wifi', 'Wi-Fi', Icons.wifi),
-      ('bluetooth', 'Bluetooth', Icons.bluetooth),
-      ('data', 'Data', Icons.signal_cellular_alt),
-      ('location', 'Location', Icons.location_on),
+    [
+      ('torch', 'Torch', Icons.flashlight_on, torch),
+      ('wifi', 'Wi-Fi', Icons.wifi, wifi),
+      ('bluetooth', 'Bluetooth', Icons.bluetooth, bluetooth),
+      ('data', 'Data', Icons.signal_cellular_alt, data),
+      ('location', 'Location', Icons.location_on, location),
     ],
     tile: (item) {
-      final (key, label, icon) = item;
+      final (key, label, icon, active) = item;
       // Android lets only the system flip the others, so a tap opens the
       // matching settings panel.
       void tap() => key == 'torch' ? onTorch() : onOpenSettings(key);
@@ -481,7 +485,7 @@ Widget quickTogglesFace(
           label,
           f,
           size: 48,
-          filled: key == 'torch' && torch,
+          filled: active,
           onTap: tap,
         ),
       );

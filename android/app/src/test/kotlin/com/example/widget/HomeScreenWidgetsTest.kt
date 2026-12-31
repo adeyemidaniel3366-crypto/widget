@@ -602,4 +602,41 @@ class HomeScreenWidgetsTest {
         assertEquals("tasks", WidgetEvents().fill(context, event)?.instance)
         assertTrue(texts(placed(7, "4x2")).any { "${it.text}" == "Pick up parcel" })
     }
+
+    @Test
+    fun resolveSettingsIntentSkipsUnexportedAndFallsBack() {
+        val pm = shadowOf(context.packageManager)
+        val unexportedAction = "com.example.test.UNEXPORTED_PANEL"
+        val exportedAction = Settings.ACTION_WIFI_SETTINGS
+
+        val unexportedComp = ComponentName("com.android.settings", "com.android.settings.PrivatePanel")
+        val unexportedActivity = android.content.pm.ActivityInfo().apply {
+            packageName = unexportedComp.packageName
+            name = unexportedComp.className
+            exported = false
+        }
+        pm.addOrUpdateActivity(unexportedActivity)
+        pm.addIntentFilterForActivity(
+            unexportedComp,
+            IntentFilter(unexportedAction).apply { addCategory(Intent.CATEGORY_DEFAULT) },
+        )
+
+        val exportedComp = ComponentName("com.android.settings", "com.android.settings.WifiSettings")
+        val exportedActivity = android.content.pm.ActivityInfo().apply {
+            packageName = exportedComp.packageName
+            name = exportedComp.className
+            exported = true
+        }
+        pm.addOrUpdateActivity(exportedActivity)
+        pm.addIntentFilterForActivity(
+            exportedComp,
+            IntentFilter(exportedAction).apply { addCategory(Intent.CATEGORY_DEFAULT) },
+        )
+
+        val resolved = resolveSettingsIntent(context, unexportedAction, exportedAction)
+        assertEquals(exportedAction, resolved.action)
+
+        val fallback = resolveSettingsIntent(context, "com.example.test.MISSING_ACTION")
+        assertEquals(Settings.ACTION_SETTINGS, fallback.action)
+    }
 }

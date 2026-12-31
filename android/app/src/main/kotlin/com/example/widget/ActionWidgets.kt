@@ -605,9 +605,26 @@ internal fun resolveSettingsIntent(context: Context, vararg actions: String): In
     val pm = context.packageManager
     for (action in actions) {
         val intent = Intent(action)
-        if (pm.resolveActivity(intent, 0) != null) return intent
+        val resolved = pm.resolveActivity(intent, 0)
+        if (resolved != null && resolved.activityInfo?.exported == true) return intent
     }
     return Intent(Settings.ACTION_SETTINGS)
+}
+
+private fun systemToggleOn(context: Context, key: String): Boolean = try {
+    when (key) {
+        "wifi" -> (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager)
+            ?.isWifiEnabled == true
+        "bluetooth" -> Settings.Global.getInt(context.contentResolver, Settings.Global.BLUETOOTH_ON) != 0
+        "data" -> Settings.Global.getInt(context.contentResolver, "mobile_data") != 0
+        "location" -> {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) lm?.isLocationEnabled == true else true
+        }
+        else -> false
+    }
+} catch (_: Exception) {
+    false
 }
 
 class QuickTogglesWidget : CatalogWidget("quick_toggles") {
@@ -616,7 +633,7 @@ class QuickTogglesWidget : CatalogWidget("quick_toggles") {
     @Composable
     override fun Body(f: Face) {
         val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            resolveSettingsIntent(f.context, Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS)
+            resolveSettingsIntent(f.context, Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_WIFI_SETTINGS)
         } else {
             resolveSettingsIntent(f.context, Settings.ACTION_WIFI_SETTINGS)
         }
@@ -625,29 +642,30 @@ class QuickTogglesWidget : CatalogWidget("quick_toggles") {
             resolveSettingsIntent(
                 f.context,
                 Settings.Panel.ACTION_INTERNET_CONNECTIVITY,
+                Settings.ACTION_DATA_USAGE_SETTINGS,
                 Settings.ACTION_DATA_ROAMING_SETTINGS,
+                Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
                 Settings.ACTION_WIRELESS_SETTINGS,
             )
         } else {
             resolveSettingsIntent(
                 f.context,
+                Settings.ACTION_DATA_USAGE_SETTINGS,
                 Settings.ACTION_DATA_ROAMING_SETTINGS,
+                Settings.ACTION_NETWORK_OPERATOR_SETTINGS,
                 Settings.ACTION_WIRELESS_SETTINGS,
             )
         }
         val location = resolveSettingsIntent(f.context, Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-        // No on/off colours for these: a widget is not told when they
-        // change, and a wrong light is worse than none.
         val tiles = listOf(
             Tile("Torch", R.drawable.ic_w_flashlight_on, tap(f, "torch"), Torch.on),
-            Tile("Wi-Fi", R.drawable.ic_w_wifi, open(wifi)),
-            Tile("Bluetooth", R.drawable.ic_w_bluetooth, open(bluetooth)),
-            Tile("Data", R.drawable.ic_w_signal_cellular_alt, open(data)),
-            Tile("Location", R.drawable.ic_w_location_on, open(location)),
+            Tile("Wi-Fi", R.drawable.ic_w_wifi, open(wifi), systemToggleOn(f.context, "wifi")),
+            Tile("Bluetooth", R.drawable.ic_w_bluetooth, open(bluetooth), systemToggleOn(f.context, "bluetooth")),
+            Tile("Data", R.drawable.ic_w_signal_cellular_alt, open(data), systemToggleOn(f.context, "data")),
+            Tile("Location", R.drawable.ic_w_location_on, open(location), systemToggleOn(f.context, "location")),
         )
         Tiles(f, tiles, below = { if (f.wide) Details(f) }) { tile ->
             Column(
-                modifier = GlanceModifier.clickable(tile.action),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 RoundButton(tile.icon, tile.label, f, tile.action, filled = tile.on, size = 48)

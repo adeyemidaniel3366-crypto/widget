@@ -420,6 +420,10 @@ class _FaceHostState extends ConsumerState<_FaceHost>
         f,
         _live(deviceInfoProvider) ?? DeviceInfo.unavailable,
         torch: _live(deviceSystemTogglesProvider)?.torch ?? false,
+        wifi: _live(deviceSystemTogglesProvider)?.wifi ?? false,
+        bluetooth: _live(deviceSystemTogglesProvider)?.bluetooth ?? false,
+        data: _live(deviceSystemTogglesProvider)?.data ?? false,
+        location: _live(deviceSystemTogglesProvider)?.location ?? false,
         onTorch: () => unawaited(
           _toggleTorch(!(_live(deviceSystemTogglesProvider)?.torch ?? false)),
         ),

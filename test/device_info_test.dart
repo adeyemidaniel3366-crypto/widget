@@ -9,6 +9,8 @@ import 'package:widget/features/widgets/domain/widget_catalog.dart';
 import 'package:widget/features/widgets/domain/widget_config.dart';
 import 'package:widget/features/widgets/domain/widget_content.dart';
 import 'package:widget/features/widgets/presentation/content_editor.dart';
+import 'package:widget/features/widgets/presentation/faces/action_faces.dart';
+import 'package:widget/features/widgets/presentation/faces/face_shared.dart';
 import 'package:widget/features/widgets/presentation/widget_preview.dart';
 
 class _FakeDeviceInfo implements DeviceInfoService {
@@ -237,6 +239,68 @@ void main() {
       expect(find.text('34.01G'), findsNothing);
       expect(find.text('NOTE Edge'), findsNothing);
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('quick toggles face fires settings callbacks and highlights active', (
+      tester,
+    ) async {
+      final opened = <String>[];
+      var torchTaps = 0;
+      const accent = Color(0xFFF0A202);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 352,
+              height: 168,
+              child: quickTogglesFace(
+                const Face(
+                  content: {},
+                  fg: Colors.white,
+                  accent: accent,
+                  size: '4x2',
+                ),
+                _androidInfo,
+                torch: false,
+                wifi: true,
+                bluetooth: true,
+                onTorch: () => torchTaps++,
+                onOpenSettings: opened.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Torch'));
+      await tester.tap(find.byTooltip('Wi-Fi'));
+      await tester.tap(find.byTooltip('Bluetooth'));
+      await tester.tap(find.byTooltip('Data'));
+      await tester.pump();
+
+      expect(torchTaps, 1);
+      expect(opened, ['wifi', 'bluetooth', 'data']);
+
+      final wifiMaterial = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byIcon(Icons.wifi),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      final dataMaterial = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byIcon(Icons.signal_cellular_alt),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(wifiMaterial.color, accent);
+      expect(dataMaterial.color, isNot(accent));
       await tester.pumpWidget(const SizedBox());
     });
   });
