@@ -81,6 +81,30 @@ dump_ui() {
   return 1
 }
 
+# Like where() with prefix matching, but the nth match (1-based):
+# the first search result is not always the photo we want.
+where_nth() {
+  dump_ui
+  python3 - "$@" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+want = sys.argv[1]
+nth = int(sys.argv[2])
+try:
+    nodes = list(ET.parse('smoke/ui.xml').iter('node'))
+except Exception:
+    sys.exit()
+seen = 0
+for n in nodes:
+    label = n.get('content-desc') or n.get('text') or n.get('hint') or ''
+    if label == want or label.startswith(want):
+        seen += 1
+        if seen == nth:
+            a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
+            print((a + c) // 2, (b + d) // 2)
+            break
+PY
+}
+
 where() {
   dump_ui
   python3 - "$@" <<'PY'
@@ -188,8 +212,7 @@ alive "playing a video"
 dev shell input keyevent KEYCODE_BACK
 sleep 2
 
-# A public domain photo is saved and set by the app itself. This search
-# starts with one from 2013.
+# A public domain photo is saved and set by the app itself.
 front() { dev shell dumpsys activity activities | grep -m1 -i "topResumedActivity"; }
 wallpaper_id() { dev shell dumpsys wallpaper | tr -d '\r' | grep -o "id=[0-9]*" | head -1; }
 tap "Photos"
@@ -198,12 +221,20 @@ dev shell input text "typewriter%santique"
 dev shell input keyevent KEYCODE_ENTER
 sleep 12
 shot 6a-search
-# The first result should be a public-domain photo whose page has a
-# plain "Download" button; if the tap lands elsewhere (or the
-# search was slow), back out and pick the first result again.
+# One of the first results is a public-domain photo whose page has
+# a plain "Download" button (Pixabay-only photos say "Download
+# from Pixabay" instead). Search ranking shifts over time, so
+# walk the results until the right kind of page opens.
+for _ in 1 2 3 4 5 6; do
+  [ -n "$(where "Wallpaper by" prefix)" ] && break
+  sleep 3
+done
 dl_xy=""
-for _ in 1 2 3; do
-  tap "Wallpaper by" prefix
+for n in 1 2 3 4 5 6; do
+  xy=$(where_nth "Wallpaper by" "$n")
+  [ -z "$xy" ] && break
+  # shellcheck disable=SC2086
+  dev shell input tap $xy
   sleep 5
   shot 6b-public-domain
   dl_xy=$(where "Download")
